@@ -1,10 +1,33 @@
-type Capability = {
-  label: string;
-  value: string;
-  tone?: "ok" | "warn";
+type PanelKey = "settings";
+type DockSnap = "collapsed" | "half" | "expanded";
+type Coordinate = [number, number];
+type Locale = "zh" | "en";
+type ThemeMode = "light" | "dark";
+type DockSearchTarget = PanelKey;
+type MapLocation = {
+  coordinate: Coordinate;
+  heading: number;
 };
 
-type WirelessAdbStatus = {
+interface SmartisaxNative {
+  getWirelessAdbStatus(): string;
+  enableWirelessAdb(): string;
+  disableWirelessAdb(): string;
+  getPortalStatus(): string;
+  enablePortal(): string;
+  disablePortal(): string;
+  enablePortalAutoStart(): string;
+  disablePortalAutoStart(): string;
+  getAgentStatus(): string;
+  saveAgentConfig(rawConfig: string): string;
+  startAgent(goal: string): string;
+  stopAgent(): string;
+  getSystemThemeStatus(): string;
+  getHeadingStatus(): string;
+  setSystemThemeMode(mode: string): string;
+}
+
+interface WirelessAdbStatus {
   ok?: boolean;
   backend?: string;
   enabled?: boolean;
@@ -13,13 +36,16 @@ type WirelessAdbStatus = {
   bssid?: string;
   port?: number;
   connect?: string;
+  rawPort?: string;
+  statusExit?: number;
   actionExit?: number | null;
   actionBackend?: string;
   action?: string;
   log?: string;
-};
+  error?: string;
+}
 
-type PortalStatus = {
+interface PortalStatus {
   ok?: boolean;
   action?: string;
   running?: boolean;
@@ -33,677 +59,1726 @@ type PortalStatus = {
   startReason?: string;
   autoStartEnabled?: boolean;
   error?: string;
-};
+}
 
-type AgentStatus = {
+interface AgentConfigStatus {
+  provider?: string;
+  selectedProvider?: string;
+  mimoKeySet?: boolean;
+  deepSeekKeySet?: boolean;
+  mimoModel?: string;
+  deepSeekModel?: string;
+  mimoChatUrl?: string;
+  deepSeekBaseUrl?: string;
+}
+
+interface AgentTranscriptEntry {
+  step?: number;
+  provider?: string;
+  status?: string;
+  planMs?: number;
+  action?: {
+    type?: string;
+    summary?: string;
+    message?: string;
+    text?: string;
+  };
+  result?: {
+    message?: string;
+    reason?: string;
+    type?: string;
+  };
+}
+
+interface AgentStatus {
   ok?: boolean;
   state?: string;
   running?: boolean;
-  goal?: string;
   provider?: string;
+  goal?: string;
   step?: number;
   maxSteps?: number;
   lastMessage?: string;
-  config?: {
-    provider?: string;
-    selectedProvider?: string;
-    mimoKeySet?: boolean;
-    deepSeekKeySet?: boolean;
-    mimoModel?: string;
-    deepSeekModel?: string;
-  };
-  transcript?: Array<{
-    step?: number;
-    provider?: string;
-    status?: string;
-    planMs?: number;
-    action?: {
-      type?: string;
-      x?: number;
-      y?: number;
-      x1?: number;
-      y1?: number;
-      x2?: number;
-      y2?: number;
-      summary?: string;
-      confidence?: number;
-      key?: string;
-      durationMs?: number;
-      message?: string;
-      operation?: string;
-      nodeId?: string;
-    };
-    result?: {
-      type?: string;
-      guard?: string;
-      reason?: string;
-      message?: string;
-      input?: {
-        ok?: boolean;
-        type?: string;
-        backend?: string;
-        injectedEvents?: number;
-        injectionElapsedMs?: number;
-      };
-      postActionCheck?: {
-        comparable?: boolean;
-        screenChanged?: boolean | null;
-        reason?: string;
-        beforeFingerprint?: string;
-        afterFingerprint?: string;
-      };
-      finishGate?: {
-        accepted?: boolean;
-        reason?: string;
-        lastUiActionVerifiedScreenChange?: boolean;
-      };
-      oneStep?: {
-        operation?: string;
-        backend?: string;
-        after?: {
-          visible?: boolean;
-          side?: string;
-          sideBarZoomType?: number;
-          sidebarSwitchStatus?: number;
-        };
-      };
-      accessibility?: {
-        ok?: boolean;
-        nodeId?: string;
-        reason?: string;
-        performed?: boolean;
-        clickedAncestor?: boolean;
-        rootCount?: number;
-        windowCount?: number;
-      };
-    };
-  }>;
+  error?: string;
+  config?: AgentConfigStatus;
   systemState?: {
     oneStep?: {
       visible?: boolean;
       side?: string;
-      sideBarZoomType?: number;
-      sidebarSwitchStatus?: number;
     };
   };
   accessibility?: {
-    enabledSetting?: boolean;
     connected?: boolean;
-    hasRoot?: boolean;
+    enabledSetting?: boolean;
+    nodeCount?: number;
     rootCount?: number;
     windowCount?: number;
-    nodeCount?: number;
-    truncated?: boolean;
   };
   accessibilityTargets?: {
     oneStepAppNodeCount?: number;
     settingsNodeCount?: number;
-    sample?: Array<{
-      nodeId?: string;
-      description?: string;
-      text?: string;
-      package?: string;
-      clickable?: boolean;
-      enabled?: boolean;
-    }>;
   };
+  transcript?: AgentTranscriptEntry[];
+}
+
+interface ReadoutRow {
+  key: string;
+  value: string | HTMLElement;
+  control?: boolean;
+  block?: boolean;
+}
+
+interface SystemThemeStatus {
+  ok?: boolean;
+  mode?: ThemeMode;
+  backend?: string;
   error?: string;
-};
+}
+
+interface HeadingStatus {
+  ok?: boolean;
+  available?: boolean;
+  active?: boolean;
+  heading?: number | null;
+  rawHeading?: number | null;
+  accuracy?: number;
+  samples?: number;
+  source?: string;
+  updatedAtMs?: number;
+  error?: string;
+}
+
+interface MapInstance {
+  on(eventName: string, listener: (event?: unknown) => void): void;
+  addSource(id: string, source: Record<string, unknown>): void;
+  getSource(id: string): { setData?: (data: unknown) => void } | undefined;
+  addLayer(layer: Record<string, unknown>): void;
+  getLayer(id: string): unknown;
+  getBounds(): { contains(coordinate: Coordinate): boolean };
+  getZoom(): number;
+  fitBounds(bounds: Coordinate[], options?: Record<string, unknown>): void;
+  flyTo(options: Record<string, unknown>): void;
+  resize(): void;
+}
+
+interface MapLibreMarker {
+  setLngLat(coordinate: Coordinate): MapLibreMarker;
+  addTo(map: MapInstance): MapLibreMarker;
+}
+
+interface MapLibreGlobal {
+  Map: new (options: Record<string, unknown>) => MapInstance;
+  Marker: new (options?: Record<string, unknown>) => MapLibreMarker;
+  supported?: () => boolean;
+}
 
 declare global {
   interface Window {
-    SmartisaxNative?: {
-      getWirelessAdbStatus(): string;
-      enableWirelessAdb(): string;
-      disableWirelessAdb(): string;
-      getPortalStatus(): string;
-      enablePortal(): string;
-      disablePortal(): string;
-      enablePortalAutoStart(): string;
-      disablePortalAutoStart(): string;
-      getAgentStatus(): string;
-      saveAgentConfig(rawConfig: string): string;
-      startAgent(goal: string): string;
-      stopAgent(): string;
-    };
+    SmartisaxNative?: SmartisaxNative;
+    maplibregl?: MapLibreGlobal;
   }
 }
 
-const form = document.querySelector<HTMLFormElement>("#openForm");
-const input = document.querySelector<HTMLInputElement>("#addressInput");
-const statusList = document.querySelector<HTMLDListElement>("#statusList");
-const reloadStatus = document.querySelector<HTMLButtonElement>("#reloadStatus");
-const wirelessAdbStatus = document.querySelector<HTMLDListElement>("#wirelessAdbStatus");
-const wirelessAdbLog = document.querySelector<HTMLParagraphElement>("#wirelessAdbLog");
-const portalStatus = document.querySelector<HTMLDListElement>("#portalStatus");
-const portalLog = document.querySelector<HTMLParagraphElement>("#portalLog");
-const agentProvider = document.querySelector<HTMLSelectElement>("#agentProvider");
-const mimoKeyInput = document.querySelector<HTMLInputElement>("#mimoKeyInput");
-const deepSeekKeyInput = document.querySelector<HTMLInputElement>("#deepSeekKeyInput");
-const agentGoalInput = document.querySelector<HTMLTextAreaElement>("#agentGoalInput");
-const agentStatus = document.querySelector<HTMLDListElement>("#agentStatus");
-const agentTranscript = document.querySelector<HTMLOListElement>("#agentTranscript");
-const agentLog = document.querySelector<HTMLParagraphElement>("#agentLog");
+const OPENFREEMAP_STYLE = "https://tiles.openfreemap.org/styles/liberty";
+const LOCAL_DEV_MAP_ANCHOR: Coordinate = [116.3975, 39.9087];
+const LOCAL_DEV_MAP_HEADING = 28;
+const DEFAULT_MAP_ZOOM = 15.4;
+const MAP_RECENTER_ZOOM_THRESHOLD = 0.65;
 
-function normalizeAddress(value: string): string {
-  const trimmed = value.trim();
-  if (!trimmed) {
-    return "https://www.example.com";
-  }
-  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)) {
-    return trimmed;
-  }
-  if (trimmed.includes(".") && !trimmed.includes(" ")) {
-    return `https://${trimmed}`;
-  }
-  return `https://www.google.com/search?q=${encodeURIComponent(trimmed)}`;
+const PANEL_TITLE_KEYS: Record<PanelKey, string> = {
+  settings: "panel.settings",
+};
+
+const TRANSLATIONS: Record<Locale, Record<string, string>> = {
+  en: {
+    "panel.settings": "Settings",
+    "map.error.title": "Unable to render the map. Check network connection or GPS signal.",
+    "map.recenter": "Recenter map",
+    "search.label": "Dock search",
+    "search.placeholder": "Type a message",
+    "search.noResults": "No matching command",
+    "search.hint": "Press Enter: {target}",
+    "settings.language.eyebrow": "Language",
+    "settings.language.title": "Interface",
+    "settings.theme.eyebrow": "Appearance",
+    "settings.theme.title": "Mode",
+    "settings.theme.light": "Light",
+    "settings.theme.dark": "Dark",
+    "settings.section.interface": "Interface",
+    "settings.section.portal": "Device Portal",
+    "settings.section.agent": "Smartisax Agent",
+    "settings.action.refresh": "Refresh Status",
+    "action.enable": "Enable",
+    "action.disable": "Disable",
+    "action.autoOn": "Auto On",
+    "action.autoOff": "Auto Off",
+    "action.save": "Save",
+    "action.start": "Start",
+    "action.stop": "Stop",
+    "form.provider": "Provider",
+    "form.mimoKey": "MiMo key",
+    "form.deepSeekKey": "DeepSeek key",
+    "form.goal": "Goal",
+    "provider.auto": "Auto",
+    "provider.mimo": "MiMo Vision",
+    "provider.deepseek": "DeepSeek Text",
+    "provider.mock": "Mock",
+    "readout.portal": "Portal",
+    "readout.agent": "Agent",
+    "readout.adb": "Wi-Fi ADB",
+    "readout.status": "Status",
+    "readout.url": "URL",
+    "readout.ip": "IP",
+    "readout.port": "Port",
+    "readout.pairCode": "Pair code",
+    "readout.pairs": "Pairs",
+    "readout.autoStart": "Auto start",
+    "readout.started": "Started",
+    "readout.reason": "Reason",
+    "readout.lastAction": "Last action",
+    "readout.error": "Error",
+    "readout.connect": "Connect",
+    "readout.bssid": "BSSID",
+    "readout.backend": "Backend",
+    "readout.enabled": "Enabled",
+    "readout.action": "Action",
+    "readout.log": "Log",
+    "readout.provider": "Provider",
+    "readout.selected": "Selected",
+    "readout.step": "Step",
+    "readout.oneStep": "One Step",
+    "readout.a11y": "A11y",
+    "readout.targets": "Targets",
+    "readout.last": "Last",
+    "settings.readout.language": "Language",
+    "settings.readout.theme": "Mode",
+    "settings.readout.version": "Version",
+    "settings.value.dragOnly": "Drag handle only",
+    "settings.value.zh": "Chinese",
+    "settings.value.en": "English",
+    "settings.value.light": "Light",
+    "settings.value.dark": "Dark",
+    "state.on": "On",
+    "state.off": "Off",
+    "state.busy": "Busy",
+    "state.error": "Error",
+    "state.running": "Running",
+    "state.stopped": "Stopped",
+    "state.enabled": "Enabled",
+    "state.disabled": "Disabled",
+    "state.active": "Active",
+    "state.inactive": "Inactive",
+    "state.idle": "Idle",
+    "state.paused": "Paused",
+    "state.stopping": "Stopping",
+    "state.complete": "Complete",
+    "state.loading": "Loading",
+    "state.available": "Available",
+    "state.unavailable": "Unavailable",
+    "state.hidden": "hidden",
+    "state.visible": "visible",
+    "state.waiting": "enabled, waiting",
+    "state.notConnected": "not connected",
+    "state.notSelected": "not selected",
+    "state.keySaved": "key saved",
+    "state.keyNotSaved": "key not saved",
+    "state.native": "Native",
+    "state.mock": "Mock",
+    "state.mockBrowser": "Mock browser",
+    "state.nativeBridge": "Native WebView",
+    "state.browserMock": "Browser mock",
+    "state.stoppedPortal": "Stopped",
+    "state.mapUnavailable": "Map unavailable",
+    "unit.nodes": "nodes",
+    "unit.oneStepApps": "One Step",
+    "unit.settings": "Settings",
+  },
+  zh: {
+    "panel.settings": "设置",
+    "map.error.title": "未能渲染出地图 请检查网络连接或GPS信号",
+    "map.recenter": "地图定位",
+    "search.label": "Dock 搜索",
+    "search.placeholder": "输入消息",
+    "search.noResults": "没有匹配的命令",
+    "search.hint": "回车执行：{target}",
+    "settings.language.eyebrow": "语言",
+    "settings.language.title": "界面语言",
+    "settings.theme.eyebrow": "外观",
+    "settings.theme.title": "明暗模式",
+    "settings.theme.light": "亮色",
+    "settings.theme.dark": "暗色",
+    "settings.section.interface": "界面",
+    "settings.section.portal": "设备 Portal",
+    "settings.section.agent": "智能体",
+    "settings.action.refresh": "刷新状态",
+    "action.enable": "启用",
+    "action.disable": "停用",
+    "action.autoOn": "开机自启",
+    "action.autoOff": "关闭自启",
+    "action.save": "保存",
+    "action.start": "启动",
+    "action.stop": "停止",
+    "form.provider": "服务商",
+    "form.mimoKey": "MiMo 密钥",
+    "form.deepSeekKey": "DeepSeek 密钥",
+    "form.goal": "目标",
+    "provider.auto": "自动",
+    "provider.mimo": "MiMo 视觉",
+    "provider.deepseek": "DeepSeek 文本",
+    "provider.mock": "模拟",
+    "readout.portal": "设备 Portal",
+    "readout.agent": "智能体",
+    "readout.adb": "无线 ADB",
+    "readout.status": "状态",
+    "readout.url": "URL",
+    "readout.ip": "IP",
+    "readout.port": "端口",
+    "readout.pairCode": "配对码",
+    "readout.pairs": "配对数",
+    "readout.autoStart": "开机自启",
+    "readout.started": "启动时间",
+    "readout.reason": "原因",
+    "readout.lastAction": "上次操作",
+    "readout.error": "错误",
+    "readout.connect": "连接地址",
+    "readout.bssid": "BSSID",
+    "readout.backend": "后端",
+    "readout.enabled": "已启用",
+    "readout.action": "操作",
+    "readout.log": "日志",
+    "readout.provider": "服务商",
+    "readout.selected": "已选择",
+    "readout.step": "步骤",
+    "readout.oneStep": "一步",
+    "readout.a11y": "无障碍",
+    "readout.targets": "目标",
+    "readout.last": "最近",
+    "settings.readout.language": "语言",
+    "settings.readout.theme": "模式",
+    "settings.readout.version": "版本",
+    "settings.value.dragOnly": "仅拖拽热区",
+    "settings.value.zh": "中文",
+    "settings.value.en": "英文",
+    "settings.value.light": "亮色",
+    "settings.value.dark": "暗色",
+    "state.on": "开启",
+    "state.off": "关闭",
+    "state.busy": "处理中",
+    "state.error": "错误",
+    "state.running": "运行中",
+    "state.stopped": "已停止",
+    "state.enabled": "已启用",
+    "state.disabled": "已停用",
+    "state.active": "活跃",
+    "state.inactive": "未激活",
+    "state.idle": "空闲",
+    "state.paused": "已暂停",
+    "state.stopping": "停止中",
+    "state.complete": "已完成",
+    "state.loading": "加载中",
+    "state.available": "可用",
+    "state.unavailable": "不可用",
+    "state.hidden": "隐藏",
+    "state.visible": "可见",
+    "state.waiting": "已启用，等待连接",
+    "state.notConnected": "未连接",
+    "state.notSelected": "未选择",
+    "state.keySaved": "密钥已保存",
+    "state.keyNotSaved": "未保存密钥",
+    "state.native": "原生",
+    "state.mock": "模拟",
+    "state.mockBrowser": "浏览器模拟",
+    "state.nativeBridge": "原生 WebView",
+    "state.browserMock": "浏览器模拟",
+    "state.stoppedPortal": "已停止",
+    "state.mapUnavailable": "地图不可用",
+    "unit.nodes": "节点",
+    "unit.oneStepApps": "一步应用",
+    "unit.settings": "设置",
+  },
+};
+
+const hasNativeBridge = Boolean(window.SmartisaxNative);
+const native: SmartisaxNative = window.SmartisaxNative ?? createMockNative();
+
+const appRoot = byId<HTMLElement>("appRoot");
+const mapCanvas = byId<HTMLElement>("mapCanvas");
+const mapError = byId<HTMLElement>("mapError");
+const mapErrorDetail = byId<HTMLElement>("mapErrorDetail");
+const toolDock = byId<HTMLElement>("toolDock");
+const dockHandle = byId<HTMLButtonElement>("dockHandle");
+const mapRecenterButton = byId<HTMLButtonElement>("mapRecenterButton");
+const dockSearchForm = byId<HTMLFormElement>("dockSearchForm");
+const dockSearchInput = byId<HTMLInputElement>("dockSearchInput");
+const dockSearchHint = byId<HTMLElement>("dockSearchHint");
+const portalReadout = byId<HTMLElement>("portalReadout");
+const agentReadout = byId<HTMLElement>("agentReadout");
+const settingsReadout = byId<HTMLElement>("settingsReadout");
+const settingsRefreshButton = byId<HTMLButtonElement>("settingsRefreshButton");
+const mapAttribution = byId<HTMLElement>("mapAttribution");
+const agentProvider = byId<HTMLSelectElement>("agentProvider");
+const mimoKeyInput = byId<HTMLInputElement>("mimoKeyInput");
+const deepSeekKeyInput = byId<HTMLInputElement>("deepSeekKeyInput");
+const agentGoal = byId<HTMLTextAreaElement>("agentGoal");
+
+let activePanel: PanelKey = "settings";
+let activeSnap: DockSnap = "half";
+let map: MapInstance | null = null;
+let mapReady = false;
+let mapFailed = false;
+let mapFailureReason = "";
+let currentMapLocation: MapLocation | null = null;
+let userLocationElement: HTMLElement | null = null;
+let userLocationVisualHeading: number | null = null;
+let headingPollId: number | null = null;
+let portalStatus: PortalStatus = {};
+let wirelessStatus: WirelessAdbStatus = {};
+let agentStatus: AgentStatus = {};
+let lastRefreshAt = 0;
+let isBusy = false;
+let locale: Locale = loadLocale();
+let themeMode: ThemeMode = loadThemeMode();
+
+function byId<T extends HTMLElement>(id: string): T | null {
+  return document.getElementById(id) as T | null;
 }
 
-function detectWebgl2(): boolean {
-  const canvas = document.createElement("canvas");
-  const gl = canvas.getContext("webgl2");
-  return Boolean(gl);
+function loadLocale(): Locale {
+  try {
+    const stored = localStorage.getItem("smartisax.shell.locale");
+    if (stored === "zh" || stored === "en") {
+      return stored;
+    }
+  } catch (_error) {
+    // Local file or WebView settings may block storage; fall back below.
+  }
+  return navigator.language.toLowerCase().startsWith("en") ? "en" : "zh";
 }
 
-function renderCapabilities(): void {
-  if (!statusList) {
-    return;
+function loadThemeMode(): ThemeMode {
+  const systemMode = readSystemThemeMode();
+  if (systemMode) {
+    return systemMode;
   }
-  const caps: Capability[] = [
-    {
-      label: "WebView",
-      value: navigator.userAgent,
-    },
-    {
-      label: "WebGPU",
-      value: "gpu" in navigator ? "available" : "not exposed",
-      tone: "gpu" in navigator ? "ok" : "warn",
-    },
-    {
-      label: "WebGL2",
-      value: detectWebgl2() ? "available" : "not available",
-      tone: detectWebgl2() ? "ok" : "warn",
-    },
-    {
-      label: "Storage",
-      value: typeof localStorage === "object" ? "localStorage ready" : "unavailable",
-      tone: typeof localStorage === "object" ? "ok" : "warn",
-    },
-  ];
-  statusList.replaceChildren(
-    ...caps.flatMap((cap) => {
-      const dt = document.createElement("dt");
-      const dd = document.createElement("dd");
-      dt.textContent = cap.label;
-      dd.textContent = cap.value;
-      if (cap.tone) {
-        dd.className = cap.tone;
-      }
-      return [dt, dd];
-    }),
-  );
+  return browserPreferredThemeMode();
+}
+
+function browserPreferredThemeMode(): ThemeMode {
+  try {
+    return localStorage.getItem("smartisax.shell.theme") === "dark" ? "dark" : "light";
+  } catch (_error) {
+    return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  }
+}
+
+function savePreference(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch (_error) {
+    // Local file or WebView settings may block storage; the live UI still updates.
+  }
+}
+
+function t(key: string): string {
+  return TRANSLATIONS[locale][key] ?? TRANSLATIONS.en[key] ?? key;
+}
+
+function parseJson<T extends object>(raw: string, fallback: T): T {
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    return typeof parsed === "object" && parsed !== null ? parsed as T : fallback;
+  } catch (error) {
+    return {
+      ...fallback,
+      ok: false,
+      error: error instanceof Error ? error.message : String(error),
+    } as T;
+  }
 }
 
 function parseWirelessStatus(raw: string): WirelessAdbStatus {
-  try {
-    return JSON.parse(raw) as WirelessAdbStatus;
-  } catch (error) {
-    return {
-      ok: false,
-      backend: "web",
-      log: error instanceof Error ? error.message : String(error),
-    };
-  }
+  return parseJson<WirelessAdbStatus>(raw, { ok: false, error: "bad wireless adb status" });
 }
 
 function parsePortalStatus(raw: string): PortalStatus {
-  try {
-    return JSON.parse(raw) as PortalStatus;
-  } catch (error) {
-    return {
-      ok: false,
-      error: error instanceof Error ? error.message : String(error),
-    };
-  }
+  return parseJson<PortalStatus>(raw, { ok: false, error: "bad portal status" });
 }
 
 function parseAgentStatus(raw: string): AgentStatus {
-  try {
-    const parsed = JSON.parse(raw) as AgentStatus;
-    if (parsed && typeof parsed === "object" && "status" in parsed) {
-      return (parsed as { status?: AgentStatus }).status ?? parsed;
-    }
-    return parsed;
-  } catch (error) {
+  const parsed = parseJson<AgentStatus & { status?: AgentStatus; action?: string }>(raw, {
+    ok: false,
+    error: "bad agent status",
+  });
+  if (parsed.status && typeof parsed.status === "object") {
     return {
-      ok: false,
-      state: "error",
-      error: error instanceof Error ? error.message : String(error),
+      ...parsed.status,
+      ok: parsed.ok ?? parsed.status.ok,
+      lastMessage: parsed.action || parsed.status.lastMessage,
     };
   }
+  return parsed;
 }
 
-function renderWirelessAdb(status: WirelessAdbStatus): void {
-  if (!wirelessAdbStatus) {
+function parseSystemThemeStatus(raw: string): SystemThemeStatus {
+  const parsed = parseJson<SystemThemeStatus>(raw, { ok: false, error: "bad theme status" });
+  if (parsed.mode === "light" || parsed.mode === "dark") {
+    return parsed;
+  }
+  return {
+    ...parsed,
+    mode: "light",
+  };
+}
+
+function parseHeadingStatus(raw: string): HeadingStatus {
+  const parsed = parseJson<HeadingStatus>(raw, { ok: false, error: "bad heading status" });
+  if (typeof parsed.heading === "number" && Number.isFinite(parsed.heading)) {
+    return {
+      ...parsed,
+      heading: normalizeHeading(parsed.heading, 0),
+    };
+  }
+  return {
+    ...parsed,
+    heading: null,
+  };
+}
+
+function readSystemThemeMode(): ThemeMode | null {
+  if (!hasNativeBridge) {
+    return null;
+  }
+  try {
+    const status = parseSystemThemeStatus(native.getSystemThemeStatus());
+    return status.mode === "dark" ? "dark" : "light";
+  } catch (_error) {
+    return null;
+  }
+}
+
+function writeThemeMode(mode: ThemeMode): SystemThemeStatus {
+  if (!hasNativeBridge) {
+    return { ok: true, mode, backend: "browser" };
+  }
+  return callNative(() => native.setSystemThemeMode(mode), parseSystemThemeStatus, { ok: false, mode });
+}
+
+function safeString(value: unknown, fallback = "-"): string {
+  if (value === null || value === undefined || value === "") {
+    return fallback;
+  }
+  if (typeof value === "boolean") {
+    return value ? t("state.on") : t("state.off");
+  }
+  return String(value);
+}
+
+function formatBool(value: unknown): string {
+  return value === true ? t("state.on") : value === false ? t("state.off") : "-";
+}
+
+function formatTime(ms: number | undefined): string {
+  if (!ms) {
+    return "-";
+  }
+  const date = new Date(ms);
+  if (Number.isNaN(date.getTime())) {
+    return "-";
+  }
+  return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+function agentStateLabel(state: string): string {
+  const normalized = state || "idle";
+  if (normalized === "idle"
+    || normalized === "running"
+    || normalized === "stopped"
+    || normalized === "error"
+    || normalized === "paused"
+    || normalized === "stopping"
+    || normalized === "complete") {
+    return t(`state.${normalized}`);
+  }
+  return normalized;
+}
+
+function portalStatusLabel(status: PortalStatus): string {
+  if (status.error || status.ok === false) {
+    return t("state.error");
+  }
+  return status.running ? t("state.running") : t("state.stopped");
+}
+
+function wirelessStatusLabel(status: WirelessAdbStatus): string {
+  if (status.error || status.ok === false) {
+    return t("state.error");
+  }
+  if (status.active) {
+    return t("state.active");
+  }
+  if (status.enabled) {
+    return t("state.enabled");
+  }
+  return t("state.disabled");
+}
+
+function providerLabel(provider: string | undefined): string {
+  if (provider === "auto") {
+    return t("provider.auto");
+  }
+  if (provider === "mimo_v25_vision") {
+    return t("provider.mimo");
+  }
+  if (provider === "deepseek_text") {
+    return t("provider.deepseek");
+  }
+  if (provider === "mock") {
+    return t("provider.mock");
+  }
+  return safeString(provider);
+}
+
+function setText(element: HTMLElement | null, value: string): void {
+  if (element) {
+    element.textContent = value;
+  }
+}
+
+function renderReadout(container: HTMLElement | null, rows: ReadoutRow[]): void {
+  if (!container) {
     return;
   }
-  const rows: Capability[] = [
-    {
-      label: "State",
-      value: status.active ? "active" : status.enabled ? "starting" : "off",
-      tone: status.active ? "ok" : status.enabled ? "warn" : undefined,
-    },
-    {
-      label: "Connect",
-      value: status.connect || "not available",
-      tone: status.connect ? "ok" : "warn",
-    },
-    {
-      label: "Backend",
-      value: status.backend || "unavailable",
-      tone: status.ok ? "ok" : "warn",
-    },
-    {
-      label: "BSSID",
-      value: status.bssid || "not available",
-    },
-  ];
-  wirelessAdbStatus.replaceChildren(
-    ...rows.flatMap((row) => {
-      const dt = document.createElement("dt");
-      const dd = document.createElement("dd");
-      dt.textContent = row.label;
-      dd.textContent = row.value;
-      if (row.tone) {
-        dd.className = row.tone;
+  container.replaceChildren(
+    ...rows.map((row) => {
+      const line = document.createElement("div");
+      line.className = "readout-row";
+      if (row.control) {
+        line.classList.add("has-control");
       }
-      return [dt, dd];
+      if (row.block) {
+        line.classList.add("is-block");
+      }
+
+      const key = document.createElement("div");
+      key.className = "readout-key";
+      key.textContent = row.key;
+
+      const value = document.createElement("div");
+      value.className = "readout-value";
+      if (typeof row.value === "string") {
+        value.textContent = row.value;
+      } else {
+        value.append(row.value);
+      }
+
+      line.append(key, value);
+      return line;
     }),
   );
-  if (wirelessAdbLog) {
-    const action = status.action ? ` ${status.action}` : "";
-    wirelessAdbLog.textContent = `${status.actionBackend || status.backend || "web"}${action}`;
-  }
-}
-
-function refreshWirelessAdb(): void {
-  const native = window.SmartisaxNative;
-  if (!native) {
-    renderWirelessAdb({ ok: false, backend: "web", log: "native bridge unavailable" });
-    return;
-  }
-  renderWirelessAdb(parseWirelessStatus(native.getWirelessAdbStatus()));
 }
 
 function renderPortal(status: PortalStatus): void {
-  if (!portalStatus) {
-    return;
-  }
-  const rows: Capability[] = [
-    {
-      label: "State",
-      value: status.running ? status.autoStartEnabled ? "running auto" : "running" : "off",
-      tone: status.running ? "ok" : undefined,
-    },
-    {
-      label: "URL",
-      value: status.url || "not available",
-      tone: status.url ? "ok" : "warn",
-    },
-    {
-      label: "Code",
-      value: status.pairingCode || "not available",
-      tone: status.pairingCode ? "ok" : "warn",
-    },
-    {
-      label: "Pairs",
-      value: String(status.successfulPairs ?? 0),
-      tone: status.successfulPairs ? "ok" : undefined,
-    },
-    {
-      label: "Auto-start",
-      value: status.autoStartEnabled ? "on" : "off",
-      tone: status.autoStartEnabled ? "ok" : undefined,
-    },
-    {
-      label: "Start reason",
-      value: status.startReason || "not available",
-    },
-    {
-      label: "Port",
-      value: status.port ? String(status.port) : "not available",
-    },
+  renderReadout(portalReadout, [
+    { key: t("readout.status"), value: portalStatusLabel(status) },
+    { key: t("readout.url"), value: safeString(status.url) },
+    { key: t("readout.ip"), value: safeString(status.ip) },
+    { key: t("readout.port"), value: safeString(status.port) },
+    { key: t("readout.pairCode"), value: safeString(status.pairingCode) },
+    { key: t("readout.pairs"), value: safeString(status.successfulPairs, "0") },
+    { key: t("readout.autoStart"), value: formatBool(status.autoStartEnabled) },
+    { key: t("readout.started"), value: formatTime(status.startedAtMs) },
+    { key: t("readout.reason"), value: safeString(status.startReason) },
+    { key: t("readout.lastAction"), value: safeString(status.action) },
+    { key: t("readout.error"), value: safeString(status.error) },
+  ]);
+}
+
+function wirelessAdbRows(status: WirelessAdbStatus): ReadoutRow[] {
+  return [
+    { key: t("readout.status"), value: wirelessStatusLabel(status) },
+    { key: t("readout.connect"), value: safeString(status.connect) },
+    { key: t("readout.ip"), value: safeString(status.ip) },
+    { key: t("readout.port"), value: safeString(status.port) },
+    { key: t("readout.bssid"), value: safeString(status.bssid) },
+    { key: t("readout.backend"), value: safeString(status.backend) },
+    { key: t("readout.enabled"), value: formatBool(status.enabled) },
+    { key: t("readout.action"), value: safeString(status.action) },
+    { key: t("readout.log"), value: safeString(status.log || status.error) },
   ];
-  portalStatus.replaceChildren(
-    ...rows.flatMap((row) => {
-      const dt = document.createElement("dt");
-      const dd = document.createElement("dd");
-      dt.textContent = row.label;
-      dd.textContent = row.value;
-      if (row.tone) {
-        dd.className = row.tone;
-      }
-      return [dt, dd];
-    }),
-  );
-  if (portalLog) {
-    const action = status.action ? `${status.action} ` : "";
-    portalLog.textContent = `${action}${status.error || ""}`.trim();
-  }
-}
-
-function refreshPortal(): void {
-  const native = window.SmartisaxNative;
-  if (!native) {
-    renderPortal({ ok: false, error: "native bridge unavailable" });
-    return;
-  }
-  renderPortal(parsePortalStatus(native.getPortalStatus()));
-}
-
-function formatAction(action: NonNullable<AgentStatus["transcript"]>[number]["action"]): string {
-  if (!action?.type) {
-    return "action pending";
-  }
-  const confidence = typeof action.confidence === "number" ? ` ${(action.confidence * 100).toFixed(0)}%` : "";
-  if (action.type === "tap") {
-    return `tap(${action.x ?? "-"}, ${action.y ?? "-"})${confidence}`;
-  }
-  if (action.type === "swipe") {
-    return `swipe(${action.x1 ?? "-"}, ${action.y1 ?? "-"} -> ${action.x2 ?? "-"}, ${action.y2 ?? "-"})${confidence}`;
-  }
-  if (action.type === "key") {
-    return `key(${action.key || "-"})${confidence}`;
-  }
-  if (action.type === "wait") {
-    return `wait(${action.durationMs ?? "-"}ms)${confidence}`;
-  }
-  if (action.type === "one_step") {
-    return `one_step(${action.operation || "-"})${confidence}`;
-  }
-  if (action.type === "click_node") {
-    return `click_node(${action.nodeId || "-"})${confidence}`;
-  }
-  if (action.type === "finish" || action.type === "ask_user") {
-    return `${action.type}${confidence}`;
-  }
-  return `${action.type}${confidence}`;
-}
-
-function formatResult(result: NonNullable<NonNullable<AgentStatus["transcript"]>[number]["result"]>): string {
-  if (result.type === "provider_planning") {
-    const a11y = result.accessibility;
-    if (a11y) {
-      return `planning: ${a11y.nodeCount ?? 0} nodes / ${a11y.rootCount ?? 0} roots / ${a11y.windowCount ?? 0} windows`;
-    }
-    return "planning";
-  }
-  if (result.guard) {
-    return `${result.guard}: ${result.reason || result.message || "paused"}`;
-  }
-  if (result.finishGate && result.finishGate.accepted === false) {
-    return `finish gate: ${result.finishGate.reason || "not accepted"}`;
-  }
-  if (result.actionFailure) {
-    return `${result.actionFailure.guard || "action guard"}: ${result.actionFailure.reason || "not satisfied"}`;
-  }
-  if (result.oneStep) {
-    const after = result.oneStep.after;
-    const visible = after?.visible === true ? "visible" : after?.visible === false ? "hidden" : "unknown";
-    const side = after?.side ? ` ${after.side}` : "";
-    const failure = result.oneStep.failureReason ? ` ${result.oneStep.failureReason}` : "";
-    return `one-step: ${result.oneStep.operation || "-"} ${visible}${side}${failure}`;
-  }
-  if (result.accessibility && typeof result.accessibility.ok === "boolean") {
-    const ok = result.accessibility.ok ? "ok" : "failed";
-    const ancestor = result.accessibility.clickedAncestor ? " ancestor" : "";
-    const reason = result.accessibility.reason ? ` ${result.accessibility.reason}` : "";
-    return `accessibility: ${ok}${ancestor}${reason}`;
-  }
-  if (result.postActionCheck) {
-    const check = result.postActionCheck;
-    const changed = check.screenChanged === true ? "changed" : check.screenChanged === false ? "no change" : "unknown";
-    const fp = check.beforeFingerprint && check.afterFingerprint
-      ? ` ${check.beforeFingerprint}->${check.afterFingerprint}`
-      : "";
-    return `post-check: ${changed}${fp}${check.reason ? ` ${check.reason}` : ""}`;
-  }
-  if (result.input) {
-    const elapsed = typeof result.input.injectionElapsedMs === "number" ? ` ${result.input.injectionElapsedMs}ms` : "";
-    return `input: ${result.input.type || result.type || "ok"} ${result.input.backend || ""}${elapsed}`.trim();
-  }
-  if (result.message) {
-    return result.message;
-  }
-  return result.type || "result";
 }
 
 function renderAgent(status: AgentStatus): void {
+  const state = status.state || (status.running ? "running" : "idle");
+  const selectedProvider = status.config?.selectedProvider || status.provider || "";
   if (agentProvider && status.config?.provider) {
     agentProvider.value = status.config.provider;
   }
-  if (!agentStatus) {
+  renderReadout(agentReadout, [
+    { key: t("readout.status"), value: agentStateLabel(state) },
+    { key: t("readout.provider"), value: providerLabel(status.config?.provider) },
+    { key: t("readout.selected"), value: selectedProvider ? providerLabel(selectedProvider) : t("state.notSelected") },
+    {
+      key: "MiMo",
+      value: status.config?.mimoKeySet
+        ? `${status.config.mimoModel || "mimo-v2.5"} ${t("state.keySaved")}`
+        : t("state.keyNotSaved"),
+    },
+    {
+      key: "DeepSeek",
+      value: status.config?.deepSeekKeySet
+        ? `${status.config.deepSeekModel || "deepseek-v4-flash"} ${t("state.keySaved")}`
+        : t("state.keyNotSaved"),
+    },
+    { key: t("readout.step"), value: `${status.step ?? 0}/${status.maxSteps ?? 5}` },
+    {
+      key: t("readout.oneStep"),
+      value: status.systemState?.oneStep?.visible
+        ? `${t("state.visible")} ${status.systemState.oneStep.side || ""}`.trim()
+        : t("state.hidden"),
+    },
+    {
+      key: t("readout.a11y"),
+      value: status.accessibility?.connected
+        ? `${status.accessibility.nodeCount ?? 0} ${t("unit.nodes")}`
+        : status.accessibility?.enabledSetting ? t("state.waiting") : t("state.notConnected"),
+    },
+    {
+      key: t("readout.targets"),
+      value: `${status.accessibilityTargets?.oneStepAppNodeCount ?? 0} ${t("unit.oneStepApps")} / ${status.accessibilityTargets?.settingsNodeCount ?? 0} ${t("unit.settings")}`,
+    },
+    { key: t("readout.last"), value: safeString(status.lastMessage || status.error) },
+  ]);
+}
+
+function renderSettings(): void {
+  renderReadout(settingsReadout, [
+    { key: t("settings.readout.language"), value: createLanguageControl(), control: true },
+    { key: t("settings.readout.theme"), value: createThemeControl(), control: true },
+    { key: t("readout.adb"), value: createWirelessAdbSettingsBlock(), block: true },
+    { key: t("settings.readout.version"), value: "0.7.13 / 64" },
+  ]);
+  updateSettingsControls();
+}
+
+function renderAll(): void {
+  renderPortal(portalStatus);
+  renderAgent(agentStatus);
+  renderSettings();
+}
+
+function callNative<T extends object>(call: () => string, parse: (raw: string) => T, fallback: T): T {
+  try {
+    return parse(call());
+  } catch (error) {
+    return {
+      ...fallback,
+      ok: false,
+      error: error instanceof Error ? error.message : String(error),
+    } as T;
+  }
+}
+
+function refreshAll(): void {
+  themeMode = readSystemThemeMode() ?? themeMode;
+  applyTheme();
+  portalStatus = callNative(native.getPortalStatus.bind(native), parsePortalStatus, {});
+  wirelessStatus = callNative(native.getWirelessAdbStatus.bind(native), parseWirelessStatus, {});
+  agentStatus = callNative(native.getAgentStatus.bind(native), parseAgentStatus, {});
+  lastRefreshAt = Date.now();
+  renderAll();
+}
+
+function runAction(action: () => void): void {
+  if (isBusy) {
     return;
   }
-  const rows: Capability[] = [
+  isBusy = true;
+  setBusy(true);
+  try {
+    action();
+    lastRefreshAt = Date.now();
+    renderAll();
+  } finally {
+    isBusy = false;
+    setBusy(false);
+  }
+}
+
+function setBusy(value: boolean): void {
+  document
+    .querySelectorAll<HTMLButtonElement>("button")
+    .forEach((button) => {
+      if (button.id === "dockHandle") {
+        return;
+      }
+      button.disabled = value;
+    });
+}
+
+function setPanel(panel: PanelKey): void {
+  activePanel = panel;
+  document
+    .querySelectorAll<HTMLElement>("[data-panel]")
+    .forEach((node) => node.classList.toggle("is-active", node.dataset.panel === panel));
+  updateSettingsControls();
+}
+
+function setDockSnap(snap: DockSnap): void {
+  activeSnap = snap;
+  if (appRoot) {
+    appRoot.dataset.dockSnap = snap;
+  }
+  if (toolDock) {
+    toolDock.style.height = "";
+  }
+}
+
+function snapHeights(): Record<DockSnap, number> {
+  const viewport = Math.max(520, window.innerHeight);
+  const collapsed = 98;
+  const max = Math.max(collapsed, viewport);
+  return {
+    collapsed,
+    half: Math.min(Math.round(viewport * 0.52), 440),
+    expanded: max,
+  };
+}
+
+function readCssPixels(name: string): number {
+  if (!appRoot) {
+    return 0;
+  }
+  const value = getComputedStyle(appRoot).getPropertyValue(name).trim();
+  const parsed = Number.parseFloat(value);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+function nearestSnap(height: number): DockSnap {
+  const heights = snapHeights();
+  return (Object.keys(heights) as DockSnap[]).reduce((best, snap) => {
+    const bestDistance = Math.abs(heights[best] - height);
+    const nextDistance = Math.abs(heights[snap] - height);
+    return nextDistance < bestDistance ? snap : best;
+  }, activeSnap);
+}
+
+function setDockDragReveal(height: number): void {
+  if (!appRoot) {
+    return;
+  }
+  const collapsedHeight = snapHeights().collapsed;
+  appRoot.classList.toggle("is-revealing-dock", height > collapsedHeight + 18);
+}
+
+function installDockDrag(): void {
+  if (!dockHandle || !toolDock || !appRoot) {
+    return;
+  }
+  const handle = dockHandle;
+  const dock = toolDock;
+  const root = appRoot;
+  let startY = 0;
+  let startHeight = 0;
+  let activePointerId: number | null = null;
+
+  handle.addEventListener("pointerdown", (event) => {
+    activePointerId = event.pointerId;
+    startY = event.clientY;
+    startHeight = dock.getBoundingClientRect().height;
+    dock.style.height = `${startHeight}px`;
+    root.classList.add("is-dragging");
+    setDockDragReveal(startHeight);
+    try {
+      handle.setPointerCapture(event.pointerId);
+    } catch (_error) {
+      // Window-level listeners below keep drag working when capture is unavailable.
+    }
+    event.preventDefault();
+  });
+
+  function move(event: PointerEvent): void {
+    if (!root.classList.contains("is-dragging") || event.pointerId !== activePointerId) {
+      return;
+    }
+    const heights = snapHeights();
+    const nextHeight = clamp(startHeight + startY - event.clientY, heights.collapsed, heights.expanded);
+    dock.style.height = `${nextHeight}px`;
+    setDockDragReveal(nextHeight);
+    event.preventDefault();
+  }
+
+  function finish(event: PointerEvent): void {
+    if (!root.classList.contains("is-dragging") || event.pointerId !== activePointerId) {
+      return;
+    }
+    const height = dock.getBoundingClientRect().height;
+    activePointerId = null;
+    root.classList.remove("is-dragging");
+    root.classList.remove("is-revealing-dock");
+    try {
+      handle.releasePointerCapture(event.pointerId);
+    } catch (_error) {
+      // The pointer can be released by the browser before this handler runs.
+    }
+    setDockSnap(nearestSnap(height));
+  }
+
+  handle.addEventListener("pointermove", move);
+  handle.addEventListener("pointerup", finish);
+  handle.addEventListener("pointercancel", finish);
+  window.addEventListener("pointermove", move, { passive: false });
+  window.addEventListener("pointerup", finish);
+  window.addEventListener("pointercancel", finish);
+}
+
+async function initMap(): Promise<void> {
+  const maplibregl = window.maplibregl;
+  if (!mapCanvas || !maplibregl) {
+    showMapError("MapLibre vendor unavailable");
+    return;
+  }
+  if (typeof maplibregl.supported === "function" && !maplibregl.supported()) {
+    showMapError("WebGL is unavailable");
+    return;
+  }
+
+  let location: MapLocation;
+  try {
+    location = await resolveMapLocation();
+  } catch (error) {
+    showMapError(error instanceof Error ? error.message : String(error));
+    return;
+  }
+
+  currentMapLocation = location;
+
+  const loadTimer = window.setTimeout(() => {
+    if (!mapReady) {
+      showMapError("Map loading timed out");
+    }
+  }, hasNativeBridge ? 6500 : 20_000);
+
+  try {
+    mapFailed = false;
+    mapFailureReason = "";
+    mapCanvas.hidden = false;
+    if (mapError) {
+      mapError.hidden = true;
+    }
+    map = new maplibregl.Map({
+      container: mapCanvas,
+      style: OPENFREEMAP_STYLE,
+      center: location.coordinate,
+      zoom: DEFAULT_MAP_ZOOM,
+      pitch: 0,
+      bearing: 0,
+      attributionControl: false,
+      cooperativeGestures: false,
+      renderWorldCopies: false,
+    });
+    map.on("load", () => {
+      window.clearTimeout(loadTimer);
+      mapReady = true;
+      mapFailed = false;
+      mapFailureReason = "";
+      mapCanvas.hidden = false;
+      if (mapError) {
+        mapError.hidden = true;
+      }
+      renderMapAttribution();
+      addUserLocationOverlay(location);
+      fitMapToCurrentLocation(false);
+      map?.on("moveend", updateMapRecenterControl);
+      renderSettings();
+      updateMapRecenterControl();
+    });
+    map.on("error", () => {
+      if (!mapReady && hasNativeBridge) {
+        window.clearTimeout(loadTimer);
+        showMapError("Map tiles failed to load");
+      }
+    });
+  } catch (error) {
+    window.clearTimeout(loadTimer);
+    showMapError(error instanceof Error ? error.message : "Map initialization failed");
+  }
+}
+
+function resolveMapLocation(): Promise<MapLocation> {
+  return new Promise((resolve, reject) => {
+    if (!hasNativeBridge) {
+      resolve(resolveLocalDevMapLocation());
+      return;
+    }
+    if (!navigator.geolocation) {
+      reject(new Error("GPS is unavailable in this WebView"));
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        resolve({
+          coordinate: [position.coords.longitude, position.coords.latitude],
+          heading: normalizeHeading(position.coords.heading, 0),
+        });
+      },
+      (error) => {
+        reject(new Error(geolocationErrorMessage(error)));
+      },
+      {
+        enableHighAccuracy: true,
+        maximumAge: 60_000,
+        timeout: 5_000,
+      },
+    );
+  });
+}
+
+function resolveLocalDevMapLocation(): MapLocation {
+  const params = new URLSearchParams(window.location.search);
+  const queryAnchor = parseCoordinate(params.get("devLng") ?? params.get("lng"), params.get("devLat") ?? params.get("lat"));
+  const queryHeading = parseHeading(params.get("devHeading") ?? params.get("heading"));
+  if (queryAnchor) {
+    return {
+      coordinate: queryAnchor,
+      heading: queryHeading ?? LOCAL_DEV_MAP_HEADING,
+    };
+  }
+  try {
+    const stored = localStorage.getItem("smartisax.shell.devMapAnchor");
+    if (stored) {
+      const [lng, lat] = stored.split(",").map((value) => value.trim());
+      const storedAnchor = parseCoordinate(lng, lat);
+      if (storedAnchor) {
+        return {
+          coordinate: storedAnchor,
+          heading: parseHeading(localStorage.getItem("smartisax.shell.devMapHeading")) ?? LOCAL_DEV_MAP_HEADING,
+        };
+      }
+    }
+  } catch (_error) {
+    // Storage is optional in local file and WebView development contexts.
+  }
+  return {
+    coordinate: LOCAL_DEV_MAP_ANCHOR,
+    heading: LOCAL_DEV_MAP_HEADING,
+  };
+}
+
+function parseCoordinate(lngValue: string | null | undefined, latValue: string | null | undefined): Coordinate | null {
+  const lng = Number(lngValue);
+  const lat = Number(latValue);
+  if (!Number.isFinite(lng) || !Number.isFinite(lat)) {
+    return null;
+  }
+  if (lng < -180 || lng > 180 || lat < -85 || lat > 85) {
+    return null;
+  }
+  return [lng, lat];
+}
+
+function parseHeading(value: string | null | undefined): number | null {
+  if (value === null || value === undefined || value === "") {
+    return null;
+  }
+  const heading = Number(value);
+  return Number.isFinite(heading) ? normalizeHeading(heading, 0) : null;
+}
+
+function normalizeHeading(value: unknown, fallback: number): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return fallback;
+  }
+  return ((value % 360) + 360) % 360;
+}
+
+function geolocationErrorMessage(error: GeolocationPositionError): string {
+  if (error.code === error.PERMISSION_DENIED) {
+    return "GPS permission denied";
+  }
+  if (error.code === error.POSITION_UNAVAILABLE) {
+    return "GPS signal unavailable";
+  }
+  if (error.code === error.TIMEOUT) {
+    return "GPS lookup timed out";
+  }
+  return error.message || "GPS lookup failed";
+}
+
+function addUserLocationOverlay(location: MapLocation): void {
+  if (!map || userLocationElement) {
+    return;
+  }
+  const element = document.createElement("div");
+  element.className = "user-location-marker";
+  element.setAttribute("aria-hidden", "true");
+
+  const accuracy = document.createElement("span");
+  accuracy.className = "user-location-accuracy";
+
+  const bearing = document.createElement("span");
+  bearing.className = "user-location-bearing";
+
+  const puck = document.createElement("span");
+  puck.className = "user-location-puck";
+
+  element.append(accuracy, bearing, puck);
+  userLocationElement = element;
+  updateUserLocationHeading(location.heading);
+  new window.maplibregl!.Marker({ element, anchor: "center" })
+    .setLngLat(location.coordinate)
+    .addTo(map);
+  installHeadingListener();
+}
+
+function fitMapToCurrentLocation(animated = true): void {
+  if (!map || !mapReady || !currentMapLocation) {
+    return;
+  }
+  map.flyTo({
+    center: currentMapLocation.coordinate,
+    zoom: DEFAULT_MAP_ZOOM,
+    pitch: 0,
+    bearing: 0,
+    offset: [0, 0],
+    duration: animated ? 620 : 0,
+  });
+  window.setTimeout(updateMapRecenterControl, animated ? 660 : 0);
+}
+
+function mapNeedsRecenter(): boolean {
+  if (!map || !mapReady || !currentMapLocation) {
+    return false;
+  }
+  let locationInView = true;
+  let zoomIsDefault = true;
+  try {
+    locationInView = map.getBounds().contains(currentMapLocation.coordinate);
+    zoomIsDefault = Math.abs(map.getZoom() - DEFAULT_MAP_ZOOM) <= MAP_RECENTER_ZOOM_THRESHOLD;
+  } catch (_error) {
+    return false;
+  }
+  return !locationInView || !zoomIsDefault;
+}
+
+function updateMapRecenterControl(): void {
+  if (!mapRecenterButton) {
+    return;
+  }
+  const needsRecenter = mapNeedsRecenter();
+  mapRecenterButton.classList.toggle("is-recenter-needed", needsRecenter);
+  mapRecenterButton.dataset.state = needsRecenter ? "recenter" : "idle";
+  mapRecenterButton.setAttribute("aria-pressed", needsRecenter ? "true" : "false");
+}
+
+function updateUserLocationHeading(heading: number): void {
+  const normalized = normalizeHeading(heading, currentMapLocation?.heading ?? 0);
+  if (currentMapLocation) {
+    currentMapLocation = {
+      ...currentMapLocation,
+      heading: normalized,
+    };
+  }
+  userLocationVisualHeading = visualHeadingFor(normalized);
+  userLocationElement?.style.setProperty("--heading", `${userLocationVisualHeading}deg`);
+}
+
+function installHeadingListener(): void {
+  if (!hasNativeBridge || headingPollId !== null) {
+    return;
+  }
+  const poll = (): void => {
+    try {
+      const status = parseHeadingStatus(native.getHeadingStatus());
+      if (status.ok === false || status.available === false || typeof status.heading !== "number") {
+        return;
+      }
+      updateUserLocationHeading(status.heading);
+    } catch (_error) {
+      // Native heading is a visual enhancement; keep the location puck visible.
+    }
+  };
+  poll();
+  headingPollId = window.setInterval(poll, 180);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) {
+      poll();
+    }
+  });
+}
+
+function visualHeadingFor(targetHeading: number): number {
+  if (userLocationVisualHeading === null) {
+    return targetHeading;
+  }
+  return userLocationVisualHeading + shortestHeadingDelta(userLocationVisualHeading, targetHeading);
+}
+
+function shortestHeadingDelta(from: number, to: number): number {
+  const delta = ((to - from + 540) % 360) - 180;
+  return delta === -180 ? 180 : delta;
+}
+
+function showMapError(reason: string): void {
+  mapReady = false;
+  mapFailed = true;
+  mapFailureReason = reason;
+  if (mapCanvas) {
+    mapCanvas.hidden = true;
+  }
+  if (mapError) {
+    mapError.hidden = false;
+  }
+  setText(mapErrorDetail, reason);
+  renderMapAttribution();
+  renderSettings();
+  updateMapRecenterControl();
+}
+
+function renderMapAttribution(): void {
+  if (!mapAttribution) {
+    return;
+  }
+  mapAttribution.textContent = mapFailed
+    ? t("state.mapUnavailable")
+    : "OpenFreeMap / OpenStreetMap · MapLibre";
+}
+
+function applyLocale(): void {
+  document.documentElement.lang = locale === "zh" ? "zh-CN" : "en";
+  document.querySelectorAll<HTMLElement>("[data-i18n]").forEach((element) => {
+    const key = element.dataset.i18n;
+    if (key) {
+      element.textContent = t(key);
+    }
+  });
+  document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("[data-i18n-placeholder]").forEach((element) => {
+    const key = element.dataset.i18nPlaceholder;
+    if (key) {
+      element.placeholder = t(key);
+    }
+  });
+  document.querySelectorAll<HTMLElement>("[data-i18n-title]").forEach((element) => {
+    const key = element.dataset.i18nTitle;
+    if (key) {
+      element.setAttribute("title", t(key));
+    }
+  });
+  document.querySelectorAll<HTMLElement>("[data-i18n-label]").forEach((element) => {
+    const key = element.dataset.i18nLabel;
+    if (key) {
+      element.setAttribute("aria-label", t(key));
+    }
+  });
+  setPanel(activePanel);
+  updateSettingsControls();
+  renderDockSearchHint();
+  renderMapAttribution();
+}
+
+function applyTheme(): void {
+  document.documentElement.dataset.theme = themeMode;
+  updateSettingsControls();
+}
+
+function updateSettingsControls(): void {
+  document.querySelectorAll<HTMLButtonElement>("[data-language-option]").forEach((button) => {
+    const active = button.dataset.languageOption === locale;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-pressed", active ? "true" : "false");
+  });
+  document.querySelectorAll<HTMLButtonElement>("[data-theme-option]").forEach((button) => {
+    const active = button.dataset.themeOption === themeMode;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-pressed", active ? "true" : "false");
+  });
+  document.querySelectorAll<HTMLButtonElement>("[data-search-panel]").forEach((button) => {
+    const active = button.dataset.searchPanel === activePanel;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-pressed", active ? "true" : "false");
+  });
+}
+
+function setLocale(nextLocale: Locale): void {
+  locale = nextLocale;
+  savePreference("smartisax.shell.locale", locale);
+  applyLocale();
+  renderAll();
+}
+
+function setThemeMode(nextTheme: ThemeMode): void {
+  const status = writeThemeMode(nextTheme);
+  themeMode = status.ok === false ? status.mode ?? themeMode : nextTheme;
+  if (!hasNativeBridge) {
+    savePreference("smartisax.shell.theme", themeMode);
+  }
+  applyTheme();
+  renderSettings();
+}
+
+function createLanguageControl(): HTMLElement {
+  const control = document.createElement("div");
+  control.className = "segmented-control compact";
+  control.setAttribute("role", "group");
+  control.setAttribute("aria-label", t("settings.language.title"));
+  (["zh", "en"] as Locale[]).forEach((option) => {
+    const button = document.createElement("button");
+    button.className = "segment-button";
+    button.type = "button";
+    button.dataset.languageOption = option;
+    button.textContent = option === "zh" ? "中文" : "English";
+    button.addEventListener("click", () => setLocale(option));
+    control.append(button);
+  });
+  return control;
+}
+
+function createThemeControl(): HTMLElement {
+  const control = document.createElement("div");
+  control.className = "segmented-control compact";
+  control.setAttribute("role", "group");
+  control.setAttribute("aria-label", t("settings.theme.title"));
+  (["light", "dark"] as ThemeMode[]).forEach((option) => {
+    const button = document.createElement("button");
+    button.className = "segment-button";
+    button.type = "button";
+    button.dataset.themeOption = option;
+    button.textContent = t(`settings.theme.${option}`);
+    button.addEventListener("click", () => setThemeMode(option));
+    control.append(button);
+  });
+  return control;
+}
+
+function createWirelessAdbSettingsBlock(): HTMLElement {
+  const block = document.createElement("div");
+  block.className = "settings-region-block wireless-adb-settings";
+
+  const nestedReadout = document.createElement("div");
+  nestedReadout.className = "readout-list compact nested-readout";
+  renderReadout(nestedReadout, wirelessAdbRows(wirelessStatus));
+
+  const actions = document.createElement("div");
+  actions.className = "action-row embedded-actions";
+
+  const enable = document.createElement("button");
+  enable.className = "command-button primary";
+  enable.type = "button";
+  enable.textContent = t("action.enable");
+  enable.addEventListener("click", () => runWirelessAction("enable"));
+
+  const disable = document.createElement("button");
+  disable.className = "command-button";
+  disable.type = "button";
+  disable.textContent = t("action.disable");
+  disable.addEventListener("click", () => runWirelessAction("disable"));
+
+  actions.append(enable, disable);
+  block.append(nestedReadout, actions);
+  return block;
+}
+
+function normalizeSearch(value: string): string {
+  return value.trim().toLocaleLowerCase();
+}
+
+function dockSearchItems(): Array<{
+  target: DockSearchTarget;
+  label: string;
+  keywords: string[];
+}> {
+  return [
     {
-      label: "State",
-      value: status.state || "idle",
-      tone: status.running || status.state === "complete" ? "ok" : status.state === "error" || status.state === "paused" ? "warn" : undefined,
-    },
-    {
-      label: "Provider",
-      value: status.config?.selectedProvider || status.provider || "not selected",
-      tone: status.config?.selectedProvider ? "ok" : "warn",
-    },
-    {
-      label: "MiMo",
-      value: status.config?.mimoKeySet ? `${status.config.mimoModel || "mimo-v2.5"} key saved` : "key not saved",
-      tone: status.config?.mimoKeySet ? "ok" : "warn",
-    },
-    {
-      label: "DeepSeek",
-      value: status.config?.deepSeekKeySet ? `${status.config.deepSeekModel || "deepseek-v4-flash"} key saved` : "key not saved",
-      tone: status.config?.deepSeekKeySet ? "ok" : undefined,
-    },
-    {
-      label: "Step",
-      value: `${status.step ?? 0}/${status.maxSteps ?? 5}`,
-    },
-    {
-      label: "One Step",
-      value: status.systemState?.oneStep?.visible
-        ? `visible ${status.systemState.oneStep.side || ""}`.trim()
-        : "hidden",
-      tone: status.systemState?.oneStep?.visible ? "ok" : undefined,
-    },
-    {
-      label: "A11y",
-      value: status.accessibility?.connected
-        ? `${status.accessibility.nodeCount ?? 0} nodes / ${status.accessibility.rootCount ?? 0} roots / ${status.accessibility.windowCount ?? 0} windows`
-        : status.accessibility?.enabledSetting ? "enabled, waiting" : "not connected",
-      tone: status.accessibility?.connected ? "ok" : "warn",
-    },
-    {
-      label: "A11y Targets",
-      value: `${status.accessibilityTargets?.oneStepAppNodeCount ?? 0} One Step apps / ${status.accessibilityTargets?.settingsNodeCount ?? 0} Settings`,
-      tone: (status.accessibilityTargets?.oneStepAppNodeCount ?? 0) > 0
-        || (status.accessibilityTargets?.settingsNodeCount ?? 0) > 0 ? "ok" : undefined,
-    },
-    {
-      label: "Last",
-      value: status.lastMessage || status.error || "not available",
-      tone: status.lastMessage || status.error ? "warn" : undefined,
+      target: "settings",
+      label: t(PANEL_TITLE_KEYS.settings),
+      keywords: [
+        "settings", "setting", "config", "preference", "language", "theme", "appearance",
+        "adb", "wifi", "wi-fi", "wireless", "debug", "connect",
+        "portal", "device", "pair", "pairing", "endpoint", "port",
+        "agent", "ai", "goal", "mimo", "deepseek", "model", "provider",
+        "设置", "配置", "偏好", "语言", "明暗", "外观", "主题",
+        "无线", "调试", "连接", "局域网", "设备", "端口", "配对", "入口", "自启",
+        "智能体", "代理", "目标", "模型", "服务商", "密钥",
+      ],
     },
   ];
-  agentStatus.replaceChildren(
-    ...rows.flatMap((row) => {
-      const dt = document.createElement("dt");
-      const dd = document.createElement("dd");
-      dt.textContent = row.label;
-      dd.textContent = row.value;
-      if (row.tone) {
-        dd.className = row.tone;
-      }
-      return [dt, dd];
-    }),
-  );
-  if (agentTranscript) {
-    const items = (status.transcript ?? []).slice(-5).map((entry) => {
-      const li = document.createElement("li");
-      li.className = entry.status?.startsWith("paused") ? "transcriptItem transcriptWarn" : "transcriptItem";
-      const action = entry.action;
-      const summary = action?.summary || action?.message || "";
-      const header = document.createElement("div");
-      header.className = "transcriptHeader";
-      header.textContent = `#${entry.step ?? "-"} ${entry.provider || ""} ${entry.status || ""} ${entry.planMs ?? "-"}ms`.trim();
-      const actionLine = document.createElement("div");
-      actionLine.textContent = formatAction(action);
-      li.append(header, actionLine);
-      if (summary) {
-        const summaryLine = document.createElement("div");
-        summaryLine.className = "transcriptSummary";
-        summaryLine.textContent = summary;
-        li.append(summaryLine);
-      }
-      if (entry.result) {
-        const resultLine = document.createElement("div");
-        resultLine.className = "transcriptResult";
-        resultLine.textContent = formatResult(entry.result);
-        li.append(resultLine);
-      }
-      return li;
-    });
-    agentTranscript.replaceChildren(...items);
-  }
-  if (agentLog) {
-    agentLog.textContent = status.lastMessage || status.error || "";
-  }
 }
 
-function refreshAgent(): void {
-  const native = window.SmartisaxNative;
-  if (!native) {
-    renderAgent({ ok: false, state: "error", error: "native bridge unavailable" });
-    return;
+function getDockSearchMatches(query: string) {
+  const normalized = normalizeSearch(query);
+  if (!normalized) {
+    return [];
   }
-  renderAgent(parseAgentStatus(native.getAgentStatus()));
+  return dockSearchItems().filter((item) => {
+    const haystack = [item.label, ...item.keywords].map(normalizeSearch);
+    return haystack.some((value) => value.includes(normalized) || normalized.includes(value));
+  });
 }
 
-function runWirelessAdbAction(action: string): void {
-  const native = window.SmartisaxNative;
-  if (!native) {
-    renderWirelessAdb({ ok: false, backend: "web", log: "native bridge unavailable" });
+function executeDockSearchTarget(target: DockSearchTarget): void {
+  setPanel(target);
+}
+
+function renderDockSearchHint(): void {
+  if (!dockSearchHint || !dockSearchInput) {
     return;
   }
-  if (action === "enable") {
-    renderWirelessAdb(parseWirelessStatus(native.enableWirelessAdb()));
+  const query = dockSearchInput.value;
+  if (!query.trim()) {
+    dockSearchHint.hidden = true;
+    dockSearchHint.textContent = "";
     return;
   }
-  if (action === "disable") {
-    renderWirelessAdb(parseWirelessStatus(native.disableWirelessAdb()));
+  const matches = getDockSearchMatches(query);
+  dockSearchHint.hidden = false;
+  if (!matches.length) {
+    dockSearchHint.textContent = t("search.noResults");
     return;
   }
-  renderWirelessAdb(parseWirelessStatus(native.getWirelessAdbStatus()));
+  dockSearchHint.textContent = t("search.hint").replace("{target}", matches[0].label);
+}
+
+function submitDockSearch(): void {
+  if (!dockSearchInput) {
+    return;
+  }
+  const matches = getDockSearchMatches(dockSearchInput.value);
+  if (matches[0]) {
+    executeDockSearchTarget(matches[0].target);
+  }
+  renderDockSearchHint();
 }
 
 function runPortalAction(action: string): void {
-  const native = window.SmartisaxNative;
-  if (!native) {
-    renderPortal({ ok: false, error: "native bridge unavailable" });
-    return;
-  }
-  if (action === "enable") {
-    renderPortal(parsePortalStatus(native.enablePortal()));
-    return;
-  }
-  if (action === "disable") {
-    renderPortal(parsePortalStatus(native.disablePortal()));
-    return;
-  }
-  if (action === "auto-on") {
-    renderPortal(parsePortalStatus(native.enablePortalAutoStart()));
-    return;
-  }
-  if (action === "auto-off") {
-    renderPortal(parsePortalStatus(native.disablePortalAutoStart()));
-    return;
-  }
-  renderPortal(parsePortalStatus(native.getPortalStatus()));
+  runAction(() => {
+    if (action === "enable") {
+      portalStatus = callNative(native.enablePortal.bind(native), parsePortalStatus, {});
+    } else if (action === "disable") {
+      portalStatus = callNative(native.disablePortal.bind(native), parsePortalStatus, {});
+    } else if (action === "auto-on") {
+      portalStatus = callNative(native.enablePortalAutoStart.bind(native), parsePortalStatus, {});
+    } else if (action === "auto-off") {
+      portalStatus = callNative(native.disablePortalAutoStart.bind(native), parsePortalStatus, {});
+    } else {
+      portalStatus = callNative(native.getPortalStatus.bind(native), parsePortalStatus, {});
+    }
+  });
+}
+
+function runWirelessAction(action: string): void {
+  runAction(() => {
+    if (action === "enable") {
+      wirelessStatus = callNative(native.enableWirelessAdb.bind(native), parseWirelessStatus, {});
+    } else if (action === "disable") {
+      wirelessStatus = callNative(native.disableWirelessAdb.bind(native), parseWirelessStatus, {});
+    } else {
+      wirelessStatus = callNative(native.getWirelessAdbStatus.bind(native), parseWirelessStatus, {});
+    }
+  });
 }
 
 function runAgentAction(action: string): void {
-  const native = window.SmartisaxNative;
-  if (!native) {
-    renderAgent({ ok: false, state: "error", error: "native bridge unavailable" });
-    return;
-  }
-  if (action === "save") {
-    renderAgent(parseAgentStatus(native.saveAgentConfig(JSON.stringify({
-      provider: agentProvider?.value ?? "auto",
-      mimoApiKey: mimoKeyInput?.value ?? "",
-      deepSeekApiKey: deepSeekKeyInput?.value ?? "",
-    }))));
-    if (mimoKeyInput) {
-      mimoKeyInput.value = "";
+  runAction(() => {
+    if (action === "save") {
+      agentStatus = callNative(() => native.saveAgentConfig(agentConfigPayload()), parseAgentStatus, {});
+      clearAgentSecrets();
+    } else if (action === "start") {
+      native.saveAgentConfig(agentConfigPayload());
+      clearAgentSecrets();
+      agentStatus = callNative(() => native.startAgent(agentGoal?.value ?? ""), parseAgentStatus, {});
+    } else if (action === "stop") {
+      agentStatus = callNative(native.stopAgent.bind(native), parseAgentStatus, {});
+    } else {
+      agentStatus = callNative(native.getAgentStatus.bind(native), parseAgentStatus, {});
     }
-    if (deepSeekKeyInput) {
-      deepSeekKeyInput.value = "";
-    }
-    return;
-  }
-  if (action === "start") {
-    native.saveAgentConfig(JSON.stringify({
-      provider: agentProvider?.value ?? "auto",
-      mimoApiKey: mimoKeyInput?.value ?? "",
-      deepSeekApiKey: deepSeekKeyInput?.value ?? "",
-    }));
-    if (mimoKeyInput) {
-      mimoKeyInput.value = "";
-    }
-    if (deepSeekKeyInput) {
-      deepSeekKeyInput.value = "";
-    }
-    renderAgent(parseAgentStatus(native.startAgent(agentGoalInput?.value ?? "")));
-    return;
-  }
-  if (action === "stop") {
-    renderAgent(parseAgentStatus(native.stopAgent()));
-    return;
-  }
-  renderAgent(parseAgentStatus(native.getAgentStatus()));
+  });
 }
 
-function openUrl(raw: string): void {
-  window.location.href = normalizeAddress(raw);
+function agentConfigPayload(): string {
+  return JSON.stringify({
+    provider: agentProvider?.value ?? "auto",
+    mimoApiKey: mimoKeyInput?.value ?? "",
+    deepSeekApiKey: deepSeekKeyInput?.value ?? "",
+  });
 }
 
-form?.addEventListener("submit", (event) => {
-  event.preventDefault();
-  openUrl(input?.value ?? "");
-});
+function clearAgentSecrets(): void {
+  if (mimoKeyInput) {
+    mimoKeyInput.value = "";
+  }
+  if (deepSeekKeyInput) {
+    deepSeekKeyInput.value = "";
+  }
+}
 
-document.querySelectorAll<HTMLButtonElement>("[data-url]").forEach((button) => {
-  button.addEventListener("click", () => openUrl(button.dataset.url ?? ""));
-});
+function expandCollapsedDock(): void {
+  if (activeSnap === "collapsed") {
+    setDockSnap("half");
+  }
+}
 
-reloadStatus?.addEventListener("click", renderCapabilities);
+function installEvents(): void {
+  dockSearchForm?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    submitDockSearch();
+  });
+  dockSearchInput?.addEventListener("input", renderDockSearchHint);
+  dockSearchInput?.addEventListener("focus", expandCollapsedDock);
+  dockSearchInput?.addEventListener("click", expandCollapsedDock);
+  dockSearchInput?.addEventListener("pointerdown", expandCollapsedDock);
+  mapRecenterButton?.addEventListener("click", () => fitMapToCurrentLocation(true));
+  document.querySelectorAll<HTMLButtonElement>("[data-search-panel]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const panel = button.dataset.searchPanel as PanelKey | undefined;
+      if (panel && PANEL_TITLE_KEYS[panel]) {
+        setPanel(panel);
+        renderDockSearchHint();
+      }
+    });
+  });
 
-document.querySelectorAll<HTMLButtonElement>("[data-adb-action]").forEach((button) => {
-  button.addEventListener("click", () => runWirelessAdbAction(button.dataset.adbAction ?? "refresh"));
-});
+  document.querySelectorAll<HTMLButtonElement>("[data-language-option]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const nextLocale = button.dataset.languageOption as Locale | undefined;
+      if (nextLocale === "zh" || nextLocale === "en") {
+        setLocale(nextLocale);
+      }
+    });
+  });
 
-document.querySelectorAll<HTMLButtonElement>("[data-portal-action]").forEach((button) => {
-  button.addEventListener("click", () => runPortalAction(button.dataset.portalAction ?? "refresh"));
-});
+  document.querySelectorAll<HTMLButtonElement>("[data-theme-option]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const nextTheme = button.dataset.themeOption as ThemeMode | undefined;
+      if (nextTheme === "light" || nextTheme === "dark") {
+        setThemeMode(nextTheme);
+      }
+    });
+  });
 
-document.querySelectorAll<HTMLButtonElement>("[data-agent-action]").forEach((button) => {
-  button.addEventListener("click", () => runAgentAction(button.dataset.agentAction ?? "refresh"));
-});
+  document.querySelectorAll<HTMLButtonElement>("[data-portal-action]").forEach((button) => {
+    button.addEventListener("click", () => runPortalAction(button.dataset.portalAction ?? ""));
+  });
 
-renderCapabilities();
-refreshWirelessAdb();
-refreshPortal();
-refreshAgent();
+  document.querySelectorAll<HTMLButtonElement>("[data-agent-action]").forEach((button) => {
+    button.addEventListener("click", () => runAgentAction(button.dataset.agentAction ?? ""));
+  });
+
+  settingsRefreshButton?.addEventListener("click", () => runAction(refreshAll));
+  window.addEventListener("resize", () => {
+    if (mapReady) {
+      map?.resize();
+      fitMapToCurrentLocation(false);
+    }
+  });
+
+  installDockDrag();
+}
+
+function createMockNative(): SmartisaxNative {
+  const state = {
+    wireless: {
+      ok: true,
+      backend: "mock",
+      enabled: true,
+      active: true,
+      ip: "192.168.8.12",
+      bssid: "9a:7c:30:12:a4:01",
+      port: 5555,
+      connect: "192.168.8.12:5555",
+      rawPort: "mock",
+      statusExit: 0,
+      actionExit: null,
+      actionBackend: "",
+      action: "",
+      log: "mock wireless adb ready",
+    } as WirelessAdbStatus,
+    portal: {
+      ok: true,
+      action: "",
+      running: true,
+      ip: "192.168.8.12",
+      port: 9786,
+      url: "http://192.168.8.12:9786",
+      pairingCode: "428901",
+      successfulPairs: 2,
+      startedAtMs: Date.now() - 920000,
+      lastPairAtMs: Date.now() - 240000,
+      startReason: "mock_session",
+      autoStartEnabled: true,
+      error: "",
+    } as PortalStatus,
+    agent: {
+      ok: true,
+      state: "idle",
+      running: false,
+      provider: "mock",
+      goal: "",
+      step: 0,
+      maxSteps: 5,
+      lastMessage: "Ready",
+      error: "",
+      config: {
+        provider: "auto",
+        selectedProvider: "mock",
+        mimoKeySet: false,
+        deepSeekKeySet: true,
+        mimoModel: "mimo-v2.5",
+        deepSeekModel: "deepseek-v4-flash",
+      },
+      systemState: {
+        oneStep: {
+          visible: true,
+          side: "right",
+        },
+      },
+      accessibility: {
+        connected: true,
+        enabledSetting: true,
+        nodeCount: 128,
+        rootCount: 1,
+        windowCount: 3,
+      },
+      accessibilityTargets: {
+        oneStepAppNodeCount: 9,
+        settingsNodeCount: 4,
+      },
+      transcript: [],
+    } as AgentStatus,
+    theme: {
+      ok: true,
+      mode: browserPreferredThemeMode(),
+      backend: "browser",
+    } as SystemThemeStatus,
+    heading: {
+      ok: true,
+      available: true,
+      active: true,
+      heading: LOCAL_DEV_MAP_HEADING,
+      rawHeading: LOCAL_DEV_MAP_HEADING,
+      accuracy: 3,
+      samples: 1,
+      source: "browser_mock",
+      updatedAtMs: Date.now(),
+    } as HeadingStatus,
+  };
+
+  const stringify = (value: unknown) => JSON.stringify(value);
+  const updateWirelessConnect = (): void => {
+    state.wireless.connect = state.wireless.active && state.wireless.ip && state.wireless.port
+      ? `${state.wireless.ip}:${state.wireless.port}`
+      : "";
+  };
+
+  return {
+    getWirelessAdbStatus: () => stringify(state.wireless),
+    enableWirelessAdb: () => {
+      state.wireless.enabled = true;
+      state.wireless.active = true;
+      state.wireless.port = 5555;
+      state.wireless.action = "mock enabled";
+      updateWirelessConnect();
+      return stringify(state.wireless);
+    },
+    disableWirelessAdb: () => {
+      state.wireless.enabled = false;
+      state.wireless.active = false;
+      state.wireless.port = 0;
+      state.wireless.action = "mock disabled";
+      updateWirelessConnect();
+      return stringify(state.wireless);
+    },
+    getPortalStatus: () => stringify(state.portal),
+    enablePortal: () => {
+      state.portal.running = true;
+      state.portal.action = "start_requested";
+      state.portal.startedAtMs = Date.now();
+      return stringify(state.portal);
+    },
+    disablePortal: () => {
+      state.portal.running = false;
+      state.portal.action = "stop_requested";
+      return stringify(state.portal);
+    },
+    enablePortalAutoStart: () => {
+      state.portal.autoStartEnabled = true;
+      state.portal.running = true;
+      state.portal.action = "autostart_enabled";
+      return stringify(state.portal);
+    },
+    disablePortalAutoStart: () => {
+      state.portal.autoStartEnabled = false;
+      state.portal.action = "autostart_disabled";
+      return stringify(state.portal);
+    },
+    getAgentStatus: () => stringify(state.agent),
+    saveAgentConfig: (rawConfig: string) => {
+      const config = parseJson<{ provider?: string; mimoApiKey?: string; deepSeekApiKey?: string }>(rawConfig, {});
+      state.agent.config = {
+        ...state.agent.config,
+        provider: config.provider || "auto",
+        selectedProvider: config.provider === "mock" ? "mock" : state.agent.config?.selectedProvider || "mock",
+        mimoKeySet: Boolean(config.mimoApiKey) || Boolean(state.agent.config?.mimoKeySet),
+        deepSeekKeySet: Boolean(config.deepSeekApiKey) || Boolean(state.agent.config?.deepSeekKeySet),
+      };
+      state.agent.lastMessage = "agent_config_saved";
+      return stringify({ ok: true, action: "agent_config_saved", status: state.agent });
+    },
+    startAgent: (goal: string) => {
+      const cleanGoal = goal.trim();
+      if (!cleanGoal) {
+        state.agent.state = "paused";
+        state.agent.running = false;
+        state.agent.error = "missing_goal";
+      } else {
+        state.agent.state = "running";
+        state.agent.running = true;
+        state.agent.goal = cleanGoal;
+        state.agent.step = 1;
+        state.agent.error = "";
+        state.agent.lastMessage = "planning";
+        state.agent.transcript = [{
+          step: 1,
+          provider: state.agent.config?.selectedProvider || "mock",
+          status: "planning",
+          planMs: 84,
+          action: { type: "observe", summary: cleanGoal },
+        }];
+      }
+      return stringify(state.agent);
+    },
+    stopAgent: () => {
+      state.agent.running = false;
+      state.agent.state = "stopped";
+      state.agent.lastMessage = "stop_requested";
+      return stringify(state.agent);
+    },
+    getSystemThemeStatus: () => stringify(state.theme),
+    getHeadingStatus: () => {
+      state.heading.updatedAtMs = Date.now();
+      return stringify(state.heading);
+    },
+    setSystemThemeMode: (mode: string) => {
+      state.theme.mode = mode === "dark" ? "dark" : "light";
+      state.theme.ok = true;
+      state.theme.backend = "browser";
+      return stringify(state.theme);
+    },
+  };
+}
+
+function init(): void {
+  applyTheme();
+  applyLocale();
+  setPanel("settings");
+  setDockSnap("half");
+  installEvents();
+  void initMap();
+  refreshAll();
+}
+
+init();
 
 export {};

@@ -45323,3 +45323,170 @@ Next:
   Implement Shell Agent panel auto-refresh for live transcript/status and a
   One Step entry preflight that handles keyguard/readiness before invoking
   `IWindowManager.transact(2001)`.
+
+### 2026-07-06: v0.agent0.11 Map Home Native Heading Candidate Prepared
+
+Goal:
+  Package the Smartisax map-home WebView shell into a hard-ROM candidate on top
+  of live/read-only `v0.agent0.10-finish-target-verify`, preserving
+  Agent/Portal/Wireless ADB and the Sidebar Agent-friendly One Step APK while
+  adding the MapLibre home, LiveSystem-style command dock, and Native bridge
+  heading provider.
+
+Candidate:
+  Variant `v0.agent0.11-map-home-native-heading` updates SmartisaxShell to
+  `0.7.12/versionCode 63`. The version was bumped above the previously
+  installed `0.7.11/versionCode 62` local APK so the system package can win over
+  any stale updated-system `/data/app` shadow after boot.
+
+Build and hashes:
+  `tools/r2-hardrom-build-v0.agent0.11-map-home-native-heading.sh` completed
+  locally without touching the device. Final artifacts:
+
+  - APK:
+    `hard-rom/build/apk/SmartisaxShell.apk`
+    sha256 `d521af41fc24822ec089585095744821a4b8755c4eb5cfed24873cb133f952f3`
+  - system_b:
+    `hard-rom/build/system-otatrust-v0.agent0.11-map-home-native-heading.img`
+    sha256 `6d8e1e52522b4cb3f393b0f3d596e8acf4573096ef8e4b1c3127ea134e051873`
+  - sparse super:
+    `hard-rom/build/super-otatrust-v0.agent0.11-map-home-native-heading.sparse.img`
+    sha256 `3c41951b595adc53e457be2d55eacc512dffaa49aded058362302745ba2083c4`
+
+Offline verification:
+  `tools/r2-verify-v0.agent0.11-map-home-native-heading.sh --offline-image`
+  passed with `PASS_OFFLINE_IMAGE_V0AGENT011_MAP_HOME_NATIVE_HEADING`. The
+  verifier checked the sparse/system_b hashes, system_b AVB/FEC, system_b slice
+  equivalence, dumped Smartisax APK hash, package identity
+  `com.smartisax.browser 0.7.12/63`, MapLibre vendored assets, WebView shell
+  assets, absence of Web `deviceorientation`/`webkitCompassHeading` heading
+  listeners, Native bridge `getHeadingStatus`, heading provider start/stop,
+  `SensorEventListener` path, and the retained Portal/Agent markers.
+
+Read-only live preflight:
+  `tools/r2-live-flash-preflight.sh v0.agent0.11-map-home-native-heading`
+  passed. The R2 was online over USB, booted on slot `_b`, bootanim stopped,
+  verified boot `orange`, root available, SELinux Enforcing, and rollback sparse
+  `v0.4-debloat-exact-current` was present. The preflight did not flash, reboot,
+  erase `misc`, or modify `/data`.
+
+Flash gate:
+  The user provided the exact confirmation
+  `确认刷入 v0.agent0.11-map-home-native-heading B 槽`, so the live flash helper
+  was allowed to run.
+
+Live flash:
+  `tools/r2-live-flash-v0.agent0.11-map-home-native-heading.sh --confirm
+  "确认刷入 v0.agent0.11-map-home-native-heading B 槽"` passed with
+  `PASS_FLASH_V0AGENT011_MAP_HOME_NATIVE_HEADING`. Fastboot confirmed current
+  slot `b`, bootloader unlocked, non-userspace fastboot, wrote all 9 sparse
+  `super` chunks, erased `misc`, and rebooted.
+
+Post-boot read-only verification:
+  The device returned on slot `_b`; `sys.boot_completed=1`, bootanim `stopped`,
+  verified boot `orange`, root available, SELinux Enforcing. The read-only
+  verifier passed with `PASS_READ_ONLY_V0AGENT011_MAP_HOME_NATIVE_HEADING`.
+  PackageManager reports Smartisax from
+  `/system/priv-app/SmartisaxShell/SmartisaxShell.apk`, version
+  `0.7.12/versionCode 63`, primary ABI `arm64-v8a`, and system package flags.
+  The system APK hash on-device is
+  `d521af41fc24822ec089585095744821a4b8755c4eb5cfed24873cb133f952f3`.
+  Window state shows focus on `com.smartisax.browser/.ShellActivity` with
+  `isKeyguardShowing=false`.
+
+Evidence:
+  - Build:
+    `hard-rom/inspect/v0.agent0.11-map-home-native-heading/build-v0.agent0.11-map-home-native-heading-20260706-233050.txt`
+  - Offline verifier:
+    `hard-rom/inspect/v0.agent0.11-map-home-native-heading/verify-v0.agent0.11-map-home-native-heading-offline-image-20260706-233811.txt`
+  - Flash:
+    `hard-rom/inspect/v0.agent0.11-map-home-native-heading/flash-v0.agent0.11-map-home-native-heading-20260706-234232.txt`
+  - Boot wait and read-only verifier:
+    `hard-rom/inspect/v0.agent0.11-map-home-native-heading/boot-wait-v0.agent0.11-map-home-native-heading-20260706-234232.txt`
+    `hard-rom/inspect/v0.agent0.11-map-home-native-heading/verify-v0.agent0.11-map-home-native-heading-device-read-only-20260706-234742.txt`
+  - Post-flash window/package probe:
+    `hard-rom/inspect/v0.agent0.11-map-home-native-heading/post-flash-window-package-20260706-234742.txt`
+
+### 2026-07-07: v0.agent0.12 Dock Settings Polish Candidate Prepared
+
+Goal:
+  Package the latest SmartisaxShell APK into a flash-ready hard-ROM candidate
+  on top of live/read-only `v0.agent0.11-map-home-native-heading`, preserving
+  MapLibre home, Native heading, Agent/Portal/Wireless ADB, and the Sidebar
+  Agent-friendly One Step APK while folding Agent/Portal content into Settings
+  and polishing the dock recenter/collapsed/drag/fullscreen behavior.
+
+Candidate:
+  Variant `v0.agent0.12-dock-settings-polish` updates SmartisaxShell to
+  `0.7.13/versionCode 64`. The version and package directory mtime were bumped
+  from the live `0.7.12/versionCode 63` map-home line so PackageManager has a
+  clear new system APK boundary after flashing.
+
+Build and hashes:
+  `tools/r2-hardrom-build-v0.agent0.12-dock-settings-polish.sh` completed
+  locally without touching the device. Final artifacts:
+
+  - APK:
+    `hard-rom/build/apk/SmartisaxShell.apk`
+    sha256 `e89a2b58017493822bd2e0ef8e5b398bd26a407666e4eaf92acbe38926a15d91`
+  - system_b:
+    `hard-rom/build/system-otatrust-v0.agent0.12-dock-settings-polish.img`
+    sha256 `3f276839875ab07eae35d1b0de9af440d33d4db104ad480e094217b37378ae77`
+  - sparse super:
+    `hard-rom/build/super-otatrust-v0.agent0.12-dock-settings-polish.sparse.img`
+    sha256 `d25e67eb19cfc775b0083d315706ad95610d5b1c679a3a20f1fb4b4eb9d59066`
+
+Offline verification:
+  `tools/r2-verify-v0.agent0.12-dock-settings-polish.sh --offline-image`
+  passed with `PASS_OFFLINE_IMAGE_V0AGENT012_DOCK_SETTINGS_POLISH`. The
+  verifier checked sparse/system_b hashes, system_b slice equivalence,
+  system_b AVB/FEC, required image paths, dumped Smartisax APK hash, package
+  identity `com.smartisax.browser 0.7.13/64`, MapLibre vendored assets, WebView
+  shell assets, Native heading bridge/provider markers, and retained
+  Portal/Agent markers while keeping forbidden `/api/input` absent.
+
+Read-only live preflight:
+  `tools/r2-live-flash-preflight.sh v0.agent0.12-dock-settings-polish`
+  passed as part of the flash helper. The R2 was online over USB, booted on
+  slot `_b`, bootanim stopped, verified boot `orange`, root available, SELinux
+  Enforcing, the candidate sparse hash matched
+  `d25e67eb19cfc775b0083d315706ad95610d5b1c679a3a20f1fb4b4eb9d59066`, and the
+  rollback sparse `v0.4-debloat-exact-current` was present. The preflight did
+  not flash, reboot, erase `misc`, or modify `/data`.
+
+Flash gate:
+  The user provided the exact confirmation
+  `确认刷入 v0.agent0.12-dock-settings-polish B 槽`, so the live flash helper
+  was allowed to run.
+
+Live flash:
+  `tools/r2-live-flash-v0.agent0.12-dock-settings-polish.sh --confirm
+  "确认刷入 v0.agent0.12-dock-settings-polish B 槽"` passed with
+  `PASS_FLASH_V0AGENT012_DOCK_SETTINGS_POLISH`. Fastboot confirmed current slot
+  `b`, bootloader unlocked, non-userspace fastboot, wrote all 9 sparse `super`
+  chunks, erased `misc`, and rebooted.
+
+Post-boot read-only verification:
+  The device returned on slot `_b`; `sys.boot_completed=1`, bootanim `stopped`,
+  verified boot `orange`, root available, SELinux Enforcing. The read-only
+  verifier passed with `PASS_READ_ONLY_V0AGENT012_DOCK_SETTINGS_POLISH`.
+  PackageManager reports Smartisax from
+  `/system/priv-app/SmartisaxShell/SmartisaxShell.apk`, version
+  `0.7.13/versionCode 64`, primary ABI `arm64-v8a`, and system package flags.
+  The system APK hash on-device is
+  `e89a2b58017493822bd2e0ef8e5b398bd26a407666e4eaf92acbe38926a15d91`.
+  Window state shows focus on `com.smartisax.browser/.ShellActivity` with
+  `isKeyguardShowing=false`.
+
+Evidence:
+  - Build:
+    `hard-rom/inspect/v0.agent0.12-dock-settings-polish/build-v0.agent0.12-dock-settings-polish-20260707-011436.txt`
+  - Offline verifier:
+    `hard-rom/inspect/v0.agent0.12-dock-settings-polish/verify-v0.agent0.12-dock-settings-polish-offline-image-20260707-012056.txt`
+  - Flash:
+    `hard-rom/inspect/v0.agent0.12-dock-settings-polish/flash-v0.agent0.12-dock-settings-polish-20260707-130530.txt`
+  - Boot wait and read-only verifier:
+    `hard-rom/inspect/v0.agent0.12-dock-settings-polish/boot-wait-v0.agent0.12-dock-settings-polish-20260707-130530.txt`
+    `hard-rom/inspect/v0.agent0.12-dock-settings-polish/verify-v0.agent0.12-dock-settings-polish-device-read-only-20260707-131041.txt`
+  - Post-flash window/package probe:
+    `hard-rom/inspect/v0.agent0.12-dock-settings-polish/post-flash-window-package-20260707-131111.txt`

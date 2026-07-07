@@ -1,10 +1,13 @@
 package com.smartisax.browser;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.os.Build;
 import android.os.Bundle;
+import android.webkit.GeolocationPermissions;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
@@ -15,6 +18,8 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
 public final class ShellActivity extends Activity {
+    private static final int LOCATION_PERMISSION_REQUEST = 2001;
+
     private String homeUrl;
     private WebView webView;
     private ShellBridge bridge;
@@ -36,6 +41,7 @@ public final class ShellActivity extends Activity {
         settings.setLoadWithOverviewMode(true);
         settings.setUseWideViewPort(true);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+        settings.setGeolocationEnabled(true);
 
         bridge = new ShellBridge(getApplicationContext());
         view.setWebViewClient(new WebViewClient() {
@@ -57,7 +63,15 @@ public final class ShellActivity extends Activity {
                 super.onPageStarted(view, url, favicon);
             }
         });
-        view.setWebChromeClient(new WebChromeClient());
+        view.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onGeolocationPermissionsShowPrompt(
+                    String origin,
+                    GeolocationPermissions.Callback callback) {
+                boolean allow = isShellOrigin(origin);
+                callback.invoke(origin, allow, false);
+            }
+        });
 
         FrameLayout root = new FrameLayout(this);
         root.addView(view, new FrameLayout.LayoutParams(
@@ -66,7 +80,24 @@ public final class ShellActivity extends Activity {
         SmartisaxTouchMarker.attach(root);
 
         setContentView(root);
+        ensureLocationPermission();
         handleIntent(getIntent());
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (bridge != null) {
+            bridge.startHeadingProvider();
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        if (bridge != null) {
+            bridge.stopHeadingProvider();
+        }
+        super.onPause();
     }
 
     private void keepShellVisibleDuringPortal() {
@@ -93,6 +124,9 @@ public final class ShellActivity extends Activity {
             }
             webView.destroy();
             webView = null;
+        }
+        if (bridge != null) {
+            bridge.stopHeadingProvider();
         }
         SmartisaxTouchMarker.detach();
         super.onDestroy();
@@ -150,5 +184,23 @@ public final class ShellActivity extends Activity {
 
     private static boolean isShellUrl(String url) {
         return url != null && url.startsWith("file:///android_asset/shell/");
+    }
+
+    private static boolean isShellOrigin(String origin) {
+        return origin != null && origin.startsWith("file://");
+    }
+
+    private void ensureLocationPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+            return;
+        }
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
+                == PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
+        requestPermissions(new String[] {
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+        }, LOCATION_PERMISSION_REQUEST);
     }
 }

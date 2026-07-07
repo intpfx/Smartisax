@@ -2,12 +2,22 @@ package com.smartisax.browser;
 
 import android.content.Context;
 import android.content.Intent;
+import android.app.UiModeManager;
 import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;
+import android.content.res.Configuration;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 import android.os.Parcel;
 import android.provider.Settings;
 import android.webkit.JavascriptInterface;
+import android.view.Surface;
+import android.view.WindowManager;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.net.Inet4Address;
@@ -21,15 +31,29 @@ import java.util.regex.Pattern;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-public final class ShellBridge {
+public final class ShellBridge implements SensorEventListener {
     private static final String KP = "/system/bin/kp";
     private static final String ADB_DESCRIPTOR = "android.debug.IAdbManager";
     private static final String CURRENT_WIFI_BSSID_SENTINEL = "__smartisax_current_wifi__";
     private static final int ADB_ALLOW_WIRELESS_DEBUGGING = 4;
     private static final int ADB_DENY_WIRELESS_DEBUGGING = 5;
     private static final int ADB_GET_WIRELESS_PORT = 10;
+    private static final float HEADING_SMALL_DELTA_DEGREES = 0.7f;
+    private static final float HEADING_NORMAL_SMOOTHING = 0.18f;
+    private static final float HEADING_LARGE_DELTA_SMOOTHING = 0.34f;
     private static final Pattern PORT_PATTERN = Pattern.compile("0000([0-9a-fA-F]{4})");
     private final Context context;
+    private final SensorManager sensorManager;
+    private final Handler sensorHandler;
+    private final Object headingLock = new Object();
+    private Sensor headingSensor;
+    private boolean headingActive;
+    private String headingSource = "";
+    private float headingDegrees = Float.NaN;
+    private float rawHeadingDegrees = Float.NaN;
+    private int headingAccuracy = SensorManager.SENSOR_STATUS_UNRELIABLE;
+    private long headingUpdatedAtMs;
+    private int headingSamples;
 
     private static final String STATUS_SCRIPT =
             "echo enabled=$(settings get global adb_wifi_enabled 2>/dev/null); "
@@ -38,7 +62,9 @@ public final class ShellBridge {
                     + "echo raw=$(service call adb 10 2>/dev/null)";
 
     public ShellBridge(Context context) {
-        this.context = context;
+        this.context = context.getApplicationContext();
+        this.sensorManager = (SensorManager) this.context.getSystemService(Context.SENSOR_SERVICE);
+        this.sensorHandler = new Handler(Looper.getMainLooper());
     }
 
     @JavascriptInterface
@@ -155,6 +181,197 @@ public final class ShellBridge {
         return SmartisaxAgentRuntime.get(context).stop().toString();
     }
 
+    @JavascriptInterface
+    public String getSystemThemeStatus() {
+        return systemThemeJson(true, "");
+    }
+
+    @JavascriptInterface
+    public String getHeadingStatus() {
+        startHeadingProvider();
+        return headingStatusJson();
+    }
+
+    @JavascriptInterface
+    public String setSystemThemeMode(String mode) {
+        try {
+            UiModeManager uiModeManager = (UiModeManager) context.getSystemService(Context.UI_MODE_SERVICE);
+            if (uiModeManager == null) {
+                return systemThemeJson(false, "ui_mode_manager_unavailable");
+            }
+            uiModeManager.setNightMode("dark".equals(mode)
+                    ? UiModeManager.MODE_NIGHT_YES
+                    : UiModeManager.MODE_NIGHT_NO);
+            return systemThemeJson(true, "set_system_theme");
+        } catch (Exception e) {
+            return systemThemeJson(false, e.toString());
+        }
+    }
+
+    public void startHeadingProvider() {
+        if (sensorManager == null) {
+            synchronized (headingLock) {
+                headingSource = "sensor_manager_unavailable";
+                headingActive = false;
+            }
+            return;
+        }
+        synchronized (headingLock) {
+            if (headingActive) {
+                return;
+            }
+            Sensor sensor = sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
+            String source = "rotation_vector";
+            if (sensor == null) {
+                sensor = sensorManager.getDefaultSensor(Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR);
+                source = "geomagnetic_rotation_vector";
+            }
+            if (sensor == null) {
+                sensor = sensorManager.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR);
+                source = "game_rotation_vector";
+            }
+            if (sensor == null) {
+                headingSensor = null;
+                headingSource = "unavailable";
+                headingActive = false;
+                return;
+            }
+            headingSensor = sensor;
+            headingSource = source;
+            headingActive = sensorManager.registerListener(
+                    this,
+                    sensor,
+                    SensorManager.SENSOR_DELAY_UI,
+                    sensorHandler);
+        }
+    }
+
+    public void stopHeadingProvider() {
+        if (sensorManager == null) {
+            return;
+        }
+        synchronized (headingLock) {
+            if (!headingActive) {
+                return;
+            }
+            sensorManager.unregisterListener(this);
+            headingActive = false;
+        }
+    }
+
+    @Override
+    public void onSensorChanged(SensorEvent event) {
+        if (event == null || event.sensor == null) {
+            return;
+        }
+        synchronized (headingLock) {
+            if (headingSensor == null || event.sensor.getType() != headingSensor.getType()) {
+                return;
+            }
+            float rawHeading = headingFromRotationVector(event.values);
+            if (!Float.isFinite(rawHeading)) {
+                return;
+            }
+            rawHeadingDegrees = rawHeading;
+            headingAccuracy = event.accuracy;
+            headingUpdatedAtMs = System.currentTimeMillis();
+            if (!Float.isFinite(headingDegrees) || headingSamples == 0) {
+                headingDegrees = rawHeading;
+            } else {
+                float delta = shortestHeadingDelta(headingDegrees, rawHeading);
+                float absoluteDelta = Math.abs(delta);
+                if (absoluteDelta >= HEADING_SMALL_DELTA_DEGREES) {
+                    float smoothing = absoluteDelta > 45f
+                            ? HEADING_LARGE_DELTA_SMOOTHING
+                            : HEADING_NORMAL_SMOOTHING;
+                    headingDegrees = normalizeHeading(headingDegrees + delta * smoothing);
+                }
+            }
+            headingSamples++;
+        }
+    }
+
+    @Override
+    public void onAccuracyChanged(Sensor sensor, int accuracy) {
+        synchronized (headingLock) {
+            headingAccuracy = accuracy;
+        }
+    }
+
+    private String headingStatusJson() {
+        JSONObject json = new JSONObject();
+        synchronized (headingLock) {
+            try {
+                boolean available = headingSensor != null;
+                json.put("ok", sensorManager != null && available);
+                json.put("available", available);
+                json.put("active", headingActive);
+                json.put("source", headingSource);
+                json.put("accuracy", headingAccuracy);
+                json.put("samples", headingSamples);
+                json.put("updatedAtMs", headingUpdatedAtMs);
+                if (Float.isFinite(headingDegrees)) {
+                    json.put("heading", headingDegrees);
+                } else {
+                    json.put("heading", JSONObject.NULL);
+                }
+                if (Float.isFinite(rawHeadingDegrees)) {
+                    json.put("rawHeading", rawHeadingDegrees);
+                } else {
+                    json.put("rawHeading", JSONObject.NULL);
+                }
+                if (sensorManager == null) {
+                    json.put("error", "sensor_manager_unavailable");
+                } else if (!available) {
+                    json.put("error", "heading_sensor_unavailable");
+                }
+            } catch (JSONException ignored) {
+            }
+        }
+        return json.toString();
+    }
+
+    private float headingFromRotationVector(float[] values) {
+        float[] rotationMatrix = new float[9];
+        float[] adjustedMatrix = new float[9];
+        float[] orientation = new float[3];
+        SensorManager.getRotationMatrixFromVector(rotationMatrix, values);
+        int rotation = displayRotation();
+        if (rotation == Surface.ROTATION_0) {
+            SensorManager.getOrientation(rotationMatrix, orientation);
+        } else {
+            int axisX = SensorManager.AXIS_X;
+            int axisY = SensorManager.AXIS_Y;
+            if (rotation == Surface.ROTATION_90) {
+                axisX = SensorManager.AXIS_Y;
+                axisY = SensorManager.AXIS_MINUS_X;
+            } else if (rotation == Surface.ROTATION_180) {
+                axisX = SensorManager.AXIS_MINUS_X;
+                axisY = SensorManager.AXIS_MINUS_Y;
+            } else if (rotation == Surface.ROTATION_270) {
+                axisX = SensorManager.AXIS_MINUS_Y;
+                axisY = SensorManager.AXIS_X;
+            }
+            if (!SensorManager.remapCoordinateSystem(rotationMatrix, axisX, axisY, adjustedMatrix)) {
+                return Float.NaN;
+            }
+            SensorManager.getOrientation(adjustedMatrix, orientation);
+        }
+        return normalizeHeading((float) Math.toDegrees(orientation[0]));
+    }
+
+    private int displayRotation() {
+        try {
+            WindowManager windowManager = (WindowManager) context.getSystemService(Context.WINDOW_SERVICE);
+            if (windowManager == null || windowManager.getDefaultDisplay() == null) {
+                return Surface.ROTATION_0;
+            }
+            return windowManager.getDefaultDisplay().getRotation();
+        } catch (Exception ignored) {
+            return Surface.ROTATION_0;
+        }
+    }
+
     private String portalStatusJson(String action) {
         DevicePortalService.PortalSnapshot snapshot = DevicePortalService.snapshot();
         JSONObject json = new JSONObject();
@@ -175,6 +392,30 @@ public final class ShellBridge {
         } catch (JSONException ignored) {
         }
         return json.toString();
+    }
+
+    private String systemThemeJson(boolean ok, String actionOrError) {
+        JSONObject json = new JSONObject();
+        try {
+            UiModeManager uiModeManager = (UiModeManager) context.getSystemService(Context.UI_MODE_SERVICE);
+            int nightMode = uiModeManager == null ? -1 : uiModeManager.getNightMode();
+            json.put("ok", ok);
+            json.put("backend", "ui_mode_manager");
+            json.put("mode", currentThemeMode());
+            json.put("nightMode", nightMode);
+            if (ok) {
+                json.put("action", actionOrError);
+            } else {
+                json.put("error", actionOrError);
+            }
+        } catch (JSONException ignored) {
+        }
+        return json.toString();
+    }
+
+    private String currentThemeMode() {
+        int current = context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+        return current == Configuration.UI_MODE_NIGHT_YES ? "dark" : "light";
     }
 
     private String statusJson(ActionResult actionResult) {
@@ -446,6 +687,16 @@ public final class ShellBridge {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
+    }
+
+    private static float normalizeHeading(float value) {
+        float normalized = value % 360f;
+        return normalized < 0f ? normalized + 360f : normalized;
+    }
+
+    private static float shortestHeadingDelta(float from, float to) {
+        float delta = (to - from + 540f) % 360f - 180f;
+        return delta == -180f ? 180f : delta;
     }
 
     private static final class ActionResult {

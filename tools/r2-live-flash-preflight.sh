@@ -202,6 +202,8 @@ Variants:
   v0.agent0.8-onestep-a11y-nodes v0.agent0.7 follow-up adding One Step visible-state recovery and dynamic Sidebar app-strip Accessibility nodes
   v0.agent0.9-worker-a11y-targets v0.agent0.8 follow-up reconciling dead Agent workers and surfacing One Step/Settings Accessibility target counts
   v0.agent0.10-finish-target-verify v0.agent0.9 follow-up allowing Settings-open goals to finish when foreground/accessibility confirms Settings is visible
+  v0.agent0.11-map-home-native-heading v0.agent0.10 follow-up shipping the MapLibre WebView map home and Native bridge heading provider
+  v0.agent0.12-dock-settings-polish v0.agent0.11 follow-up folding Agent/Portal into Settings and polishing dock recenter/collapsed/drag/fullscreen behavior
   v0.24-cleaner-apk-only-locale-prune latest eleven APK-only language-prune candidate
   v0.25-settings-noop-on-v0.24  SettingsSmartisan no-op gate rebased on live-verified v0.24
   systemui-certprobe-noop-on-v0.24 SmartisanSystemUI no-op gate rebased on live-verified v0.24
@@ -1420,6 +1422,30 @@ case "$variant" in
     report_required_regex_extra='PASS_AGENT0_OFFLINE_TESTS|agent010_extra_offline_checks=ok|finishTargetVerification|finish_target_verified|settings_target_visible|foregroundPackageMatched|accessibilityWindowMatched|accessibilityPackageNodeMatched|sidebar_agent_onestep_a11y_nodes=ok'
     live_verify="tools/r2-verify-v0.agent0.10-finish-target-verify.sh --read-only"
     gate_note="Smartisax v0.7.10/versionCode 61 on top of live/read-only v0.agent0.9; makes finish verification target-aware for Settings-open goals while preserving worker reconciliation, A11y target counts, click_node, and the Sidebar app-node patch."
+    ;;
+  v0.agent0.11|v0.agent0.11-map-home-native-heading)
+    variant="v0.agent0.11-map-home-native-heading"
+    image="${ROOT_DIR}/hard-rom/build/super-otatrust-v0.agent0.11-map-home-native-heading.sparse.img"
+    image_hash="3c41951b595adc53e457be2d55eacc512dffaa49aded058362302745ba2083c4"
+    verifier="${ROOT_DIR}/tools/r2-verify-v0.agent0.11-map-home-native-heading.sh"
+    report_dir="${ROOT_DIR}/hard-rom/inspect/v0.agent0.11-map-home-native-heading"
+    report_pattern="verify-v0.agent0.11-map-home-native-heading-offline-image-*.txt"
+    report_required_regex='result=PASS_OFFLINE_IMAGE_V0AGENT011_MAP_HOME_NATIVE_HEADING'
+    report_required_regex_extra='smartisax_apk_semantics=ok|Native bridge heading|MapLibre'
+    live_verify="tools/r2-verify-v0.agent0.11-map-home-native-heading.sh --read-only"
+    gate_note="Smartisax v0.7.12/versionCode 63 on top of live/read-only v0.agent0.10; ships the MapLibre WebView map home, LiveSystem-style dock, MapLibre vendor assets, and Native SensorManager heading bridge while preserving Agent/Portal/Wireless ADB plus the Sidebar app-node patch."
+    ;;
+  v0.agent0.12|v0.agent0.12-dock-settings-polish)
+    variant="v0.agent0.12-dock-settings-polish"
+    image="${ROOT_DIR}/hard-rom/build/super-otatrust-v0.agent0.12-dock-settings-polish.sparse.img"
+    image_hash="d25e67eb19cfc775b0083d315706ad95610d5b1c679a3a20f1fb4b4eb9d59066"
+    verifier="${ROOT_DIR}/tools/r2-verify-v0.agent0.12-dock-settings-polish.sh"
+    report_dir="${ROOT_DIR}/hard-rom/inspect/v0.agent0.12-dock-settings-polish"
+    report_pattern="verify-v0.agent0.12-dock-settings-polish-offline-image-*.txt"
+    report_required_regex='result=PASS_OFFLINE_IMAGE_V0AGENT012_DOCK_SETTINGS_POLISH'
+    report_required_regex_extra='smartisax_apk_semantics=ok|MapLibre|Native heading|/api/agent/status'
+    live_verify="tools/r2-verify-v0.agent0.12-dock-settings-polish.sh --read-only"
+    gate_note="Smartisax v0.7.13/versionCode 64 on top of live/read-only v0.agent0.11; folds Agent/Portal into Settings, removes separate Agent/Portal dock pages, adds recenter icon state, and polishes collapsed/realtime/fullscreen dock behavior while preserving MapLibre home, Native heading, Agent/Portal/Wireless ADB, and the Sidebar app-node patch."
     ;;
   v0.36|v0.36-smartisax-shell-debloat)
     die "v0.36 is retired: it flashed and booted but Smartisax failed Android 11 target R+ resources.arsc alignment parsing. Use v0.36.1-smartisax-shell-debloat-arsc-align."

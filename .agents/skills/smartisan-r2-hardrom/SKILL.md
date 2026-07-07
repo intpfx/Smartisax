@@ -43,7 +43,65 @@ rollback local: v0.4 hard debloat
   hard-rom/build/super-otatrust-v0.4-debloat-exact-current.sparse.img
   sha256: 313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5
 
-current live Agent line: v0.agent0.10-finish-target-verify
+current live Smartisax dock/settings line: v0.agent0.12-dock-settings-polish
+  flashed to B slot after exact confirmation and read-only verified. It updates
+  Smartisax to v0.7.13/versionCode 64 on top of live/read-only v0.agent0.11 and
+  ships the latest SmartisaxShell with Agent/Portal folded into Settings,
+  separate Agent/Portal dock pages removed, recenter icon state, collapsed
+  handle/input minimum state, realtime dock content reveal while dragging, and
+  fullscreen dock geometry polish while preserving MapLibre home, Native
+  heading, Agent/Portal/Wireless ADB, and the v0.8 Sidebar app-node patch.
+  Hashes: Smartisax APK
+  `e89a2b58017493822bd2e0ef8e5b398bd26a407666e4eaf92acbe38926a15d91`,
+  system_b `3f276839875ab07eae35d1b0de9af440d33d4db104ad480e094217b37378ae77`,
+  sparse `d25e67eb19cfc775b0083d315706ad95610d5b1c679a3a20f1fb4b4eb9d59066`.
+  Results: `PASS_BUILD_V0AGENT012_DOCK_SETTINGS_POLISH`,
+  `PASS_OFFLINE_IMAGE_V0AGENT012_DOCK_SETTINGS_POLISH`,
+  `PASS_FLASH_V0AGENT012_DOCK_SETTINGS_POLISH`, and
+  `PASS_READ_ONLY_V0AGENT012_DOCK_SETTINGS_POLISH`. Post-flash proof:
+  boot_completed=1, slot `_b`, bootanim stopped, verified boot orange, root
+  available, SELinux Enforcing, package path
+  `/system/priv-app/SmartisaxShell/SmartisaxShell.apk`, package version
+  `0.7.13`/`64`, device APK hash matches, focus
+  `com.smartisax.browser/.ShellActivity`, and `isKeyguardShowing=false`.
+  Evidence:
+  `hard-rom/inspect/v0.agent0.12-dock-settings-polish/build-v0.agent0.12-dock-settings-polish-20260707-011436.txt`,
+  `hard-rom/inspect/v0.agent0.12-dock-settings-polish/verify-v0.agent0.12-dock-settings-polish-offline-image-20260707-012056.txt`,
+  `hard-rom/inspect/v0.agent0.12-dock-settings-polish/flash-v0.agent0.12-dock-settings-polish-20260707-130530.txt`,
+  `hard-rom/inspect/v0.agent0.12-dock-settings-polish/boot-wait-v0.agent0.12-dock-settings-polish-20260707-130530.txt`,
+  `hard-rom/inspect/v0.agent0.12-dock-settings-polish/verify-v0.agent0.12-dock-settings-polish-device-read-only-20260707-131041.txt`,
+  and
+  `hard-rom/inspect/v0.agent0.12-dock-settings-polish/post-flash-window-package-20260707-131111.txt`.
+
+previous live Smartisax map-home line: v0.agent0.11-map-home-native-heading
+  flashed to B slot after exact confirmation and read-only verified. It updates
+  Smartisax to v0.7.12/versionCode 63 on top of live/read-only v0.agent0.10 and
+  ships the MapLibre WebView map home, LiveSystem-style command dock, vendored
+  MapLibre assets, and Native SensorManager heading bridge while preserving
+  Agent/Portal/Wireless ADB plus the v0.8 Sidebar app-node patch. Hashes:
+  Smartisax APK
+  `d521af41fc24822ec089585095744821a4b8755c4eb5cfed24873cb133f952f3`,
+  system_b `6d8e1e52522b4cb3f393b0f3d596e8acf4573096ef8e4b1c3127ea134e051873`,
+  sparse `3c41951b595adc53e457be2d55eacc512dffaa49aded058362302745ba2083c4`.
+  Results: `PASS_BUILD_V0AGENT011_MAP_HOME_NATIVE_HEADING`,
+  `PASS_OFFLINE_IMAGE_V0AGENT011_MAP_HOME_NATIVE_HEADING`,
+  `PASS_FLASH_V0AGENT011_MAP_HOME_NATIVE_HEADING`, and
+  `PASS_READ_ONLY_V0AGENT011_MAP_HOME_NATIVE_HEADING`. Post-flash proof:
+  boot_completed=1, slot `_b`, bootanim stopped, verified boot orange, root
+  available, SELinux Enforcing, package path
+  `/system/priv-app/SmartisaxShell/SmartisaxShell.apk`, package version
+  `0.7.12`/`63`, device APK hash matches, focus
+  `com.smartisax.browser/.ShellActivity`, and `isKeyguardShowing=false`.
+  Evidence:
+  `hard-rom/inspect/v0.agent0.11-map-home-native-heading/build-v0.agent0.11-map-home-native-heading-20260706-233050.txt`,
+  `hard-rom/inspect/v0.agent0.11-map-home-native-heading/verify-v0.agent0.11-map-home-native-heading-offline-image-20260706-233811.txt`,
+  `hard-rom/inspect/v0.agent0.11-map-home-native-heading/flash-v0.agent0.11-map-home-native-heading-20260706-234232.txt`,
+  `hard-rom/inspect/v0.agent0.11-map-home-native-heading/boot-wait-v0.agent0.11-map-home-native-heading-20260706-234232.txt`,
+  `hard-rom/inspect/v0.agent0.11-map-home-native-heading/verify-v0.agent0.11-map-home-native-heading-device-read-only-20260706-234742.txt`,
+  and
+  `hard-rom/inspect/v0.agent0.11-map-home-native-heading/post-flash-window-package-20260706-234742.txt`.
+
+previous live Agent line: v0.agent0.10-finish-target-verify
   flashed to B slot after exact confirmation and read-only verified. It updates
   Smartisax to v0.7.10/versionCode 61 on top of live/read-only v0.agent0.9 and makes
   finish verification target-aware for Settings-open goals: foreground package
@@ -340,7 +398,7 @@ previous accepted TextBoom/OCR base: v0.43b-textboom-csocr-intsig-delete-manifes
 current WebView baseline: v0.35.2-webview-m150-clean-product-residue
   M150 `com.android.webview` is served from `/system/app/webview`; old product WebView residue is removed.
 
-current Smartisax live branch: v0.agent0.10-finish-target-verify
+current Smartisax live branch: v0.agent0.12-dock-settings-polish
   `com.smartisax.browser` registers as a privileged WebView-backed browser/Home
   candidate from `/system/priv-app/SmartisaxShell` and has a guarded local
   Smartisax Shell wireless ADB control entry that works through raw Binder
@@ -353,6 +411,10 @@ current Smartisax live branch: v0.agent0.10-finish-target-verify
   GET /api/webrtc/sessions, POST /api/webrtc/close, and GET /api/rtp/h264.
   HTTP POST /api/input is intentionally absent; remote
   control input now belongs to the WebRTC smartisax-input RTCDataChannel. The
+  v0.agent0.12 Shell UI keeps the MapLibre home/Native heading line, folds
+  Agent and Portal content into Settings, removes separate Agent/Portal dock
+  pages, and repairs the recenter/collapsed/realtime/fullscreen dock behavior.
+  The
   live-flashed v0.agent0.10 Shell UI is the current read-only verified Agent MVP
   line on top of v0.agent0.9 and v0.portal6g; it proves the Smartisax
   AccessibilityService is enabled/bound, keeps the real Accessibility tree plus
@@ -434,14 +496,24 @@ current retained Smartisax sparse images:
   Previous live v0.agent0.9 sparse:
   `hard-rom/build/super-otatrust-v0.agent0.9-worker-a11y-targets.sparse.img`
   sha256 `648320622194a61fa0f4c4b9d30f5d395c6f20928e5c53bd98896c4a705a6cfc`.
-  Current live v0.agent0.10 sparse:
+  Previous live v0.agent0.10 sparse:
   `hard-rom/build/super-otatrust-v0.agent0.10-finish-target-verify.sparse.img`
   sha256 `66ce7c3013138f05e7789d851ebadd8f5cb686b208084331270b11e82df0d8bc`.
+  Previous live v0.agent0.11 sparse:
+  `hard-rom/build/super-otatrust-v0.agent0.11-map-home-native-heading.sparse.img`
+  sha256 `3c41951b595adc53e457be2d55eacc512dffaa49aded058362302745ba2083c4`.
+  Current live v0.agent0.12 sparse:
+  `hard-rom/build/super-otatrust-v0.agent0.12-dock-settings-polish.sparse.img`
+  sha256 `d25e67eb19cfc775b0083d315706ad95610d5b1c679a3a20f1fb4b4eb9d59066`.
   Retained raw system_b images:
   `hard-rom/build/system-otatrust-v0.agent0.9-worker-a11y-targets.img`
   sha256 `65867365776dbf8d4c73c1ab26a16f8e9d8bf5e47758909b811b698586cf589f`;
   `hard-rom/build/system-otatrust-v0.agent0.10-finish-target-verify.img`
-  sha256 `79508a660d2b412fba6eb94582f11aba4947ce4e2fa85e500d33742eb2ad2ca0`.
+  sha256 `79508a660d2b412fba6eb94582f11aba4947ce4e2fa85e500d33742eb2ad2ca0`;
+  `hard-rom/build/system-otatrust-v0.agent0.11-map-home-native-heading.img`
+  sha256 `6d8e1e52522b4cb3f393b0f3d596e8acf4573096ef8e4b1c3127ea134e051873`;
+  `hard-rom/build/system-otatrust-v0.agent0.12-dock-settings-polish.img`
+  sha256 `3f276839875ab07eae35d1b0de9af440d33d4db104ad480e094217b37378ae77`.
   To recover local free space to about 50 GiB on 2026-07-01, removed
   regenerable `hard-rom/work/*`, superseded Agent sparse images v0.agent0
   through v0.agent0.7, superseded Portal sparse images v0.portal5y through
