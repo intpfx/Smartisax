@@ -828,7 +828,7 @@
       { key: t("settings.readout.language"), value: createLanguageControl(), control: true },
       { key: t("settings.readout.theme"), value: createThemeControl(), control: true },
       { key: t("readout.adb"), value: createWirelessAdbSettingsBlock(), block: true },
-      { key: t("settings.readout.version"), value: "0.7.17 / 68" }
+      { key: t("settings.readout.version"), value: "0.7.18 / 69" }
     ]);
     updateSettingsControls();
   }

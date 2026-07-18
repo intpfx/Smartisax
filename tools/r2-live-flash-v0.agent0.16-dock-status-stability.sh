@@ -3,24 +3,25 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SERIAL="${SERIAL:-REDACTED_DEVICE_SERIAL}"
-VARIANT="v0.agent0.16-dock-status-stability"
-RESULT_NAME="PASS_FLASH_V0AGENT016_DOCK_STATUS_STABILITY"
+VARIANT="${VARIANT:-v0.agent0.16-dock-status-stability}"
+RESULT_NAME="${RESULT_NAME:-PASS_FLASH_V0AGENT016_DOCK_STATUS_STABILITY}"
 IMAGE="${ROOT_DIR}/hard-rom/build/super-otatrust-${VARIANT}.sparse.img"
 EXPECTED_IMAGE_SHA256_FILE="${ROOT_DIR}/hard-rom/build/super-otatrust-${VARIANT}.SHA256SUMS.txt"
-CONFIRM_PHRASE="确认刷入 v0.agent0.16-dock-status-stability B 槽"
+CONFIRM_PHRASE="${CONFIRM_PHRASE:-确认刷入 v0.agent0.16-dock-status-stability B 槽}"
+FLASH_COMMAND="${FLASH_COMMAND:-tools/r2-live-flash-v0.agent0.16-dock-status-stability.sh}"
 INSPECT_DIR="${ROOT_DIR}/hard-rom/inspect/${VARIANT}"
-VERIFY_SCRIPT="${ROOT_DIR}/tools/r2-verify-v0.agent0.16-dock-status-stability.sh"
+VERIFY_SCRIPT="${VERIFY_SCRIPT:-${ROOT_DIR}/tools/r2-verify-v0.agent0.16-dock-status-stability.sh}"
 PREFLIGHT_SCRIPT="${ROOT_DIR}/tools/r2-live-flash-preflight.sh"
 
 usage() {
   cat <<USAGE
 Usage:
-  tools/r2-live-flash-v0.agent0.16-dock-status-stability.sh --confirm "${CONFIRM_PHRASE}"
+  ${FLASH_COMMAND} --confirm "${CONFIRM_PHRASE}"
 
 Mutating live-device helper. It refuses every confirmation except the exact
 phrase above. A confirmed run re-runs read-only preflight, reboots to bootloader,
 flashes super, erases misc, reboots, waits for boot, and runs the read-only
-v0.agent0.16 verifier.
+${VARIANT} verifier.
 USAGE
 }
 

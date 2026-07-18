@@ -211,6 +211,7 @@ Variants:
   v0.agent0.13-dock-quick-toggles v0.agent0.12 follow-up adding a native Dock copy of Smartisan quick switches plus brightness control
   v0.agent0.15-lock-screen-restore v0.agent0.14 follow-up restoring normal lock-screen behavior by removing unconditional ShellActivity screen-on flags
   v0.agent0.16-dock-status-stability v0.agent0.15 follow-up repairing lifecycle status sync, Dock drag rendering, brightness labels, transcript visibility, and torch state ownership
+  v0.agent0.16.1-portal-stop-status v0.agent0.16 correction rendering a normal Portal disable as Stopped instead of Error
   v0.24-cleaner-apk-only-locale-prune latest eleven APK-only language-prune candidate
   v0.25-settings-noop-on-v0.24  SettingsSmartisan no-op gate rebased on live-verified v0.24
   systemui-certprobe-noop-on-v0.24 SmartisanSystemUI no-op gate rebased on live-verified v0.24
@@ -1503,6 +1504,20 @@ case "$variant" in
     report_required_regex_extra3='exact_current_layout_semantics=ok'
     live_verify="tools/r2-verify-v0.agent0.16-dock-status-stability.sh --read-only"
     gate_note="Smartisax v0.7.17/versionCode 68 on top of live/read-only v0.agent0.15; adds guarded lifecycle status synchronization, deferred scoped refresh, running-only Agent/Portal polling, RAF-batched solid-surface Dock dragging, complete brightness labels, restored Agent transcript evidence, and CameraManager TorchCallback state without Smartisax torch_state setting writes. Candidate is offline/preflight only until the exact B-slot flash confirmation and post-boot acceptance."
+    ;;
+  v0.agent0.16.1|v0.agent0.16.1-portal-stop-status)
+    variant="v0.agent0.16.1-portal-stop-status"
+    image="${ROOT_DIR}/hard-rom/build/super-otatrust-v0.agent0.16.1-portal-stop-status.sparse.img"
+    image_hash="cd917ecce2f03a453f963d35ddaff03a79497e0e226bae7a736473a8625c4d74"
+    verifier="${ROOT_DIR}/tools/r2-verify-v0.agent0.16.1-portal-stop-status.sh"
+    report_dir="${ROOT_DIR}/hard-rom/inspect/v0.agent0.16.1-portal-stop-status"
+    report_pattern="verify-v0.agent0.16.1-portal-stop-status-offline-image-*.txt"
+    report_required_regex='result=PASS_OFFLINE_IMAGE_V0AGENT0161_PORTAL_STOP_STATUS'
+    report_required_regex_extra='dock_status_stability_semantics=ok'
+    report_required_regex_extra2='torch_callback_no_setting_write_semantics=ok'
+    report_required_regex_extra3='exact_current_layout_semantics=ok'
+    live_verify="tools/r2-verify-v0.agent0.16.1-portal-stop-status.sh --read-only"
+    gate_note="Smartisax v0.7.18/versionCode 69, rebuilt from the live-proven v0.agent0.15 rollback point with all v0.agent0.16 behavior plus a normal Portal-disable status correction. Candidate is offline/preflight only until the exact B-slot flash confirmation and post-boot acceptance."
     ;;
   v0.36|v0.36-smartisax-shell-debloat)
     die "v0.36 is retired: it flashed and booted but Smartisax failed Android 11 target R+ resources.arsc alignment parsing. Use v0.36.1-smartisax-shell-debloat-arsc-align."

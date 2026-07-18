@@ -2104,6 +2104,8 @@ def main() -> None:
     input_controller = (SRC / "SmartisaxInputController.java").read_text(encoding="utf-8")
     shell_activity = (SRC / "ShellActivity.java").read_text(encoding="utf-8")
     shell_bridge = (SRC / "ShellBridge.java").read_text(encoding="utf-8")
+    device_portal = (SRC / "DevicePortalService.java").read_text(encoding="utf-8")
+    smartisax_manifest = (ROOT / "apps" / "SmartisaxShell" / "AndroidManifest.xml").read_text(encoding="utf-8")
     shell_ts = (ROOT / "apps" / "SmartisaxShell" / "assets-src" / "shell.ts").read_text(encoding="utf-8")
     shell_html = (ROOT / "apps" / "SmartisaxShell" / "assets" / "shell" / "index.html").read_text(encoding="utf-8")
     shell_css = (ROOT / "apps" / "SmartisaxShell" / "assets" / "shell" / "shell.css").read_text(encoding="utf-8")
@@ -2177,6 +2179,18 @@ def main() -> None:
     require("paused_provider_error" in runtime, "provider error transcript pause")
     require("provider_network_guard" in runtime, "provider network guard marker")
     require("providerRequestGuard" in runtime, "provider request guard policy marker")
+    stop_portal = extract_block_after(device_portal, device_portal.index("private static void stopPortal()"))
+    require(
+        'PortalSnapshot.stopped("")' in stop_portal,
+        "normal Portal disable must not publish an error",
+    )
+    version_name = re.search(r'android:versionName="([^"]+)"', smartisax_manifest)
+    version_code = re.search(r'android:versionCode="([^"]+)"', smartisax_manifest)
+    require(version_name is not None and version_code is not None, "Smartisax manifest version")
+    require(
+        f'{version_name.group(1)} / {version_code.group(1)}' in shell_ts,
+        "Shell settings version must match the Smartisax manifest",
+    )
 
     debounce_scheduler = has_debounce_scheduler(shell_ts)
     deferred_completion = has_deferred_refresh_completion(shell_ts)

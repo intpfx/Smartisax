@@ -143,7 +143,7 @@ public final class DevicePortalService extends Service {
                 server.stop();
                 server = null;
             }
-            lastSnapshot = PortalSnapshot.stopped("stopped");
+            lastSnapshot = PortalSnapshot.stopped("");
         }
     }
 
