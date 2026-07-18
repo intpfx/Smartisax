@@ -85,11 +85,58 @@ interface AgentTranscriptEntry {
     summary?: string;
     message?: string;
     text?: string;
+    x?: number;
+    y?: number;
+    x1?: number;
+    y1?: number;
+    x2?: number;
+    y2?: number;
+    confidence?: number;
+    key?: string;
+    durationMs?: number;
+    operation?: string;
+    nodeId?: string;
   };
   result?: {
     message?: string;
     reason?: string;
     type?: string;
+    guard?: string;
+    input?: {
+      type?: string;
+      backend?: string;
+      injectionElapsedMs?: number;
+    };
+    postActionCheck?: {
+      screenChanged?: boolean | null;
+      reason?: string;
+      beforeFingerprint?: string;
+      afterFingerprint?: string;
+    };
+    finishGate?: {
+      accepted?: boolean;
+      reason?: string;
+    };
+    actionFailure?: {
+      guard?: string;
+      reason?: string;
+    };
+    oneStep?: {
+      operation?: string;
+      failureReason?: string;
+      after?: {
+        visible?: boolean;
+        side?: string;
+      };
+    };
+    accessibility?: {
+      ok?: boolean;
+      reason?: string;
+      clickedAncestor?: boolean;
+      nodeCount?: number;
+      rootCount?: number;
+      windowCount?: number;
+    };
   };
 }
 
@@ -214,6 +261,9 @@ const LOCAL_DEV_MAP_ANCHOR: Coordinate = [116.3975, 39.9087];
 const LOCAL_DEV_MAP_HEADING = 28;
 const DEFAULT_MAP_ZOOM = 15.4;
 const MAP_RECENTER_ZOOM_THRESHOLD = 0.65;
+const LIFECYCLE_REFRESH_DEBOUNCE_MS = 250;
+const AGENT_POLL_INTERVAL_MS = 1_000;
+const PORTAL_POLL_INTERVAL_MS = 2_000;
 
 const QUICK_TOGGLE_DEFS = [
   { key: "wifi", labelKey: "quick.wifi", symbol: "Wi" },
@@ -514,6 +564,7 @@ const dockSearchInput = byId<HTMLInputElement>("dockSearchInput");
 const dockSearchHint = byId<HTMLElement>("dockSearchHint");
 const portalReadout = byId<HTMLElement>("portalReadout");
 const agentReadout = byId<HTMLElement>("agentReadout");
+const agentTranscript = byId<HTMLOListElement>("agentTranscript")!;
 const settingsReadout = byId<HTMLElement>("settingsReadout");
 const quickToggles = byId<HTMLElement>("quickToggles");
 const settingsRefreshButton = byId<HTMLButtonElement>("settingsRefreshButton");
@@ -533,6 +584,12 @@ let currentMapLocation: MapLocation | null = null;
 let userLocationElement: HTMLElement | null = null;
 let userLocationVisualHeading: number | null = null;
 let headingPollId: number | null = null;
+let agentPollId: number | null = null;
+let portalPollId: number | null = null;
+let lifecycleRefreshTimer: number | null = null;
+let pendingStatusRefresh = false;
+let agentLastPollAt = 0;
+let portalLastPollAt = 0;
 let portalStatus: PortalStatus = {};
 let wirelessStatus: WirelessAdbStatus = {};
 let agentStatus: AgentStatus = {};
@@ -541,6 +598,31 @@ let lastRefreshAt = 0;
 let isBusy = false;
 let locale: Locale = loadLocale();
 let themeMode: ThemeMode = loadThemeMode();
+
+window.addEventListener("smartisax:resume", scheduleStatusRefresh);
+window.addEventListener("pointermove", move, { passive: false });
+window.addEventListener("pointerup", finish);
+window.addEventListener("pointercancel", finish);
+window.addEventListener("touchmove", touchMove, { passive: false });
+window.addEventListener("touchend", touchFinish, { passive: false });
+window.addEventListener("touchcancel", touchFinish, { passive: false });
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    stopStatusPolling();
+    if (lifecycleRefreshTimer !== null) {
+      window.clearTimeout(lifecycleRefreshTimer);
+      lifecycleRefreshTimer = null;
+    }
+    return;
+  }
+  scheduleStatusRefresh();
+  startStatusPolling();
+});
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) {
+    scheduleStatusRefresh();
+  }
+});
 
 function byId<T extends HTMLElement>(id: string): T | null {
   return document.getElementById(id) as T | null;
@@ -819,6 +901,80 @@ function wirelessAdbRows(status: WirelessAdbStatus): ReadoutRow[] {
   ];
 }
 
+function formatAction(action: AgentTranscriptEntry["action"]): string {
+  if (!action?.type) {
+    return "action pending";
+  }
+  const confidence = typeof action.confidence === "number" ? ` ${(action.confidence * 100).toFixed(0)}%` : "";
+  if (action.type === "tap") {
+    return `tap(${action.x ?? "-"}, ${action.y ?? "-"})${confidence}`;
+  }
+  if (action.type === "swipe") {
+    return `swipe(${action.x1 ?? "-"}, ${action.y1 ?? "-"} -> ${action.x2 ?? "-"}, ${action.y2 ?? "-"})${confidence}`;
+  }
+  if (action.type === "key") {
+    return `key(${action.key || "-"})${confidence}`;
+  }
+  if (action.type === "wait") {
+    return `wait(${action.durationMs ?? "-"}ms)${confidence}`;
+  }
+  if (action.type === "one_step") {
+    return `one_step(${action.operation || "-"})${confidence}`;
+  }
+  if (action.type === "click_node") {
+    return `click_node(${action.nodeId || "-"})${confidence}`;
+  }
+  return `${action.type}${confidence}`;
+}
+
+function formatResult(result: NonNullable<AgentTranscriptEntry["result"]>): string {
+  if (result.type === "provider_planning") {
+    const accessibility = result.accessibility;
+    if (accessibility) {
+      return `planning: ${accessibility.nodeCount ?? 0} nodes / ${accessibility.rootCount ?? 0} roots / ${accessibility.windowCount ?? 0} windows`;
+    }
+    return "planning";
+  }
+  if (result.guard) {
+    return `${result.guard}: ${result.reason || result.message || "paused"}`;
+  }
+  if (result.finishGate && result.finishGate.accepted === false) {
+    return `finish gate: ${result.finishGate.reason || "not accepted"}`;
+  }
+  if (result.actionFailure) {
+    return `${result.actionFailure.guard || "action guard"}: ${result.actionFailure.reason || "not satisfied"}`;
+  }
+  if (result.oneStep) {
+    const after = result.oneStep.after;
+    const visible = after?.visible === true ? "visible" : after?.visible === false ? "hidden" : "unknown";
+    const side = after?.side ? ` ${after.side}` : "";
+    const failure = result.oneStep.failureReason ? ` ${result.oneStep.failureReason}` : "";
+    return `one-step: ${result.oneStep.operation || "-"} ${visible}${side}${failure}`;
+  }
+  if (result.accessibility && typeof result.accessibility.ok === "boolean") {
+    const ok = result.accessibility.ok ? "ok" : "failed";
+    const ancestor = result.accessibility.clickedAncestor ? " ancestor" : "";
+    const reason = result.accessibility.reason ? ` ${result.accessibility.reason}` : "";
+    return `accessibility: ${ok}${ancestor}${reason}`;
+  }
+  if (result.postActionCheck) {
+    const check = result.postActionCheck;
+    const changed = check.screenChanged === true ? "changed" : check.screenChanged === false ? "no change" : "unknown";
+    const fingerprints = check.beforeFingerprint && check.afterFingerprint
+      ? ` ${check.beforeFingerprint}->${check.afterFingerprint}`
+      : "";
+    return `post-check: ${changed}${fingerprints}${check.reason ? ` ${check.reason}` : ""}`;
+  }
+  if (result.input) {
+    const elapsed = typeof result.input.injectionElapsedMs === "number" ? ` ${result.input.injectionElapsedMs}ms` : "";
+    return `input: ${result.input.type || result.type || "ok"} ${result.input.backend || ""}${elapsed}`.trim();
+  }
+  if (result.message) {
+    return result.message;
+  }
+  return result.type || "result";
+}
+
 function renderAgent(status: AgentStatus): void {
   const state = status.state || (status.running ? "running" : "idle");
   const selectedProvider = status.config?.selectedProvider || status.provider || "";
@@ -860,6 +1016,35 @@ function renderAgent(status: AgentStatus): void {
     },
     { key: t("readout.last"), value: safeString(status.lastMessage || status.error) },
   ]);
+  const items = (status.transcript ?? []).slice(-5).map((entry) => {
+    const item = document.createElement("li");
+    item.className = entry.status?.startsWith("paused") ? "transcript-item transcript-warn" : "transcript-item";
+
+    const header = document.createElement("div");
+    header.className = "transcript-header";
+    header.textContent = `#${entry.step ?? "-"} ${entry.provider || ""} ${entry.status || ""} ${entry.planMs ?? "-"}ms`.trim();
+
+    const actionLine = document.createElement("div");
+    actionLine.className = "transcript-action";
+    actionLine.textContent = formatAction(entry.action);
+    item.append(header, actionLine);
+
+    const summary = entry.action?.summary || entry.action?.message || entry.action?.text || "";
+    if (summary) {
+      const summaryLine = document.createElement("div");
+      summaryLine.className = "transcript-summary";
+      summaryLine.textContent = summary;
+      item.append(summaryLine);
+    }
+    if (entry.result) {
+      const resultLine = document.createElement("div");
+      resultLine.className = "transcript-result";
+      resultLine.textContent = formatResult(entry.result);
+      item.append(resultLine);
+    }
+    return item;
+  });
+  agentTranscript.replaceChildren(...items);
 }
 
 function renderQuickToggles(status: QuickToggleStatus): void {
@@ -951,16 +1136,29 @@ function renderSettings(): void {
     { key: t("settings.readout.language"), value: createLanguageControl(), control: true },
     { key: t("settings.readout.theme"), value: createThemeControl(), control: true },
     { key: t("readout.adb"), value: createWirelessAdbSettingsBlock(), block: true },
-    { key: t("settings.readout.version"), value: "0.7.16 / 67" },
+    { key: t("settings.readout.version"), value: "0.7.17 / 68" },
   ]);
   updateSettingsControls();
 }
 
-function renderAll(): void {
+function renderThemeStatus(): void {
+  applyTheme();
+}
+
+function renderQuickToggleStatus(): void {
   renderQuickToggles(quickToggleStatus);
+}
+
+function renderWirelessStatus(): void {
+  renderSettings();
+}
+
+function renderAll(): void {
+  renderThemeStatus();
+  renderQuickToggleStatus();
   renderPortal(portalStatus);
   renderAgent(agentStatus);
-  renderSettings();
+  renderWirelessStatus();
 }
 
 function callNative<T extends object>(call: () => string, parse: (raw: string) => T, fallback: T): T {
@@ -975,30 +1173,185 @@ function callNative<T extends object>(call: () => string, parse: (raw: string) =
   }
 }
 
-function refreshAll(): void {
-  themeMode = readSystemThemeMode() ?? themeMode;
-  applyTheme();
-  portalStatus = callNative(native.getPortalStatus.bind(native), parsePortalStatus, {});
-  wirelessStatus = callNative(native.getWirelessAdbStatus.bind(native), parseWirelessStatus, {});
-  agentStatus = callNative(native.getAgentStatus.bind(native), parseAgentStatus, {});
-  quickToggleStatus = callNative(native.getQuickToggleStatus.bind(native), parseQuickToggleStatus, {});
+function statusChanged(left: unknown, right: unknown): boolean {
+  return JSON.stringify(left) !== JSON.stringify(right);
+}
+
+function isDockDragging(): boolean {
+  return appRoot?.classList.contains("is-dragging") === true;
+}
+
+function refreshThemeStatus(): void {
+  if (isBusy || isDockDragging()) {
+    pendingStatusRefresh = true;
+    return;
+  }
+  const nextTheme = readSystemThemeMode() ?? themeMode;
+  if (!statusChanged(themeMode, nextTheme)) return;
+  themeMode = nextTheme;
+  renderThemeStatus();
+}
+
+function refreshQuickToggleStatus(): void {
+  if (isBusy || isDockDragging()) {
+    pendingStatusRefresh = true;
+    return;
+  }
+  const nextQuick = callNative(native.getQuickToggleStatus.bind(native), parseQuickToggleStatus, {});
+  if (!statusChanged(quickToggleStatus, nextQuick)) return;
+  quickToggleStatus = nextQuick;
+  renderQuickToggleStatus();
+}
+
+function refreshPortalStatus(): void {
+  if (isBusy || isDockDragging()) {
+    pendingStatusRefresh = true;
+    return;
+  }
+  portalLastPollAt = Date.now();
+  const nextPortal = callNative(native.getPortalStatus.bind(native), parsePortalStatus, {});
+  if (!statusChanged(portalStatus, nextPortal)) return;
+  portalStatus = nextPortal;
+  renderPortal(portalStatus);
+  if (agentStatus.running && Date.now() - agentLastPollAt >= AGENT_POLL_INTERVAL_MS) {
+    refreshAgentStatus();
+  }
+  startStatusPolling();
+}
+
+function refreshAgentStatus(): void {
+  if (isBusy || isDockDragging()) {
+    pendingStatusRefresh = true;
+    return;
+  }
+  agentLastPollAt = Date.now();
+  const nextAgent = callNative(native.getAgentStatus.bind(native), parseAgentStatus, {});
+  if (!statusChanged(agentStatus, nextAgent)) return;
+  agentStatus = nextAgent;
+  renderAgent(agentStatus);
+  if (portalStatus.running && Date.now() - portalLastPollAt >= PORTAL_POLL_INTERVAL_MS) {
+    refreshPortalStatus();
+  }
+  startStatusPolling();
+}
+
+function refreshWirelessStatus(): void {
+  if (isBusy || isDockDragging()) {
+    pendingStatusRefresh = true;
+    return;
+  }
+  const nextWireless = callNative(native.getWirelessAdbStatus.bind(native), parseWirelessStatus, {});
+  if (!statusChanged(wirelessStatus, nextWireless)) return;
+  wirelessStatus = nextWireless;
+  renderWirelessStatus();
+}
+
+function flushPendingStatusRefresh(): void {
+  if (!pendingStatusRefresh) {
+    return;
+  }
+  if (isBusy || isDockDragging()) {
+    return;
+  }
+  pendingStatusRefresh = false;
+  refreshThemeStatus();
+  refreshQuickToggleStatus();
+  refreshPortalStatus();
+  refreshAgentStatus();
+  refreshWirelessStatus();
   lastRefreshAt = Date.now();
-  renderAll();
+}
+
+function scheduleStatusRefresh(): void {
+  pendingStatusRefresh = true;
+  if (isBusy || isDockDragging()) {
+    return;
+  }
+  if (document.hidden) {
+    return;
+  }
+  if (lifecycleRefreshTimer !== null) {
+    window.clearTimeout(lifecycleRefreshTimer);
+  }
+  lifecycleRefreshTimer = window.setTimeout(() => {
+    lifecycleRefreshTimer = null;
+    flushPendingStatusRefresh();
+  }, LIFECYCLE_REFRESH_DEBOUNCE_MS);
+}
+
+function stopStatusPolling(): void {
+  window.clearInterval(agentPollId);
+  window.clearInterval(portalPollId);
+  agentPollId = null;
+  portalPollId = null;
+}
+
+function startStatusPolling(): void {
+  stopStatusPolling();
+  if (document.hidden) {
+    return;
+  }
+  if (agentStatus.running) {
+    agentPollId = window.setInterval(refreshAgentStatus, AGENT_POLL_INTERVAL_MS);
+  }
+  if (portalStatus.running) {
+    portalPollId = window.setInterval(refreshPortalStatus, PORTAL_POLL_INTERVAL_MS);
+  }
+}
+
+function refreshAll(): void {
+  refreshThemeStatus();
+  refreshQuickToggleStatus();
+  refreshPortalStatus();
+  refreshAgentStatus();
+  refreshWirelessStatus();
+}
+
+function renderActionChanges(
+  previousTheme: ThemeMode,
+  previousQuick: QuickToggleStatus,
+  previousPortal: PortalStatus,
+  previousAgent: AgentStatus,
+  previousWireless: WirelessAdbStatus,
+): void {
+  if (statusChanged(previousTheme, themeMode)) {
+    renderThemeStatus();
+  }
+  if (statusChanged(previousQuick, quickToggleStatus)) {
+    renderQuickToggleStatus();
+  }
+  if (statusChanged(previousPortal, portalStatus)) {
+    renderPortal(portalStatus);
+  }
+  if (statusChanged(previousAgent, agentStatus)) {
+    renderAgent(agentStatus);
+  }
+  if (statusChanged(previousWireless, wirelessStatus)) {
+    renderWirelessStatus();
+  }
 }
 
 function runAction(action: () => void): void {
   if (isBusy) {
     return;
   }
+  const previousTheme = themeMode;
+  const previousQuick = quickToggleStatus;
+  const previousPortal = portalStatus;
+  const previousAgent = agentStatus;
+  const previousWireless = wirelessStatus;
   isBusy = true;
   setBusy(true);
   try {
     action();
     lastRefreshAt = Date.now();
-    renderAll();
   } finally {
     isBusy = false;
     setBusy(false);
+    renderActionChanges(previousTheme, previousQuick, previousPortal, previousAgent, previousWireless);
+    pendingStatusRefresh = true;
+    flushPendingStatusRefresh();
+    scheduleStatusRefresh();
   }
 }
 
@@ -1009,7 +1362,13 @@ function setBusy(value: boolean): void {
       if (button.id === "dockHandle") {
         return;
       }
-      button.disabled = value;
+      if (value) {
+        button.disabled = true;
+        return;
+      }
+      const quickKey = button.dataset.quickToggle;
+      const quickStatus = quickToggleStatus.toggles?.find((toggle) => toggle.key === quickKey);
+      button.disabled = quickStatus?.available === false;
     });
 }
 
@@ -1072,86 +1431,132 @@ function setDockDragReveal(height: number): void {
   appRoot.classList.toggle("is-revealing-dock", height > collapsedHeight + 18);
 }
 
-function installDockDrag(): void {
-  if (!dockHandle || !toolDock || !appRoot) {
+let dragStartY = 0;
+let dragStartHeight = 0;
+let activePointerId: number | null = null;
+let activeTouchId: number | null = null;
+let pendingDragClientY = 0;
+let dragAnimationFrame: number | null = null;
+
+function beginDrag(clientY: number): void {
+  if (!toolDock || !appRoot) {
     return;
   }
-  const handle = dockHandle;
-  const dock = toolDock;
-  const root = appRoot;
-  let startY = 0;
-  let startHeight = 0;
-  let activePointerId: number | null = null;
-  let activeTouchId: number | null = null;
+  dragStartY = clientY;
+  dragStartHeight = toolDock.getBoundingClientRect().height;
+  toolDock.style.height = `${dragStartHeight}px`;
+  appRoot.classList.add("is-dragging");
+  setDockDragReveal(dragStartHeight);
+}
 
-  function beginDrag(clientY: number): void {
-    startY = clientY;
-    startHeight = dock.getBoundingClientRect().height;
-    dock.style.height = `${startHeight}px`;
-    root.classList.add("is-dragging");
-    setDockDragReveal(startHeight);
+function updateDrag(clientY: number): void {
+  if (!toolDock) {
+    return;
   }
+  const heights = snapHeights();
+  const nextHeight = clamp(dragStartHeight + dragStartY - clientY, heights.collapsed, heights.expanded);
+  toolDock.style.height = `${nextHeight}px`;
+  setDockDragReveal(nextHeight);
+}
 
-  function updateDrag(clientY: number): void {
-    const heights = snapHeights();
-    const nextHeight = clamp(startHeight + startY - clientY, heights.collapsed, heights.expanded);
-    dock.style.height = `${nextHeight}px`;
-    setDockDragReveal(nextHeight);
+function scheduleDragUpdate(clientY: number): void {
+  pendingDragClientY = clientY;
+  if (dragAnimationFrame !== null) {
+    return;
   }
+  dragAnimationFrame = window.requestAnimationFrame(() => {
+    dragAnimationFrame = null;
+    updateDrag(pendingDragClientY);
+  });
+}
 
-  function finishDrag(): void {
-    const height = dock.getBoundingClientRect().height;
-    root.classList.remove("is-dragging");
-    root.classList.remove("is-revealing-dock");
-    setDockSnap(nearestSnap(height));
+function cancelPendingDragFrame(): void {
+  if (dragAnimationFrame !== null) {
+    cancelAnimationFrame(dragAnimationFrame);
+    dragAnimationFrame = null;
   }
+}
 
-  handle.addEventListener("pointerdown", (event) => {
+function finishDrag(): void {
+  cancelPendingDragFrame();
+  if (!toolDock || !appRoot) {
+    return;
+  }
+  const height = toolDock.getBoundingClientRect().height;
+  appRoot.classList.remove("is-dragging");
+  appRoot.classList.remove("is-revealing-dock");
+  setDockSnap(nearestSnap(height));
+  flushPendingStatusRefresh();
+}
+
+function move(event: PointerEvent): void {
+  if (!isDockDragging() || event.pointerId !== activePointerId) {
+    return;
+  }
+  scheduleDragUpdate(event.clientY);
+  event.preventDefault();
+}
+
+function finish(event: PointerEvent): void {
+  if (!isDockDragging() || event.pointerId !== activePointerId) {
+    return;
+  }
+  activePointerId = null;
+  try {
+    dockHandle?.releasePointerCapture(event.pointerId);
+  } catch (_error) {
+    // The pointer can be released by the browser before this handler runs.
+  }
+  finishDrag();
+}
+
+function changedTouch(event: TouchEvent): Touch | null {
+  if (activeTouchId === null) {
+    return null;
+  }
+  for (let index = 0; index < event.changedTouches.length; index += 1) {
+    const touch = event.changedTouches.item(index);
+    if (touch?.identifier === activeTouchId) {
+      return touch;
+    }
+  }
+  return null;
+}
+
+function touchMove(event: TouchEvent): void {
+  if (!isDockDragging()) {
+    return;
+  }
+  const touch = changedTouch(event);
+  if (!touch) {
+    return;
+  }
+  scheduleDragUpdate(touch.clientY);
+  event.preventDefault();
+}
+
+function touchFinish(event: TouchEvent): void {
+  if (!isDockDragging() || !changedTouch(event)) {
+    return;
+  }
+  activeTouchId = null;
+  finishDrag();
+  event.preventDefault();
+}
+
+function installDockDrag(): void {
+  dockHandle?.addEventListener("pointerdown", (event) => {
     activePointerId = event.pointerId;
     beginDrag(event.clientY);
     try {
-      handle.setPointerCapture(event.pointerId);
+      dockHandle.setPointerCapture(event.pointerId);
     } catch (_error) {
       // Window-level listeners below keep drag working when capture is unavailable.
     }
     event.preventDefault();
   });
 
-  function move(event: PointerEvent): void {
-    if (!root.classList.contains("is-dragging") || event.pointerId !== activePointerId) {
-      return;
-    }
-    updateDrag(event.clientY);
-    event.preventDefault();
-  }
-
-  function finish(event: PointerEvent): void {
-    if (!root.classList.contains("is-dragging") || event.pointerId !== activePointerId) {
-      return;
-    }
-    activePointerId = null;
-    try {
-      handle.releasePointerCapture(event.pointerId);
-    } catch (_error) {
-      // The pointer can be released by the browser before this handler runs.
-    }
-    finishDrag();
-  }
-
-  function changedTouch(event: TouchEvent): Touch | null {
-    if (activeTouchId === null) {
-      return null;
-    }
-    for (let index = 0; index < event.changedTouches.length; index += 1) {
-      const touch = event.changedTouches.item(index);
-      if (touch?.identifier === activeTouchId) {
-        return touch;
-      }
-    }
-    return null;
-  }
-
-  handle.addEventListener("touchstart", (event) => {
+  dockHandle?.addEventListener("touchstart", (event) => {
     if (activePointerId !== null || event.changedTouches.length === 0) {
       return;
     }
@@ -1163,37 +1568,6 @@ function installDockDrag(): void {
     beginDrag(touch.clientY);
     event.preventDefault();
   }, { passive: false });
-
-  function touchMove(event: TouchEvent): void {
-    if (!root.classList.contains("is-dragging")) {
-      return;
-    }
-    const touch = changedTouch(event);
-    if (!touch) {
-      return;
-    }
-    updateDrag(touch.clientY);
-    event.preventDefault();
-  }
-
-  function touchFinish(event: TouchEvent): void {
-    if (!root.classList.contains("is-dragging") || !changedTouch(event)) {
-      return;
-    }
-    activeTouchId = null;
-    finishDrag();
-    event.preventDefault();
-  }
-
-  handle.addEventListener("pointermove", move);
-  handle.addEventListener("pointerup", finish);
-  handle.addEventListener("pointercancel", finish);
-  window.addEventListener("pointermove", move, { passive: false });
-  window.addEventListener("pointerup", finish);
-  window.addEventListener("pointercancel", finish);
-  window.addEventListener("touchmove", touchMove, { passive: false });
-  window.addEventListener("touchend", touchFinish, { passive: false });
-  window.addEventListener("touchcancel", touchFinish, { passive: false });
 }
 
 async function initMap(): Promise<void> {

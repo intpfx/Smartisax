@@ -124,8 +124,31 @@ public final class ShellBridge implements SensorEventListener {
     private int headingSamples;
     private boolean torchCallbackRegistered;
     private boolean torchAvailable;
-    private boolean torchEnabled;
-    private String torchCameraId = "";
+    private volatile boolean torchEnabled;
+    private volatile String torchCameraId = "";
+    private final CameraManager.TorchCallback torchCallback = new CameraManager.TorchCallback() {
+        @Override
+        public void onTorchModeUnavailable(String changedCameraId) {
+            if (!torchCameraId.equals(changedCameraId)) {
+                return;
+            }
+            synchronized (torchLock) {
+                torchAvailable = false;
+                torchEnabled = false;
+            }
+        }
+
+        @Override
+        public void onTorchModeChanged(String changedCameraId, boolean enabled) {
+            if (!torchCameraId.equals(changedCameraId)) {
+                return;
+            }
+            torchEnabled = enabled;
+            synchronized (torchLock) {
+                torchAvailable = true;
+            }
+        }
+    };
     private volatile boolean screenshoting;
 
     private static final String STATUS_SCRIPT =
@@ -1051,11 +1074,6 @@ public final class ShellBridge implements SensorEventListener {
                 throw new IllegalStateException("camera_manager_unavailable");
             }
             cameraManager.setTorchMode(cameraId, enabled);
-            synchronized (torchLock) {
-                torchEnabled = enabled;
-                torchAvailable = true;
-            }
-            putSettingBoth("torch_state", enabled ? 1 : 0);
             return new ActionResult("native-camera", 0, "flashlight=" + enabled);
         } catch (Exception e) {
             return new ActionResult("native-camera", 125, e.toString());
@@ -1081,32 +1099,10 @@ public final class ShellBridge implements SensorEventListener {
             synchronized (torchLock) {
                 torchCameraId = cameraId == null ? "" : cameraId;
                 torchAvailable = torchCameraId.length() > 0;
-                torchEnabled = isSettingEnabledBoth("torch_state");
+                torchEnabled = false;
             }
             if (cameraId != null) {
-                cameraManager.registerTorchCallback(new CameraManager.TorchCallback() {
-                    @Override
-                    public void onTorchModeUnavailable(String changedCameraId) {
-                        if (!cameraId.equals(changedCameraId)) {
-                            return;
-                        }
-                        synchronized (torchLock) {
-                            torchAvailable = false;
-                            torchEnabled = false;
-                        }
-                    }
-
-                    @Override
-                    public void onTorchModeChanged(String changedCameraId, boolean enabled) {
-                        if (!cameraId.equals(changedCameraId)) {
-                            return;
-                        }
-                        synchronized (torchLock) {
-                            torchAvailable = true;
-                            torchEnabled = enabled;
-                        }
-                    }
-                }, sensorHandler);
+                cameraManager.registerTorchCallback(torchCallback, sensorHandler);
             }
         } catch (Exception e) {
             synchronized (torchLock) {

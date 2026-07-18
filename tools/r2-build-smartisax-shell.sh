@@ -13,6 +13,7 @@ APKSIGNER="${APKSIGNER:-${ROOT_DIR}/third_party/android-build-tools/build-tools_
 D8="${D8:-${ROOT_DIR}/third_party/android-build-tools/build-tools_r35.0.1_macosx/android-15/d8}"
 ANDROID_JAR="${ANDROID_JAR:-${ROOT_DIR}/third_party/android-sdk/platforms/android-30/android.jar}"
 WEBRTC_AAR="${WEBRTC_AAR:-${ROOT_DIR}/third_party/webrtc-sdk/android/125.6422.07/webrtc-sdk-android-125.6422.07.aar}"
+CORE_LAMBDA_STUBS="${CORE_LAMBDA_STUBS:-$(dirname "$ZIPALIGN")/core-lambda-stubs.jar}"
 
 SRC_DIR="${ROOT_DIR}/apps/SmartisaxShell"
 OUT_DIR="${ROOT_DIR}/hard-rom/build/apk"
@@ -63,6 +64,7 @@ need_executable "$ZIPALIGN"
 need_executable "$APKSIGNER"
 need_executable "$D8"
 need_file "$ANDROID_JAR"
+need_file "$CORE_LAMBDA_STUBS"
 need_file "$WEBRTC_AAR"
 need_file "${SRC_DIR}/AndroidManifest.xml"
 need_file "$TS_ENTRY"
@@ -99,7 +101,7 @@ if [ -d "$JAVA_SRC_DIR" ] && find "$JAVA_SRC_DIR" -name '*.java' -print -quit | 
     -encoding UTF-8 \
     -source 8 \
     -target 8 \
-    -bootclasspath "$ANDROID_JAR" \
+    -bootclasspath "${CORE_LAMBDA_STUBS}:${ANDROID_JAR}" \
     -classpath "$WEBRTC_CLASSES_JAR" \
     -d "$CLASSES_DIR" \
     @"${JAVA_BUILD_DIR}/sources.list"
@@ -226,9 +228,9 @@ PY
   echo "built_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   echo
   if [ -f "${DEX_DIR}/classes.dex" ]; then
-    shasum -a 256 "$OUT_APK" "$ALIGNED_UNSIGNED_APK" "$UNSIGNED_APK" "$JS_OUT" "${DEX_DIR}/classes.dex" "$WEBRTC_AAR" "$WEBRTC_CLASSES_JAR" "${WEBRTC_JNI_DIR}/arm64-v8a/libjingle_peerconnection_so.so" "${WEBRTC_JNI_DIR}/armeabi-v7a/libjingle_peerconnection_so.so" "$APKTOOL" "$ZIPALIGN" "$APKSIGNER" "$ANDROID_JAR"
+    shasum -a 256 "$OUT_APK" "$ALIGNED_UNSIGNED_APK" "$UNSIGNED_APK" "$JS_OUT" "${DEX_DIR}/classes.dex" "$WEBRTC_AAR" "$WEBRTC_CLASSES_JAR" "${WEBRTC_JNI_DIR}/arm64-v8a/libjingle_peerconnection_so.so" "${WEBRTC_JNI_DIR}/armeabi-v7a/libjingle_peerconnection_so.so" "$APKTOOL" "$ZIPALIGN" "$APKSIGNER" "$ANDROID_JAR" "$CORE_LAMBDA_STUBS"
   else
-    shasum -a 256 "$OUT_APK" "$ALIGNED_UNSIGNED_APK" "$UNSIGNED_APK" "$JS_OUT" "$APKTOOL" "$ZIPALIGN" "$APKSIGNER" "$ANDROID_JAR"
+    shasum -a 256 "$OUT_APK" "$ALIGNED_UNSIGNED_APK" "$UNSIGNED_APK" "$JS_OUT" "$APKTOOL" "$ZIPALIGN" "$APKSIGNER" "$ANDROID_JAR" "$CORE_LAMBDA_STUBS"
   fi
 } > "$MANIFEST"
 

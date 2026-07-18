@@ -191,11 +191,29 @@ p {
   max-height: 100dvh;
   border: 0;
   border-radius: 0;
+  backdrop-filter: none;
 }
 
 .map-home.is-dragging .tool-dock {
   max-height: 100dvh;
+  backdrop-filter: none;
   transition: none;
+}
+
+:root[data-theme="light"] .map-home.is-dragging .tool-dock {
+  background-color: #f7f9f6;
+}
+
+:root[data-theme="dark"] .map-home.is-dragging .tool-dock {
+  background-color: #111816;
+}
+
+:root[data-theme="light"] .map-home[data-dock-snap="expanded"] .tool-dock {
+  background-color: #f7f9f6;
+}
+
+:root[data-theme="dark"] .map-home[data-dock-snap="expanded"] .tool-dock {
+  background-color: #111816;
 }
 
 .map-home.is-dragging[data-dock-snap="expanded"] .tool-dock {
@@ -425,7 +443,7 @@ p {
 
 .quick-brightness {
   display: grid;
-  grid-template-columns: minmax(42px, 0.22fr) minmax(0, 1fr) minmax(54px, 0.24fr);
+  grid-template-columns: max-content minmax(96px, 1fr) max-content;
   gap: 8px;
   align-items: center;
   min-height: 44px;
@@ -435,20 +453,21 @@ p {
   background: rgba(255, 255, 255, 0.43);
 }
 
-.quick-brightness-label,
-.quick-brightness-mode {
-  overflow: hidden;
+.quick-brightness-label {
   color: var(--muted);
   font-size: 12px;
   font-weight: 850;
   line-height: 1.2;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .quick-brightness-mode {
   color: var(--ink);
+  font-size: 12px;
+  font-weight: 850;
+  line-height: 1.2;
   text-align: right;
+  white-space: nowrap;
 }
 
 .quick-brightness-slider {
@@ -615,6 +634,46 @@ p {
 
 .readout-row.is-block .readout-value {
   text-align: left;
+}
+
+.agent-transcript {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  color: var(--muted);
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 12px;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.transcript-item {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.32);
+}
+
+.transcript-header {
+  color: var(--ink);
+  font-weight: 800;
+}
+
+.transcript-summary,
+.transcript-action {
+  color: var(--muted);
+}
+
+.transcript-result {
+  color: var(--green);
+}
+
+.transcript-warn .transcript-header,
+.transcript-warn .transcript-result {
+  color: var(--amber);
 }
 
 .agent-config {
@@ -921,6 +980,16 @@ p {
   .dock-footer {
     padding-right: 10px;
     padding-left: 10px;
+  }
+}
+
+@media (max-width: 360px) {
+  .quick-brightness {
+    grid-template-columns: minmax(0, 1fr) max-content;
+  }
+
+  .quick-brightness-label {
+    grid-column: 1 / -1;
   }
 }
 

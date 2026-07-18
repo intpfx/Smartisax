@@ -88,6 +88,15 @@ public final class ShellActivity extends Activity {
         if (bridge != null) {
             bridge.startHeadingProvider();
         }
+        dispatchShellLifecycleEvent();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            dispatchShellLifecycleEvent();
+        }
     }
 
     @Override
@@ -174,6 +183,18 @@ public final class ShellActivity extends Activity {
 
     private static boolean isShellUrl(String url) {
         return url != null && url.startsWith("file:///android_asset/shell/");
+    }
+
+    private void dispatchShellLifecycleEvent() {
+        if (webView != null && isShellUrl(webView.getUrl())) {
+            webView.post(() -> {
+                if (webView != null && isShellUrl(webView.getUrl())) {
+                    webView.evaluateJavascript(
+                            "window.dispatchEvent(new Event('smartisax:resume'))",
+                            null);
+                }
+            });
+        }
     }
 
     private static boolean isShellOrigin(String origin) {

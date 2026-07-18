@@ -31,6 +31,9 @@
   var LOCAL_DEV_MAP_HEADING = 28;
   var DEFAULT_MAP_ZOOM = 15.4;
   var MAP_RECENTER_ZOOM_THRESHOLD = 0.65;
+  var LIFECYCLE_REFRESH_DEBOUNCE_MS = 250;
+  var AGENT_POLL_INTERVAL_MS = 1000;
+  var PORTAL_POLL_INTERVAL_MS = 2000;
   var QUICK_TOGGLE_DEFS = [
     { key: "wifi", labelKey: "quick.wifi", symbol: "Wi" },
     { key: "mobileData", labelKey: "quick.mobileData", symbol: "4G" },
@@ -326,6 +329,7 @@
   var dockSearchHint = byId("dockSearchHint");
   var portalReadout = byId("portalReadout");
   var agentReadout = byId("agentReadout");
+  var agentTranscript = byId("agentTranscript");
   var settingsReadout = byId("settingsReadout");
   var quickToggles = byId("quickToggles");
   var settingsRefreshButton = byId("settingsRefreshButton");
@@ -344,6 +348,12 @@
   var userLocationElement = null;
   var userLocationVisualHeading = null;
   var headingPollId = null;
+  var agentPollId = null;
+  var portalPollId = null;
+  var lifecycleRefreshTimer = null;
+  var pendingStatusRefresh = false;
+  var agentLastPollAt = 0;
+  var portalLastPollAt = 0;
   var portalStatus = {};
   var wirelessStatus = {};
   var agentStatus = {};
@@ -352,6 +362,30 @@
   var isBusy = false;
   var locale = loadLocale();
   var themeMode = loadThemeMode();
+  window.addEventListener("smartisax:resume", scheduleStatusRefresh);
+  window.addEventListener("pointermove", move, { passive: false });
+  window.addEventListener("pointerup", finish);
+  window.addEventListener("pointercancel", finish);
+  window.addEventListener("touchmove", touchMove, { passive: false });
+  window.addEventListener("touchend", touchFinish, { passive: false });
+  window.addEventListener("touchcancel", touchFinish, { passive: false });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      stopStatusPolling();
+      if (lifecycleRefreshTimer !== null) {
+        window.clearTimeout(lifecycleRefreshTimer);
+        lifecycleRefreshTimer = null;
+      }
+      return;
+    }
+    scheduleStatusRefresh();
+    startStatusPolling();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) {
+      scheduleStatusRefresh();
+    }
+  });
   function byId(id) {
     return document.getElementById(id);
   }
@@ -588,6 +622,76 @@
       { key: t("readout.log"), value: safeString(status.log || status.error) }
     ];
   }
+  function formatAction(action) {
+    if (!action?.type) {
+      return "action pending";
+    }
+    const confidence = typeof action.confidence === "number" ? ` ${(action.confidence * 100).toFixed(0)}%` : "";
+    if (action.type === "tap") {
+      return `tap(${action.x ?? "-"}, ${action.y ?? "-"})${confidence}`;
+    }
+    if (action.type === "swipe") {
+      return `swipe(${action.x1 ?? "-"}, ${action.y1 ?? "-"} -> ${action.x2 ?? "-"}, ${action.y2 ?? "-"})${confidence}`;
+    }
+    if (action.type === "key") {
+      return `key(${action.key || "-"})${confidence}`;
+    }
+    if (action.type === "wait") {
+      return `wait(${action.durationMs ?? "-"}ms)${confidence}`;
+    }
+    if (action.type === "one_step") {
+      return `one_step(${action.operation || "-"})${confidence}`;
+    }
+    if (action.type === "click_node") {
+      return `click_node(${action.nodeId || "-"})${confidence}`;
+    }
+    return `${action.type}${confidence}`;
+  }
+  function formatResult(result) {
+    if (result.type === "provider_planning") {
+      const accessibility = result.accessibility;
+      if (accessibility) {
+        return `planning: ${accessibility.nodeCount ?? 0} nodes / ${accessibility.rootCount ?? 0} roots / ${accessibility.windowCount ?? 0} windows`;
+      }
+      return "planning";
+    }
+    if (result.guard) {
+      return `${result.guard}: ${result.reason || result.message || "paused"}`;
+    }
+    if (result.finishGate && result.finishGate.accepted === false) {
+      return `finish gate: ${result.finishGate.reason || "not accepted"}`;
+    }
+    if (result.actionFailure) {
+      return `${result.actionFailure.guard || "action guard"}: ${result.actionFailure.reason || "not satisfied"}`;
+    }
+    if (result.oneStep) {
+      const after = result.oneStep.after;
+      const visible = after?.visible === true ? "visible" : after?.visible === false ? "hidden" : "unknown";
+      const side = after?.side ? ` ${after.side}` : "";
+      const failure = result.oneStep.failureReason ? ` ${result.oneStep.failureReason}` : "";
+      return `one-step: ${result.oneStep.operation || "-"} ${visible}${side}${failure}`;
+    }
+    if (result.accessibility && typeof result.accessibility.ok === "boolean") {
+      const ok = result.accessibility.ok ? "ok" : "failed";
+      const ancestor = result.accessibility.clickedAncestor ? " ancestor" : "";
+      const reason = result.accessibility.reason ? ` ${result.accessibility.reason}` : "";
+      return `accessibility: ${ok}${ancestor}${reason}`;
+    }
+    if (result.postActionCheck) {
+      const check = result.postActionCheck;
+      const changed = check.screenChanged === true ? "changed" : check.screenChanged === false ? "no change" : "unknown";
+      const fingerprints = check.beforeFingerprint && check.afterFingerprint ? ` ${check.beforeFingerprint}->${check.afterFingerprint}` : "";
+      return `post-check: ${changed}${fingerprints}${check.reason ? ` ${check.reason}` : ""}`;
+    }
+    if (result.input) {
+      const elapsed = typeof result.input.injectionElapsedMs === "number" ? ` ${result.input.injectionElapsedMs}ms` : "";
+      return `input: ${result.input.type || result.type || "ok"} ${result.input.backend || ""}${elapsed}`.trim();
+    }
+    if (result.message) {
+      return result.message;
+    }
+    return result.type || "result";
+  }
   function renderAgent(status) {
     const state = status.state || (status.running ? "running" : "idle");
     const selectedProvider = status.config?.selectedProvider || status.provider || "";
@@ -621,6 +725,32 @@
       },
       { key: t("readout.last"), value: safeString(status.lastMessage || status.error) }
     ]);
+    const items = (status.transcript ?? []).slice(-5).map((entry) => {
+      const item = document.createElement("li");
+      item.className = entry.status?.startsWith("paused") ? "transcript-item transcript-warn" : "transcript-item";
+      const header = document.createElement("div");
+      header.className = "transcript-header";
+      header.textContent = `#${entry.step ?? "-"} ${entry.provider || ""} ${entry.status || ""} ${entry.planMs ?? "-"}ms`.trim();
+      const actionLine = document.createElement("div");
+      actionLine.className = "transcript-action";
+      actionLine.textContent = formatAction(entry.action);
+      item.append(header, actionLine);
+      const summary = entry.action?.summary || entry.action?.message || entry.action?.text || "";
+      if (summary) {
+        const summaryLine = document.createElement("div");
+        summaryLine.className = "transcript-summary";
+        summaryLine.textContent = summary;
+        item.append(summaryLine);
+      }
+      if (entry.result) {
+        const resultLine = document.createElement("div");
+        resultLine.className = "transcript-result";
+        resultLine.textContent = formatResult(entry.result);
+        item.append(resultLine);
+      }
+      return item;
+    });
+    agentTranscript.replaceChildren(...items);
   }
   function renderQuickToggles(status) {
     if (!quickToggles) {
@@ -698,15 +828,25 @@
       { key: t("settings.readout.language"), value: createLanguageControl(), control: true },
       { key: t("settings.readout.theme"), value: createThemeControl(), control: true },
       { key: t("readout.adb"), value: createWirelessAdbSettingsBlock(), block: true },
-      { key: t("settings.readout.version"), value: "0.7.16 / 67" }
+      { key: t("settings.readout.version"), value: "0.7.17 / 68" }
     ]);
     updateSettingsControls();
   }
-  function renderAll() {
+  function renderThemeStatus() {
+    applyTheme();
+  }
+  function renderQuickToggleStatus() {
     renderQuickToggles(quickToggleStatus);
+  }
+  function renderWirelessStatus() {
+    renderSettings();
+  }
+  function renderAll() {
+    renderThemeStatus();
+    renderQuickToggleStatus();
     renderPortal(portalStatus);
     renderAgent(agentStatus);
-    renderSettings();
+    renderWirelessStatus();
   }
   function callNative(call, parse, fallback) {
     try {
@@ -719,29 +859,171 @@
       };
     }
   }
-  function refreshAll() {
-    themeMode = readSystemThemeMode() ?? themeMode;
-    applyTheme();
-    portalStatus = callNative(native.getPortalStatus.bind(native), parsePortalStatus, {});
-    wirelessStatus = callNative(native.getWirelessAdbStatus.bind(native), parseWirelessStatus, {});
-    agentStatus = callNative(native.getAgentStatus.bind(native), parseAgentStatus, {});
-    quickToggleStatus = callNative(native.getQuickToggleStatus.bind(native), parseQuickToggleStatus, {});
+  function statusChanged(left, right) {
+    return JSON.stringify(left) !== JSON.stringify(right);
+  }
+  function isDockDragging() {
+    return appRoot?.classList.contains("is-dragging") === true;
+  }
+  function refreshThemeStatus() {
+    if (isBusy || isDockDragging()) {
+      pendingStatusRefresh = true;
+      return;
+    }
+    const nextTheme = readSystemThemeMode() ?? themeMode;
+    if (!statusChanged(themeMode, nextTheme))
+      return;
+    themeMode = nextTheme;
+    renderThemeStatus();
+  }
+  function refreshQuickToggleStatus() {
+    if (isBusy || isDockDragging()) {
+      pendingStatusRefresh = true;
+      return;
+    }
+    const nextQuick = callNative(native.getQuickToggleStatus.bind(native), parseQuickToggleStatus, {});
+    if (!statusChanged(quickToggleStatus, nextQuick))
+      return;
+    quickToggleStatus = nextQuick;
+    renderQuickToggleStatus();
+  }
+  function refreshPortalStatus() {
+    if (isBusy || isDockDragging()) {
+      pendingStatusRefresh = true;
+      return;
+    }
+    portalLastPollAt = Date.now();
+    const nextPortal = callNative(native.getPortalStatus.bind(native), parsePortalStatus, {});
+    if (!statusChanged(portalStatus, nextPortal))
+      return;
+    portalStatus = nextPortal;
+    renderPortal(portalStatus);
+    if (agentStatus.running && Date.now() - agentLastPollAt >= AGENT_POLL_INTERVAL_MS) {
+      refreshAgentStatus();
+    }
+    startStatusPolling();
+  }
+  function refreshAgentStatus() {
+    if (isBusy || isDockDragging()) {
+      pendingStatusRefresh = true;
+      return;
+    }
+    agentLastPollAt = Date.now();
+    const nextAgent = callNative(native.getAgentStatus.bind(native), parseAgentStatus, {});
+    if (!statusChanged(agentStatus, nextAgent))
+      return;
+    agentStatus = nextAgent;
+    renderAgent(agentStatus);
+    if (portalStatus.running && Date.now() - portalLastPollAt >= PORTAL_POLL_INTERVAL_MS) {
+      refreshPortalStatus();
+    }
+    startStatusPolling();
+  }
+  function refreshWirelessStatus() {
+    if (isBusy || isDockDragging()) {
+      pendingStatusRefresh = true;
+      return;
+    }
+    const nextWireless = callNative(native.getWirelessAdbStatus.bind(native), parseWirelessStatus, {});
+    if (!statusChanged(wirelessStatus, nextWireless))
+      return;
+    wirelessStatus = nextWireless;
+    renderWirelessStatus();
+  }
+  function flushPendingStatusRefresh() {
+    if (!pendingStatusRefresh) {
+      return;
+    }
+    if (isBusy || isDockDragging()) {
+      return;
+    }
+    pendingStatusRefresh = false;
+    refreshThemeStatus();
+    refreshQuickToggleStatus();
+    refreshPortalStatus();
+    refreshAgentStatus();
+    refreshWirelessStatus();
     lastRefreshAt = Date.now();
-    renderAll();
+  }
+  function scheduleStatusRefresh() {
+    pendingStatusRefresh = true;
+    if (isBusy || isDockDragging()) {
+      return;
+    }
+    if (document.hidden) {
+      return;
+    }
+    if (lifecycleRefreshTimer !== null) {
+      window.clearTimeout(lifecycleRefreshTimer);
+    }
+    lifecycleRefreshTimer = window.setTimeout(() => {
+      lifecycleRefreshTimer = null;
+      flushPendingStatusRefresh();
+    }, LIFECYCLE_REFRESH_DEBOUNCE_MS);
+  }
+  function stopStatusPolling() {
+    window.clearInterval(agentPollId);
+    window.clearInterval(portalPollId);
+    agentPollId = null;
+    portalPollId = null;
+  }
+  function startStatusPolling() {
+    stopStatusPolling();
+    if (document.hidden) {
+      return;
+    }
+    if (agentStatus.running) {
+      agentPollId = window.setInterval(refreshAgentStatus, AGENT_POLL_INTERVAL_MS);
+    }
+    if (portalStatus.running) {
+      portalPollId = window.setInterval(refreshPortalStatus, PORTAL_POLL_INTERVAL_MS);
+    }
+  }
+  function refreshAll() {
+    refreshThemeStatus();
+    refreshQuickToggleStatus();
+    refreshPortalStatus();
+    refreshAgentStatus();
+    refreshWirelessStatus();
+  }
+  function renderActionChanges(previousTheme, previousQuick, previousPortal, previousAgent, previousWireless) {
+    if (statusChanged(previousTheme, themeMode)) {
+      renderThemeStatus();
+    }
+    if (statusChanged(previousQuick, quickToggleStatus)) {
+      renderQuickToggleStatus();
+    }
+    if (statusChanged(previousPortal, portalStatus)) {
+      renderPortal(portalStatus);
+    }
+    if (statusChanged(previousAgent, agentStatus)) {
+      renderAgent(agentStatus);
+    }
+    if (statusChanged(previousWireless, wirelessStatus)) {
+      renderWirelessStatus();
+    }
   }
   function runAction(action) {
     if (isBusy) {
       return;
     }
+    const previousTheme = themeMode;
+    const previousQuick = quickToggleStatus;
+    const previousPortal = portalStatus;
+    const previousAgent = agentStatus;
+    const previousWireless = wirelessStatus;
     isBusy = true;
     setBusy(true);
     try {
       action();
       lastRefreshAt = Date.now();
-      renderAll();
     } finally {
       isBusy = false;
       setBusy(false);
+      renderActionChanges(previousTheme, previousQuick, previousPortal, previousAgent, previousWireless);
+      pendingStatusRefresh = true;
+      flushPendingStatusRefresh();
+      scheduleStatusRefresh();
     }
   }
   function setBusy(value) {
@@ -749,7 +1031,13 @@
       if (button.id === "dockHandle") {
         return;
       }
-      button.disabled = value;
+      if (value) {
+        button.disabled = true;
+        return;
+      }
+      const quickKey = button.dataset.quickToggle;
+      const quickStatus = quickToggleStatus.toggles?.find((toggle) => toggle.key === quickKey);
+      button.disabled = quickStatus?.available === false;
     });
   }
   function setPanel(panel) {
@@ -794,74 +1082,116 @@
     const collapsedHeight = snapHeights().collapsed;
     appRoot.classList.toggle("is-revealing-dock", height > collapsedHeight + 18);
   }
-  function installDockDrag() {
-    if (!dockHandle || !toolDock || !appRoot) {
+  var dragStartY = 0;
+  var dragStartHeight = 0;
+  var activePointerId = null;
+  var activeTouchId = null;
+  var pendingDragClientY = 0;
+  var dragAnimationFrame = null;
+  function beginDrag(clientY) {
+    if (!toolDock || !appRoot) {
       return;
     }
-    const handle = dockHandle;
-    const dock = toolDock;
-    const root = appRoot;
-    let startY = 0;
-    let startHeight = 0;
-    let activePointerId = null;
-    let activeTouchId = null;
-    function beginDrag(clientY) {
-      startY = clientY;
-      startHeight = dock.getBoundingClientRect().height;
-      dock.style.height = `${startHeight}px`;
-      root.classList.add("is-dragging");
-      setDockDragReveal(startHeight);
+    dragStartY = clientY;
+    dragStartHeight = toolDock.getBoundingClientRect().height;
+    toolDock.style.height = `${dragStartHeight}px`;
+    appRoot.classList.add("is-dragging");
+    setDockDragReveal(dragStartHeight);
+  }
+  function updateDrag(clientY) {
+    if (!toolDock) {
+      return;
     }
-    function updateDrag(clientY) {
-      const heights = snapHeights();
-      const nextHeight = clamp(startHeight + startY - clientY, heights.collapsed, heights.expanded);
-      dock.style.height = `${nextHeight}px`;
-      setDockDragReveal(nextHeight);
+    const heights = snapHeights();
+    const nextHeight = clamp(dragStartHeight + dragStartY - clientY, heights.collapsed, heights.expanded);
+    toolDock.style.height = `${nextHeight}px`;
+    setDockDragReveal(nextHeight);
+  }
+  function scheduleDragUpdate(clientY) {
+    pendingDragClientY = clientY;
+    if (dragAnimationFrame !== null) {
+      return;
     }
-    function finishDrag() {
-      const height = dock.getBoundingClientRect().height;
-      root.classList.remove("is-dragging");
-      root.classList.remove("is-revealing-dock");
-      setDockSnap(nearestSnap(height));
+    dragAnimationFrame = window.requestAnimationFrame(() => {
+      dragAnimationFrame = null;
+      updateDrag(pendingDragClientY);
+    });
+  }
+  function cancelPendingDragFrame() {
+    if (dragAnimationFrame !== null) {
+      cancelAnimationFrame(dragAnimationFrame);
+      dragAnimationFrame = null;
     }
-    handle.addEventListener("pointerdown", (event) => {
+  }
+  function finishDrag() {
+    cancelPendingDragFrame();
+    if (!toolDock || !appRoot) {
+      return;
+    }
+    const height = toolDock.getBoundingClientRect().height;
+    appRoot.classList.remove("is-dragging");
+    appRoot.classList.remove("is-revealing-dock");
+    setDockSnap(nearestSnap(height));
+    flushPendingStatusRefresh();
+  }
+  function move(event) {
+    if (!isDockDragging() || event.pointerId !== activePointerId) {
+      return;
+    }
+    scheduleDragUpdate(event.clientY);
+    event.preventDefault();
+  }
+  function finish(event) {
+    if (!isDockDragging() || event.pointerId !== activePointerId) {
+      return;
+    }
+    activePointerId = null;
+    try {
+      dockHandle?.releasePointerCapture(event.pointerId);
+    } catch (_error) {}
+    finishDrag();
+  }
+  function changedTouch(event) {
+    if (activeTouchId === null) {
+      return null;
+    }
+    for (let index = 0;index < event.changedTouches.length; index += 1) {
+      const touch = event.changedTouches.item(index);
+      if (touch?.identifier === activeTouchId) {
+        return touch;
+      }
+    }
+    return null;
+  }
+  function touchMove(event) {
+    if (!isDockDragging()) {
+      return;
+    }
+    const touch = changedTouch(event);
+    if (!touch) {
+      return;
+    }
+    scheduleDragUpdate(touch.clientY);
+    event.preventDefault();
+  }
+  function touchFinish(event) {
+    if (!isDockDragging() || !changedTouch(event)) {
+      return;
+    }
+    activeTouchId = null;
+    finishDrag();
+    event.preventDefault();
+  }
+  function installDockDrag() {
+    dockHandle?.addEventListener("pointerdown", (event) => {
       activePointerId = event.pointerId;
       beginDrag(event.clientY);
       try {
-        handle.setPointerCapture(event.pointerId);
+        dockHandle.setPointerCapture(event.pointerId);
       } catch (_error) {}
       event.preventDefault();
     });
-    function move(event) {
-      if (!root.classList.contains("is-dragging") || event.pointerId !== activePointerId) {
-        return;
-      }
-      updateDrag(event.clientY);
-      event.preventDefault();
-    }
-    function finish(event) {
-      if (!root.classList.contains("is-dragging") || event.pointerId !== activePointerId) {
-        return;
-      }
-      activePointerId = null;
-      try {
-        handle.releasePointerCapture(event.pointerId);
-      } catch (_error) {}
-      finishDrag();
-    }
-    function changedTouch(event) {
-      if (activeTouchId === null) {
-        return null;
-      }
-      for (let index = 0;index < event.changedTouches.length; index += 1) {
-        const touch = event.changedTouches.item(index);
-        if (touch?.identifier === activeTouchId) {
-          return touch;
-        }
-      }
-      return null;
-    }
-    handle.addEventListener("touchstart", (event) => {
+    dockHandle?.addEventListener("touchstart", (event) => {
       if (activePointerId !== null || event.changedTouches.length === 0) {
         return;
       }
@@ -873,34 +1203,6 @@
       beginDrag(touch.clientY);
       event.preventDefault();
     }, { passive: false });
-    function touchMove(event) {
-      if (!root.classList.contains("is-dragging")) {
-        return;
-      }
-      const touch = changedTouch(event);
-      if (!touch) {
-        return;
-      }
-      updateDrag(touch.clientY);
-      event.preventDefault();
-    }
-    function touchFinish(event) {
-      if (!root.classList.contains("is-dragging") || !changedTouch(event)) {
-        return;
-      }
-      activeTouchId = null;
-      finishDrag();
-      event.preventDefault();
-    }
-    handle.addEventListener("pointermove", move);
-    handle.addEventListener("pointerup", finish);
-    handle.addEventListener("pointercancel", finish);
-    window.addEventListener("pointermove", move, { passive: false });
-    window.addEventListener("pointerup", finish);
-    window.addEventListener("pointercancel", finish);
-    window.addEventListener("touchmove", touchMove, { passive: false });
-    window.addEventListener("touchend", touchFinish, { passive: false });
-    window.addEventListener("touchcancel", touchFinish, { passive: false });
   }
   async function initMap() {
     const maplibregl = window.maplibregl;
