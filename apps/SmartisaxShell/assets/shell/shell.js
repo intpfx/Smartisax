@@ -1004,7 +1004,8 @@
     }
   }
   function runAction(action) {
-    if (isBusy) {
+    if (isBusy || isDockDragging()) {
+      pendingStatusRefresh = true;
       return;
     }
     const previousTheme = themeMode;
@@ -1023,6 +1024,7 @@
       renderActionChanges(previousTheme, previousQuick, previousPortal, previousAgent, previousWireless);
       pendingStatusRefresh = true;
       flushPendingStatusRefresh();
+      startStatusPolling();
       scheduleStatusRefresh();
     }
   }

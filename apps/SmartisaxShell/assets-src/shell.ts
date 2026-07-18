@@ -1332,7 +1332,8 @@ function renderActionChanges(
 }
 
 function runAction(action: () => void): void {
-  if (isBusy) {
+  if (isBusy || isDockDragging()) {
+    pendingStatusRefresh = true;
     return;
   }
   const previousTheme = themeMode;
@@ -1351,6 +1352,7 @@ function runAction(action: () => void): void {
     renderActionChanges(previousTheme, previousQuick, previousPortal, previousAgent, previousWireless);
     pendingStatusRefresh = true;
     flushPendingStatusRefresh();
+    startStatusPolling();
     scheduleStatusRefresh();
   }
 }

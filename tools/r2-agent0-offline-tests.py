@@ -717,6 +717,11 @@ def has_deferred_refresh_completion(shell_ts: str) -> bool:
     )
 
 
+def has_action_busy_drag_deferral(shell_ts: str) -> bool:
+    """Do not let a UI action start or repaint while the Dock is dragging."""
+    return has_leading_busy_drag_defer_guard(function_body(shell_ts, "runAction"))
+
+
 def has_flush_pending_status_refresh(shell_ts: str) -> bool:
     body = function_body(shell_ts, "flushPendingStatusRefresh")
     if not body:
@@ -967,6 +972,51 @@ def has_refresh_polling_rearm(shell_ts: str) -> bool:
         if not assignments or len(starts) != 1 or starts[0][0] <= assignments[-1].end():
             return False
     return True
+
+
+def has_action_polling_rearm(shell_ts: str) -> bool:
+    """Require action-return polling to rebuild after pending status is flushed."""
+    action = function_body(shell_ts, "runAction")
+    masked = code_mask(action)
+    finally_match = re.search(r"\bfinally\s*\{", masked)
+    if not finally_match:
+        return False
+    opening = masked.find("{", finally_match.start())
+    closing = matching_brace(action, opening)
+    finalizer = action[opening + 1 : closing]
+    finalizer_masked = code_mask(finalizer)
+
+    not_busy = next(
+        (
+            match
+            for match in re.finditer(r"\bisBusy\s*=\s*false\s*;", finalizer_masked)
+            if source_depth_at(finalizer, match.start()) == 0
+        ),
+        None,
+    )
+    pending = next(
+        (
+            match
+            for match in re.finditer(r"\bpendingStatusRefresh\s*=\s*true\s*;", finalizer_masked)
+            if source_depth_at(finalizer, match.start()) == 0
+        ),
+        None,
+    )
+    controls = live_top_level_calls(finalizer, "setBusy")
+    flushes = live_top_level_calls(finalizer, "flushPendingStatusRefresh")
+    starts = live_top_level_calls(finalizer, "startStatusPolling")
+    if not not_busy or not pending or len(controls) != 1 or len(flushes) != 1 or len(starts) != 1:
+        return False
+    if compact_code(controls[0][1]) != "false":
+        return False
+    return (
+        not_busy.start()
+        < controls[0][0]
+        < pending.start()
+        < flushes[0][0]
+        < starts[0][0]
+        and not has_top_level_return_before(finalizer, starts[0][0])
+    )
 
 
 def has_visibility_polling_wiring(shell_ts: str) -> bool:
@@ -1539,6 +1589,18 @@ def run_contract_helper_self_tests() -> None:
     require(not has_deferred_refresh_flow(deferred_bad), "self-test: empty timeout/immediate flush accepted")
     require(has_deferred_refresh_flow(deferred_good), "self-test: deferred refresh flow rejected")
 
+    action_drag_good = """
+    function runAction() { if (isBusy || isDockDragging()) { pendingStatusRefresh = true; return; } performAction(); }
+    """
+    action_drag_busy_only_bad = """
+    function runAction() { if (isBusy) { pendingStatusRefresh = true; return; } performAction(); }
+    """
+    require(has_action_busy_drag_deferral(action_drag_good), "self-test: action busy/drag deferral rejected")
+    require(
+        not has_action_busy_drag_deferral(action_drag_busy_only_bad),
+        "self-test: action guard that ignores Dock dragging accepted",
+    )
+
     deferred_and_guard_bad = deferred_good.replace(
         "if (isBusy || isDockDragging())",
         "if (isBusy && isDockDragging())",
@@ -1709,6 +1771,20 @@ def run_contract_helper_self_tests() -> None:
         "self-test: pending hidden-page debounce can re-arm polling",
     )
     require(not has_visibility_polling_wiring(visibility_marker_bad), "self-test: visibility string markers accepted")
+
+    action_polling_good = """
+    function runAction() {
+      if (isBusy || isDockDragging()) { pendingStatusRefresh = true; return; }
+      try { performAction(); }
+      finally { isBusy = false; setBusy(false); pendingStatusRefresh = true; flushPendingStatusRefresh(); startStatusPolling(); scheduleStatusRefresh(); }
+    }
+    """
+    action_polling_missing_bad = action_polling_good.replace("startStatusPolling();", "")
+    require(has_action_polling_rearm(action_polling_good), "self-test: action polling re-arm rejected")
+    require(
+        not has_action_polling_rearm(action_polling_missing_bad),
+        "self-test: action return without polling re-arm accepted",
+    )
 
     lifecycle_bad = """
     void onResume() { dispatchShellLifecycleEvent(); }
@@ -2118,7 +2194,7 @@ def main() -> None:
         contract_failures,
     )
     collect_contract_failure(
-        debounce_scheduler and deferred_completion,
+        debounce_scheduler and deferred_completion and has_action_busy_drag_deferral(shell_ts),
         "pending status refresh while busy or dragging",
         contract_failures,
     )
@@ -2131,7 +2207,8 @@ def main() -> None:
         "const AGENT_POLL_INTERVAL_MS = 1_000" in shell_ts
         and "const PORTAL_POLL_INTERVAL_MS = 2_000" in shell_ts
         and has_running_polling(shell_ts)
-        and has_refresh_polling_rearm(shell_ts),
+        and has_refresh_polling_rearm(shell_ts)
+        and has_action_polling_rearm(shell_ts),
         "running-only Agent and Portal polling",
         contract_failures,
     )
