@@ -526,7 +526,10 @@ def is_solid_css_color(value: str) -> bool:
             )
         opaque_alpha = alpha is None or bool(re.fullmatch(r"(?:1(?:\.0*)?|100(?:\.0*)?%)", alpha))
         return components_valid and opaque_alpha
-    return bool(re.fullmatch(r"var\(--[a-z0-9_-]*solid[a-z0-9_-]*(?:,[^)]+)?\)", compact))
+    # A variable name cannot prove that the resolved color is opaque. Keep this
+    # contract deliberately local: Dock drag/expanded rules must name a color
+    # whose alpha can be verified from the declaration itself.
+    return False
 
 
 def has_change_gate(body: str, current_name: str, render_name: str) -> bool:
@@ -808,6 +811,23 @@ def has_running_polling(shell_ts: str) -> bool:
     start = function_body(shell_ts, "startStatusPolling")
     stop = function_body(shell_ts, "stopStatusPolling")
     stop_first = live_top_level_calls(start, "stopStatusPolling")
+    hidden_guard_starts = []
+    for condition, block, branch_start in braced_if_blocks(start):
+        if (
+            compact_code(condition) not in {"document.hidden", "document.hidden===true"}
+            or source_depth_at(start, branch_start) != 0
+            or not is_live_guard(condition)
+            or has_top_level_return_before(start, branch_start)
+        ):
+            continue
+        returns = [
+            match
+            for match in re.finditer(r"\breturn\s*;", code_mask(block))
+            if source_depth_at(block, match.start()) == 0
+            and not has_top_level_return_before(block, match.start())
+        ]
+        if returns:
+            hidden_guard_starts.append(branch_start)
     guarded_blocks = [
         (condition, block, branch_start)
         for condition, block, branch_start in braced_if_blocks(start)
@@ -899,9 +919,30 @@ def has_running_polling(shell_ts: str) -> bool:
         for assignment in re.finditer(r"\b(?:agentPollId|portalPollId)\s*=\s*(?:window\.)?setInterval\s*\(", code_mask(start))
     ]
     first_interval = min(interval_starts) if interval_starts else len(start)
+    top_level_call_starts = [
+        match.start()
+        for match in re.finditer(r"\b([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)\s*\(", code_mask(start))
+        if match.group(1) not in {"if", "for", "while", "switch", "catch", "function"}
+        and source_depth_at(start, match.start()) == 0
+        and not has_top_level_return_before(start, match.start())
+    ]
+    stop_is_first_live_call = bool(
+        len(stop_first) == 1
+        and top_level_call_starts
+        and stop_first[0][0] == min(top_level_call_starts)
+    )
+    hidden_guard_after_stop_before_intervals = bool(
+        len(stop_first) == 1
+        and any(
+            stop_first[0][0] < branch_start < first_interval
+            for branch_start in hidden_guard_starts
+        )
+    )
     return (
         len(stop_first) == 1
+        and stop_is_first_live_call
         and stop_first[0][0] < first_interval
+        and hidden_guard_after_stop_before_intervals
         and agent_guard
         and portal_guard
         and teardown
@@ -1610,7 +1651,7 @@ def run_contract_helper_self_tests() -> None:
     document.addEventListener("visibilitychange", () => { if (document.hidden) { stopStatusPolling(); startStatusPolling(); return; } startStatusPolling(); });
     """
     polling_good = """
-    function startStatusPolling() { stopStatusPolling(); if (agentStatus.running) { agentPollId = setInterval(refreshAgentStatus, AGENT_POLL_INTERVAL_MS); } if (portalStatus.running) { portalPollId = setInterval(() => refreshPortalStatus(), PORTAL_POLL_INTERVAL_MS); } }
+    function startStatusPolling() { stopStatusPolling(); if (document.hidden) { return; } if (agentStatus.running) { agentPollId = setInterval(refreshAgentStatus, AGENT_POLL_INTERVAL_MS); } if (portalStatus.running) { portalPollId = setInterval(() => refreshPortalStatus(), PORTAL_POLL_INTERVAL_MS); } }
     function stopStatusPolling() { clearInterval(agentPollId); clearInterval(portalPollId); }
     function refreshAgentStatus() { const nextAgent = readAgent(); if (!statusChanged(agentStatus, nextAgent)) return; agentStatus = nextAgent; renderAgent(); startStatusPolling(); }
     function refreshPortalStatus() { const nextPortal = readPortal(); if (!statusChanged(portalStatus, nextPortal)) return; portalStatus = nextPortal; renderPortal(); startStatusPolling(); }
@@ -1640,6 +1681,11 @@ def run_contract_helper_self_tests() -> None:
     require(not has_visibility_polling_wiring(polling_bad), "self-test: hidden stop-then-start accepted")
     require(has_running_polling(polling_good) and has_visibility_polling_wiring(polling_good), "self-test: guarded polling rejected")
     require(has_refresh_polling_rearm(polling_good), "self-test: status-change polling re-arm rejected")
+    polling_hidden_debounce_rearm_bad = polling_good.replace(
+        "stopStatusPolling(); if (document.hidden) { return; }",
+        "stopStatusPolling();",
+        1,
+    )
     polling_no_rearm_bad = polling_good.replace("renderAgent(); startStatusPolling();", "renderAgent();").replace(
         "renderPortal(); startStatusPolling();", "renderPortal();"
     )
@@ -1658,6 +1704,10 @@ def run_contract_helper_self_tests() -> None:
     require(not has_refresh_polling_rearm(polling_no_rearm_bad), "self-test: polling without status-change re-arm accepted")
     require(not has_running_polling(polling_dead_start_bad), "self-test: unreachable start polling targets accepted")
     require(not has_running_polling(polling_dead_stop_bad), "self-test: unreachable stop polling targets accepted")
+    require(
+        not has_running_polling(polling_hidden_debounce_rearm_bad),
+        "self-test: pending hidden-page debounce can re-arm polling",
+    )
     require(not has_visibility_polling_wiring(visibility_marker_bad), "self-test: visibility string markers accepted")
 
     lifecycle_bad = """
@@ -1821,8 +1871,16 @@ def run_contract_helper_self_tests() -> None:
     require(not (has_dock_css_contract(css_bad) and has_brightness_css_contract(css_bad)), "self-test: global CSS markers accepted")
     require(has_dock_css_contract(css_good) and has_brightness_css_contract(css_good), "self-test: scoped CSS contract rejected")
     css_alpha_bad = css_good.replace("#f7f7f7", "rgba(247, 247, 247, 0.8)")
+    css_variable_alpha_bad = (
+        ':root { --dock-solid-background: rgba(247, 247, 247, 0.8); }\n'
+        + css_good.replace("#f7f7f7", "var(--dock-solid-background)")
+    )
     css_overflow_bad = css_good.replace("white-space: nowrap; min-width: 0;", "white-space: nowrap; min-width: 500px; overflow: hidden; text-overflow: ellipsis;")
     require(not has_dock_css_contract(css_alpha_bad), "self-test: translucent themed Dock background accepted")
+    require(
+        not has_dock_css_contract(css_variable_alpha_bad),
+        "self-test: translucent Dock color hidden behind a CSS variable accepted",
+    )
     require(not has_brightness_css_contract(css_overflow_bad), "self-test: deterministic width overflow contract accepted")
     for solid_color in (
         "#f7f7f7",
@@ -1834,7 +1892,6 @@ def run_contract_helper_self_tests() -> None:
         "rgba(247 247 247 / 100%)",
         "hsl(120 10% 90%)",
         "hsla(120, 10%, 90%, 100%)",
-        "var(--dock-solid-background)",
     ):
         require(is_solid_css_color(solid_color), f"self-test: valid solid color rejected: {solid_color}")
     for non_solid_color in (
@@ -1848,6 +1905,8 @@ def run_contract_helper_self_tests() -> None:
         "rgba(247 247 247)",
         "rgb(not-a-color)",
         "#f7f7f780",
+        "var(--dock-solid-background)",
+        "var(--dock-solid-background, #f7f7f7)",
         "var(--dock-background)",
     ):
         require(not is_solid_css_color(non_solid_color), f"self-test: non-solid color accepted: {non_solid_color}")
