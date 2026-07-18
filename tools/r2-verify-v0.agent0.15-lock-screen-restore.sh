@@ -3,19 +3,31 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SERIAL="${SERIAL:-REDACTED_DEVICE_SERIAL}"
+E2FSCK="${E2FSCK:-/opt/homebrew/opt/e2fsprogs/sbin/e2fsck}"
 DEBUGFS="${DEBUGFS:-/opt/homebrew/opt/e2fsprogs/sbin/debugfs}"
 AVBTOOL="${AVBTOOL:-${ROOT_DIR}/hard-rom/tools/avbtool.py}"
 SPARSE_TOOL="${SPARSE_TOOL:-${ROOT_DIR}/tools/r2-sparse-partition-patch.py}"
+SIMG2IMG="${SIMG2IMG:-${ROOT_DIR}/third_party/lpunpack_and_lpmake_cmake/bin/simg2img}"
+LPDUMP="${LPDUMP:-${ROOT_DIR}/third_party/lpunpack_and_lpmake_cmake/bin/lpdump}"
 APKTOOL="${APKTOOL:-${ROOT_DIR}/third_party/apktool/apktool_3.0.2.jar}"
 JAVA="${JAVA:-/opt/homebrew/opt/openjdk/bin/java}"
 AAPT="${AAPT:-${ROOT_DIR}/third_party/android-build-tools/build-tools_r35.0.1_macosx/android-15/aapt}"
+APKSIGNER="${APKSIGNER:-${ROOT_DIR}/third_party/android-build-tools/build-tools_r35.0.1_macosx/android-15/apksigner}"
 ROOT_HELPER="${ROOT_HELPER:-${ROOT_DIR}/tools/r2-root.sh}"
 
-VARIANT="v0.agent0.15-lock-screen-restore"
-EXPECTED_VERSION_CODE="67"
-EXPECTED_VERSION_NAME="0.7.16"
-OFFLINE_RESULT_NAME="PASS_OFFLINE_IMAGE_V0AGENT015_LOCK_SCREEN_RESTORE"
-READ_ONLY_RESULT_NAME="PASS_READ_ONLY_V0AGENT015_LOCK_SCREEN_RESTORE"
+VARIANT="${VARIANT:-v0.agent0.15-lock-screen-restore}"
+EXPECTED_VERSION_CODE="${EXPECTED_VERSION_CODE:-67}"
+EXPECTED_VERSION_NAME="${EXPECTED_VERSION_NAME:-0.7.16}"
+EXPECTED_SMARTISAX_APK_SHA256="${EXPECTED_SMARTISAX_APK_SHA256:-}"
+VERIFY_AGENT016_DOCK_STATUS_STABILITY="${VERIFY_AGENT016_DOCK_STATUS_STABILITY:-0}"
+OFFLINE_RESULT_NAME="${OFFLINE_RESULT_NAME:-PASS_OFFLINE_IMAGE_V0AGENT015_LOCK_SCREEN_RESTORE}"
+READ_ONLY_RESULT_NAME="${READ_ONLY_RESULT_NAME:-PASS_READ_ONLY_V0AGENT015_LOCK_SCREEN_RESTORE}"
+EXPECTED_SIGNER_SHA256="${EXPECTED_SIGNER_SHA256:-78d0cf96562b267e3498594278a9db14bdaa6d8e0b381a996f3b5729008af060}"
+EXPECTED_PRIVAPP_XML_SHA256="971a662c26b1012b2fe6eaf14e1d4cd8e440835aca45b76d4a5d1874d78c1fb7"
+EXPECTED_WEBRTC_ARM64_SHA256="3e3394bc81f84994cea9ceb5814b6dcd09eae3a0ae8516549d47f3bcaa605757"
+EXPECTED_WEBRTC_ARM_SHA256="976ad84ff585eb7121ff7d800a172e60995f634d59a64a7f913e4dac8907b08e"
+EXPECTED_SIDEBAR_SHA256="2ceb4dca8d6e9b2c709cf19064b064d3376e24a12190592ca3cf969cdf6206af"
+EXPECTED_SERVICES_JAR_SHA256="3c2775dca94a7893901d89e095d2ac1932687e5b92795dc8b4dcb5d72b67f909"
 
 SYSTEM_B_EXTENT="system_b=8306688:6217336"
 SYSTEM_B_PARTITION_SIZE=3183276032
@@ -34,6 +46,9 @@ SYSTEM_MANIFEST="${ROOT_DIR}/hard-rom/build/system-otatrust-${VARIANT}.SHA256SUM
 SUPER_SPARSE="${ROOT_DIR}/hard-rom/build/super-otatrust-${VARIANT}.sparse.img"
 SYSTEM_B_IMG="${ROOT_DIR}/hard-rom/build/system-otatrust-${VARIANT}.img"
 LOCAL_SMARTISAX_APK="${ROOT_DIR}/hard-rom/build/apk/SmartisaxShell.apk"
+RAW_SUPER_VERIFY=""
+
+trap 'if [ -n "${RAW_SUPER_VERIFY:-}" ]; then rm -f "$RAW_SUPER_VERIFY"; fi' EXIT
 
 usage() {
   cat <<'USAGE'
@@ -83,6 +98,15 @@ debugfs_dump() {
   need_file "$dst"
 }
 
+verify_image_file_hash() {
+  local image="$1" path="$2" expected="$3" label="$4" dumped actual
+  dumped="${WORK_DIR}/${label}"
+  debugfs_dump "$image" "$path" "$dumped"
+  actual="$(sha256_one "$dumped")"
+  [ "$actual" = "$expected" ] || die "${label} hash mismatch: ${actual} expected ${expected}"
+  echo "${label}_sha256=${actual}"
+}
+
 verify_avb_fec() {
   local image="$1" info="${WORK_DIR}/system-b-avb-info.txt"
   python3 "$AVBTOOL" info_image --image "$image" > "$info"
@@ -102,6 +126,11 @@ verify_apk() {
     || die "Smartisax package identity mismatch"
   grep -q "native-code: 'arm64-v8a' 'armeabi-v7a'" "${WORK_DIR}/smartisax-aapt-badging.txt" \
     || die "Smartisax native-code ABI mismatch"
+  need_executable "$APKSIGNER"
+  PATH="$(dirname "$JAVA"):${PATH}" "$APKSIGNER" verify --print-certs "$apk" > "${WORK_DIR}/smartisax-apksigner.txt"
+  grep -q "Signer #1 certificate SHA-256 digest: ${EXPECTED_SIGNER_SHA256}" "${WORK_DIR}/smartisax-apksigner.txt" \
+    || die "Smartisax signer certificate mismatch"
+  echo "smartisax_signer_sha256=${EXPECTED_SIGNER_SHA256}"
 
   unzip -t "$apk" >/dev/null
   unzip -l "$apk" > "${WORK_DIR}/smartisax-zip-list.txt"
@@ -133,7 +162,7 @@ verify_apk() {
       || die "quick toggle permission missing: ${permission}"
   done
 
-  grep -q '0.7.16 / 67' "${decode_dir}/assets/shell/shell.js" || die "Shell settings version readout mismatch"
+  grep -q "${EXPECTED_VERSION_NAME} / ${EXPECTED_VERSION_CODE}" "${decode_dir}/assets/shell/shell.js" || die "Shell settings version readout mismatch"
   grep -q 'getQuickToggleStatus' "${decode_dir}/assets/shell/shell.js" || die "Shell JS does not call quick toggle status bridge"
   grep -q 'toggleQuickControl' "${decode_dir}/assets/shell/shell.js" || die "Shell JS does not call quick toggle action bridge"
   grep -q 'setQuickBrightness' "${decode_dir}/assets/shell/shell.js" || die "Shell JS does not call quick brightness bridge"
@@ -238,7 +267,16 @@ verify_apk() {
   grep -q 'Smartisax 快捷开关' "${decode_dir}/res/values/strings.xml" || die "quick notification channel string missing"
   grep -R -q 'volume_panel_mute_enable' "${decode_dir}/smali" || die "native mute setting bridge missing"
   grep -R -q 'setTorchMode' "${decode_dir}/smali" || die "native flashlight bridge missing"
-  grep -R -q 'torch_state' "${decode_dir}/smali" || die "native flashlight state bridge missing"
+  if [ "$VERIFY_AGENT016_DOCK_STATUS_STABILITY" = "1" ]; then
+    if grep -R -q 'torch_state' "${decode_dir}/smali"; then
+      die "Smartisax torch_state setting route regressed"
+    fi
+    grep -R -q 'Landroid/hardware/camera2/CameraManager\$TorchCallback;' "${decode_dir}/smali" || die "CameraManager TorchCallback missing"
+    grep -R -q 'registerTorchCallback' "${decode_dir}/smali" || die "native torch callback registration missing"
+    grep -R -q 'onTorchModeChanged' "${decode_dir}/smali" || die "native torch callback state update missing"
+  else
+    grep -R -q 'torch_state' "${decode_dir}/smali" || die "native flashlight state bridge missing"
+  fi
   grep -R -q 'screen_recorder_show_status' "${decode_dir}/smali" || die "native screen recorder status bridge missing"
   grep -R -q 'screen_recorder_show_in_ext' "${decode_dir}/smali" || die "native screen recorder ext-mode guard missing"
   grep -R -q 'isUserUnlocked' "${decode_dir}/smali" || die "native user-unlocked quick action guard missing"
@@ -255,6 +293,40 @@ verify_apk() {
     die "ShellActivity unconditional keep-screen-on helper regressed"
   fi
   echo "lock_screen_restore_semantics=ok"
+  if [ "$VERIFY_AGENT016_DOCK_STATUS_STABILITY" = "1" ]; then
+    shell_js="${decode_dir}/assets/shell/shell.js"
+    shell_css="${decode_dir}/assets/shell/shell.css"
+    grep -R -q 'dispatchShellLifecycleEvent' "${decode_dir}/smali" || die "Shell lifecycle dispatcher missing"
+    grep -R -q 'onWindowFocusChanged' "${decode_dir}/smali" || die "Shell focus lifecycle callback missing"
+    grep -R -q 'smartisax:resume' "${decode_dir}/smali" || die "Shell native resume event missing"
+    grep -R -q 'evaluateJavascript' "${decode_dir}/smali" || die "Shell lifecycle JavaScript dispatch missing"
+    shell_url_guard_count="$(grep -R -h -o 'isShellUrl' "${decode_dir}/smali" | wc -l | tr -d ' ')"
+    [ "$shell_url_guard_count" -ge 4 ] || die "Shell lifecycle URL guards are incomplete: ${shell_url_guard_count}"
+    grep -q 'LIFECYCLE_REFRESH_DEBOUNCE_MS = 250' "$shell_js" || die "250ms lifecycle debounce missing"
+    grep -q 'AGENT_POLL_INTERVAL_MS = 1000' "$shell_js" || die "1s Agent polling interval missing"
+    grep -q 'PORTAL_POLL_INTERVAL_MS = 2000' "$shell_js" || die "2s Portal polling interval missing"
+    grep -q 'window.addEventListener("smartisax:resume", scheduleStatusRefresh)' "$shell_js" || die "Shell resume listener missing"
+    grep -q 'function refreshThemeStatus' "$shell_js" || die "theme-scoped refresh missing"
+    grep -q 'function refreshQuickToggleStatus' "$shell_js" || die "quick-scoped refresh missing"
+    grep -q 'function refreshPortalStatus' "$shell_js" || die "Portal-scoped refresh missing"
+    grep -q 'function refreshAgentStatus' "$shell_js" || die "Agent-scoped refresh missing"
+    grep -q 'function refreshWirelessStatus' "$shell_js" || die "wireless-scoped refresh missing"
+    grep -q 'if (document.hidden)' "$shell_js" || die "hidden-page polling suspension missing"
+    grep -q 'if (agentStatus.running)' "$shell_js" || die "running-only Agent polling missing"
+    grep -q 'if (portalStatus.running)' "$shell_js" || die "running-only Portal polling missing"
+    grep -q 'window.requestAnimationFrame' "$shell_js" || die "Dock drag RAF batching missing"
+    grep -q 'cancelAnimationFrame' "$shell_js" || die "Dock drag RAF cancellation missing"
+    grep -q 'function formatResult' "$shell_js" || die "Agent transcript result formatting missing"
+    grep -q 'result.postActionCheck' "$shell_js" || die "Agent transcript post-check formatting missing"
+    grep -q 'agentTranscript.replaceChildren' "$shell_js" || die "Agent transcript render missing"
+    grep -q 'grid-template-columns: max-content minmax(96px, 1fr) max-content' "$shell_css" || die "brightness layout columns missing"
+    grep -q '@media (max-width: 360px)' "$shell_css" || die "360px brightness fallback missing"
+    grep -q 'grid-template-columns: minmax(0, 1fr) max-content' "$shell_css" || die "narrow brightness columns missing"
+    grep -q '\.map-home\.is-dragging \.tool-dock' "$shell_css" || die "dragging Dock style missing"
+    grep -q '\.map-home\[data-dock-snap="expanded"\] \.tool-dock' "$shell_css" || die "expanded Dock style missing"
+    echo "dock_status_stability_semantics=ok"
+    echo "torch_callback_no_setting_write_semantics=ok"
+  fi
   grep -R -q 'startHeadingProvider' "${decode_dir}/smali" || die "Native heading provider start missing"
   grep -R -q 'stopHeadingProvider' "${decode_dir}/smali" || die "Native heading provider stop missing"
   grep -R -q 'onSensorChanged' "${decode_dir}/smali" || die "SensorEventListener path missing"
@@ -266,6 +338,62 @@ verify_apk() {
   fi
 
   echo "smartisax_apk_semantics=ok"
+}
+
+verify_agent016_exact_current_layout() {
+  local raw_size raw_hash expected_raw_hash slice_hash system_hash
+  local built_slot0="${SUPER_SPARSE}.lpdump-slot0.txt"
+  local built_slot1="${SUPER_SPARSE}.lpdump-slot1.txt"
+  local built_all="${SUPER_SPARSE}.lpdump.txt"
+  local verify_slot0="${WORK_DIR}/candidate-lpdump-slot0.txt"
+  local verify_slot1="${WORK_DIR}/candidate-lpdump-slot1.txt"
+  local verify_all="${WORK_DIR}/candidate-lpdump.txt"
+
+  need_executable "$E2FSCK"
+  need_executable "$SIMG2IMG"
+  need_executable "$LPDUMP"
+  need_file "$built_slot0"
+  need_file "$built_slot1"
+  need_file "$built_all"
+  [ "$(sha256_one "$built_slot0")" = "$(manifest_value "$SUPER_MANIFEST" lpdump_slot0_sha256)" ] || die "built slot0 lpdump hash mismatch"
+  [ "$(sha256_one "$built_slot1")" = "$(manifest_value "$SUPER_MANIFEST" lpdump_slot1_sha256)" ] || die "built slot1 lpdump hash mismatch"
+  [ "$(sha256_one "$built_all")" = "$(manifest_value "$SUPER_MANIFEST" lpdump_all_sha256)" ] || die "built combined lpdump hash mismatch"
+  [ "$(manifest_value "$SUPER_MANIFEST" source_variant)" = "v0.agent0.15-lock-screen-restore" ] || die "source variant is not v0.agent0.15"
+  [ "$(manifest_value "$SUPER_MANIFEST" source_sparse_sha256)" = "5c4500fb5c95092887b5621a451f0f6277902b64ad416d1474f6f5106f349649" ] || die "source sparse hash manifest mismatch"
+  [ "$(manifest_value "$SYSTEM_MANIFEST" source_system_b_sha256)" = "64e2ffe273caa585e1c8713a4f028f3d9976ce9224b0ed2340797fe7538acfc9" ] || die "source system_b hash manifest mismatch"
+  [ "$(manifest_value "$SUPER_MANIFEST" patched_partitions)" = "system_b" ] || die "candidate changes partitions beyond system_b"
+
+  RAW_SUPER_VERIFY="${WORK_DIR}/candidate-${VARIANT}-verify.raw.img"
+  rm -f "$RAW_SUPER_VERIFY" "$verify_slot0" "$verify_slot1" "$verify_all"
+  "$SIMG2IMG" "$SUPER_SPARSE" "$RAW_SUPER_VERIFY"
+  raw_size="$(stat -f %z "$RAW_SUPER_VERIFY" 2>/dev/null || stat -c %s "$RAW_SUPER_VERIFY")"
+  [ "$raw_size" -eq 10737418240 ] || die "raw super size mismatch: ${raw_size}"
+  raw_hash="$(sha256_one "$RAW_SUPER_VERIFY")"
+  expected_raw_hash="$(manifest_value "$SUPER_MANIFEST" raw_super_sha256)"
+  [ -n "$expected_raw_hash" ] || die "manifest missing raw_super_sha256"
+  [ "$raw_hash" = "$expected_raw_hash" ] || die "raw super hash mismatch: ${raw_hash} expected ${expected_raw_hash}"
+
+  "$LPDUMP" -s 0 "$RAW_SUPER_VERIFY" > "$verify_slot0"
+  "$LPDUMP" -s 1 "$RAW_SUPER_VERIFY" > "$verify_slot1"
+  cat "$verify_slot0" "$verify_slot1" > "$verify_all"
+  cmp -s "$verify_slot0" "$built_slot0" || die "slot0 lpdump is not reproducible"
+  cmp -s "$verify_slot1" "$built_slot1" || die "slot1 lpdump is not reproducible"
+  cmp -s "$verify_all" "$built_all" || die "combined lpdump is not reproducible"
+  grep -q 'Name: system_b' "$verify_slot1" || die "lpdump slot1 missing system_b"
+  grep -q 'system_b (6217336 sectors)' "$verify_slot1" || die "lpdump system_b extent mismatch"
+
+  slice_hash="$(dd if="$RAW_SUPER_VERIFY" bs=512 skip=8306688 count=6217336 status=none | shasum -a 256 | awk '{print $1}')"
+  system_hash="$(sha256_one "$SYSTEM_B_IMG")"
+  [ "$slice_hash" = "$system_hash" ] || die "raw super system_b slice mismatch: ${slice_hash} expected ${system_hash}"
+  [ "$slice_hash" = "$(manifest_value "$SUPER_MANIFEST" raw_system_b_slice_sha256)" ] || die "raw system_b slice manifest mismatch"
+  "$E2FSCK" -fn "$SYSTEM_B_IMG" >/dev/null
+  echo "raw_super_sha256=${raw_hash}"
+  echo "raw_system_b_slice_sha256=${slice_hash}"
+  echo "lpdump_slot0_sha256=$(sha256_one "$verify_slot0")"
+  echo "lpdump_slot1_sha256=$(sha256_one "$verify_slot1")"
+  echo "exact_current_layout_semantics=ok"
+  rm -f "$RAW_SUPER_VERIFY"
+  RAW_SUPER_VERIFY=""
 }
 
 verify_offline() {
@@ -286,6 +414,9 @@ verify_offline() {
     check_manifest_hash "$SUPER_MANIFEST" super_sparse "$SUPER_SPARSE" super_sparse_sha256
     check_manifest_hash "$SYSTEM_MANIFEST" system_b "$SYSTEM_B_IMG" system_b_sha256
     check_manifest_hash "$SYSTEM_MANIFEST" local_smartisax_apk "$LOCAL_SMARTISAX_APK" smartisax_apk_sha256
+    if [ -n "$EXPECTED_SMARTISAX_APK_SHA256" ]; then
+      [ "$(sha256_one "$LOCAL_SMARTISAX_APK")" = "$EXPECTED_SMARTISAX_APK_SHA256" ] || die "local Smartisax APK does not match fixed candidate hash"
+    fi
     "$SPARSE_TOOL" --source-sparse "$SUPER_SPARSE" --extent "$SYSTEM_B_EXTENT" --verify-image "system_b=${SYSTEM_B_IMG}"
     verify_avb_fec "$SYSTEM_B_IMG"
 
@@ -293,6 +424,12 @@ verify_offline() {
       debugfs_path_exists "$SYSTEM_B_IMG" "$path" || die "missing image path: ${path}"
       echo "image_path_present=${path}"
     done
+    verify_image_file_hash "$SYSTEM_B_IMG" "$PRIVAPP_XML_PATH" "$EXPECTED_PRIVAPP_XML_SHA256" "retained_privapp_xml"
+    verify_image_file_hash "$SYSTEM_B_IMG" "$WEBRTC_ARM64_SO_PATH" "$EXPECTED_WEBRTC_ARM64_SHA256" "retained_webrtc_arm64"
+    verify_image_file_hash "$SYSTEM_B_IMG" "$WEBRTC_ARM_SO_PATH" "$EXPECTED_WEBRTC_ARM_SHA256" "retained_webrtc_arm"
+    verify_image_file_hash "$SYSTEM_B_IMG" "$SIDEBAR_IMAGE_PATH" "$EXPECTED_SIDEBAR_SHA256" "retained_sidebar_apk"
+    verify_image_file_hash "$SYSTEM_B_IMG" "$SERVICES_JAR_PATH" "$EXPECTED_SERVICES_JAR_SHA256" "retained_services_jar"
+    echo "v0_agent015_retained_payloads=ok"
 
     dumped_apk="${WORK_DIR}/SmartisaxShell-from-system.img.apk"
     debugfs_dump "$SYSTEM_B_IMG" "$SMARTISAX_APK_PATH" "$dumped_apk"
@@ -301,6 +438,10 @@ verify_offline() {
     [ "$dumped_apk_sha" = "$expected_apk_sha" ] || die "dumped Smartisax APK hash mismatch: ${dumped_apk_sha} expected ${expected_apk_sha}"
     echo "dumped_smartisax_apk_sha256=${dumped_apk_sha}"
     verify_apk "$dumped_apk" "${WORK_DIR}/smartisax-apk-decoded"
+
+    if [ "$VERIFY_AGENT016_DOCK_STATUS_STABILITY" = "1" ]; then
+      verify_agent016_exact_current_layout
+    fi
 
     echo "result=${OFFLINE_RESULT_NAME}"
   } 2>&1 | tee "$report"

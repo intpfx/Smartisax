@@ -8,6 +8,7 @@ ROOT_HELPER="${ROOT_HELPER:-${ROOT_DIR}/tools/r2-root.sh}"
 variant="${1:-v0.12-framework-res-noop}"
 report_required_regex_extra=""
 report_required_regex_extra2=""
+report_required_regex_extra3=""
 
 die() {
   echo "error: $*" >&2
@@ -69,6 +70,9 @@ check_report() {
   fi
   if [ -n "${report_required_regex_extra2:-}" ] && ! grep -Eq "$report_required_regex_extra2" "$report"; then
     die "latest offline report is missing second extra required evidence for ${label}: ${report}"
+  fi
+  if [ -n "${report_required_regex_extra3:-}" ] && ! grep -Eq "$report_required_regex_extra3" "$report"; then
+    die "latest offline report is missing third extra required evidence for ${label}: ${report}"
   fi
   printf 'OK   %-22s %s\n' "${label} evidence" "$report"
 }
@@ -206,6 +210,7 @@ Variants:
   v0.agent0.12-dock-settings-polish v0.agent0.11 follow-up folding Agent/Portal into Settings and polishing dock recenter/collapsed/drag/fullscreen behavior
   v0.agent0.13-dock-quick-toggles v0.agent0.12 follow-up adding a native Dock copy of Smartisan quick switches plus brightness control
   v0.agent0.15-lock-screen-restore v0.agent0.14 follow-up restoring normal lock-screen behavior by removing unconditional ShellActivity screen-on flags
+  v0.agent0.16-dock-status-stability v0.agent0.15 follow-up repairing lifecycle status sync, Dock drag rendering, brightness labels, transcript visibility, and torch state ownership
   v0.24-cleaner-apk-only-locale-prune latest eleven APK-only language-prune candidate
   v0.25-settings-noop-on-v0.24  SettingsSmartisan no-op gate rebased on live-verified v0.24
   systemui-certprobe-noop-on-v0.24 SmartisanSystemUI no-op gate rebased on live-verified v0.24
@@ -1484,6 +1489,20 @@ case "$variant" in
     report_required_regex_extra='smartisax_apk_semantics=ok|lock_screen_restore_semantics=ok'
     live_verify="tools/r2-verify-v0.agent0.15-lock-screen-restore.sh --read-only"
     gate_note="Smartisax v0.7.16/versionCode 67 on top of live/read-only v0.agent0.14; restores normal lock-screen behavior by removing ShellActivity KEEP_SCREEN_ON/TURN_SCREEN_ON defaults and scheduling the Dock one-key lock through the stock goToSleep path with power-key fallback."
+    ;;
+  v0.agent0.16|v0.agent0.16-dock-status-stability)
+    variant="v0.agent0.16-dock-status-stability"
+    image="${ROOT_DIR}/hard-rom/build/super-otatrust-v0.agent0.16-dock-status-stability.sparse.img"
+    image_hash="c73b9f47dab59bc26552153ff7b27d21c3a9be1176710520a4d9353eee4e5179"
+    verifier="${ROOT_DIR}/tools/r2-verify-v0.agent0.16-dock-status-stability.sh"
+    report_dir="${ROOT_DIR}/hard-rom/inspect/v0.agent0.16-dock-status-stability"
+    report_pattern="verify-v0.agent0.16-dock-status-stability-offline-image-*.txt"
+    report_required_regex='result=PASS_OFFLINE_IMAGE_V0AGENT016_DOCK_STATUS_STABILITY'
+    report_required_regex_extra='dock_status_stability_semantics=ok'
+    report_required_regex_extra2='torch_callback_no_setting_write_semantics=ok'
+    report_required_regex_extra3='exact_current_layout_semantics=ok'
+    live_verify="tools/r2-verify-v0.agent0.16-dock-status-stability.sh --read-only"
+    gate_note="Smartisax v0.7.17/versionCode 68 on top of live/read-only v0.agent0.15; adds guarded lifecycle status synchronization, deferred scoped refresh, running-only Agent/Portal polling, RAF-batched solid-surface Dock dragging, complete brightness labels, restored Agent transcript evidence, and CameraManager TorchCallback state without Smartisax torch_state setting writes. Candidate is offline/preflight only until the exact B-slot flash confirmation and post-boot acceptance."
     ;;
   v0.36|v0.36-smartisax-shell-debloat)
     die "v0.36 is retired: it flashed and booted but Smartisax failed Android 11 target R+ resources.arsc alignment parsing. Use v0.36.1-smartisax-shell-debloat-arsc-align."

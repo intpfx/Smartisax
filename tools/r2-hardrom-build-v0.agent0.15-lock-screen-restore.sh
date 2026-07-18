@@ -11,8 +11,8 @@ SMARTISAX_BUILDER="${SMARTISAX_BUILDER:-${ROOT_DIR}/tools/r2-build-smartisax-she
 SIDEBAR_APK_BUILDER="${SIDEBAR_APK_BUILDER:-${ROOT_DIR}/tools/r2-build-sidebar-onestep-a11y-apk.sh}"
 SMARTISAX_ROM_BUILDER="${SMARTISAX_ROM_BUILDER:-${ROOT_DIR}/tools/r2-hardrom-build-v0.portal4c-session-hardening.sh}"
 
-VARIANT="v0.agent0.15-lock-screen-restore"
-SOURCE_VARIANT="v0.agent0.14-dock-quick-toggles-scroll"
+VARIANT="${VARIANT:-v0.agent0.15-lock-screen-restore}"
+SOURCE_VARIANT="${SOURCE_VARIANT:-v0.agent0.14-dock-quick-toggles-scroll}"
 SOURCE_SYSTEM_B="${SOURCE_SYSTEM_B:-${ROOT_DIR}/hard-rom/build/system-otatrust-v0.agent0.14-dock-quick-toggles-scroll.img}"
 SOURCE_SYSTEM_B_SHA256="${SOURCE_SYSTEM_B_SHA256:-3e95b1ebca9b00a33dfae2dd25f5768a30ce4d36e2b5c0d866a7fa9af7b0a749}"
 SOURCE_SPARSE="${SOURCE_SPARSE:-${ROOT_DIR}/hard-rom/build/super-otatrust-v0.agent0.14-dock-quick-toggles-scroll.sparse.img}"
@@ -20,6 +20,8 @@ SOURCE_SPARSE_SHA256="${SOURCE_SPARSE_SHA256:-27873bb6a989371189e76cb73802b599fc
 WEBRTC_ARM64_SO="${WEBRTC_ARM64_SO:-${ROOT_DIR}/hard-rom/build/apk/SmartisaxShell-java/webrtc-aar/jni/arm64-v8a/libjingle_peerconnection_so.so}"
 WEBRTC_ARM_SO="${WEBRTC_ARM_SO:-${ROOT_DIR}/hard-rom/build/apk/SmartisaxShell-java/webrtc-aar/jni/armeabi-v7a/libjingle_peerconnection_so.so}"
 EXPECTED_SERVICES_JAR_SHA256="${EXPECTED_SERVICES_JAR_SHA256:-3c2775dca94a7893901d89e095d2ac1932687e5b92795dc8b4dcb5d72b67f909}"
+SOURCE_SMARTISAX_APK_SHA256="${SOURCE_SMARTISAX_APK_SHA256:-077fb0319ef45696ad30e9a12c63d4cb13ed7c5571b698ad9f7976fa2efabca4}"
+EXPECTED_SMARTISAX_APK_SHA256="${EXPECTED_SMARTISAX_APK_SHA256:-}"
 
 SMARTISAX_APK="${SMARTISAX_APK:-${ROOT_DIR}/hard-rom/build/apk/SmartisaxShell.apk}"
 PRIVAPP_XML="${PRIVAPP_XML:-${ROOT_DIR}/apps/SmartisaxShell/privapp-permissions-com.smartisax.browser.xml}"
@@ -47,8 +49,8 @@ SERVICES_JAR_PATH="/system/framework/services.jar"
 PACKAGE_DIR_MTIME_HEX="${PACKAGE_DIR_MTIME_HEX:-0x6a4caf97}"
 PACKAGE_DIR_MTIME_NOTE="${PACKAGE_DIR_MTIME_NOTE:-2026-07-07 15:49:43 +0800; invalidates Smartisax package scan cache after Smartisax 0.7.16 lock-screen restore update}"
 
-PURPOSE="Agent v0.15 lock-screen restore on top of live-proven v0.agent0.14: ship SmartisaxShell 0.7.16 with ShellActivity no longer forcing KEEP_SCREEN_ON/TURN_SCREEN_ON by default, and with the Dock one-key lock action scheduled through the stock Smartisan PowerManager goToSleep path plus power-key fallback while preserving v0.14 dock quick toggles scroll behavior."
-RESULT_NAME="PASS_BUILD_V0AGENT015_LOCK_SCREEN_RESTORE"
+PURPOSE="${PURPOSE:-Agent v0.15 lock-screen restore on top of live-proven v0.agent0.14: ship SmartisaxShell 0.7.16 with ShellActivity no longer forcing KEEP_SCREEN_ON/TURN_SCREEN_ON by default, and with the Dock one-key lock action scheduled through the stock Smartisan PowerManager goToSleep path plus power-key fallback while preserving v0.14 dock quick toggles scroll behavior.}"
+RESULT_NAME="${RESULT_NAME:-PASS_BUILD_V0AGENT015_LOCK_SCREEN_RESTORE}"
 
 usage() {
   cat <<'USAGE'
@@ -226,6 +228,12 @@ require_hash "$SOURCE_SYSTEM_B" "$SOURCE_SYSTEM_B_SHA256"
 
 mkdir -p "$WORK_DIR" "$OUT_DIR" "$INSPECT_DIR"
 
+if [ -n "$SOURCE_SMARTISAX_APK_SHA256" ]; then
+  source_smartisax_apk="${WORK_DIR}/source-SmartisaxShell.apk"
+  debugfs_dump "$SOURCE_SYSTEM_B" "$NEW_SMARTISAX_APK_PATH" "$source_smartisax_apk"
+  require_hash "$source_smartisax_apk" "$SOURCE_SMARTISAX_APK_SHA256"
+fi
+
 {
   echo "# ${VARIANT} offline build"
   echo "timestamp=$(date '+%Y-%m-%d %H:%M:%S')"
@@ -238,6 +246,9 @@ mkdir -p "$WORK_DIR" "$OUT_DIR" "$INSPECT_DIR"
   echo "## build SmartisaxShell APK"
   "$SMARTISAX_BUILDER"
   need_file "$SMARTISAX_APK"
+  if [ -n "$EXPECTED_SMARTISAX_APK_SHA256" ]; then
+    require_hash "$SMARTISAX_APK" "$EXPECTED_SMARTISAX_APK_SHA256"
+  fi
   smartisax_apk_sha256="$(sha256_one "$SMARTISAX_APK")"
   privapp_xml_sha256="$(sha256_one "$PRIVAPP_XML")"
   need_file "$WEBRTC_ARM64_SO"

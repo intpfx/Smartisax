@@ -45844,3 +45844,97 @@ Evidence:
     `hard-rom/inspect/v0.agent0.15-lock-screen-restore/post-lock-wakeup-state-20260707-161234.txt`
   - Post-lock wakeup screen:
     `hard-rom/inspect/v0.agent0.15-lock-screen-restore/post-lock-wakeup-screen-20260707-161234.png`
+
+### 2026-07-18: v0.agent0.16 Dock Status Stability Candidate Prepared (Offline/Preflight Only)
+
+Goal:
+  Prepare the first staged bug-fix candidate on the exact live-proven
+  `v0.agent0.15-lock-screen-restore` baseline. SmartisaxShell is updated to
+  `0.7.17/versionCode 68` with guarded Activity resume/focus notification,
+  250 ms deferred scoped status refresh, running-only Agent/Portal polling,
+  RAF-batched Dock dragging, solid drag/expanded Dock surfaces, complete
+  brightness labels, restored Agent transcript evidence, and flashlight state
+  owned by `CameraManager.TorchCallback` without Smartisax writes to
+  `torch_state`.
+
+Source boundary:
+  The builder hash-gated all three source artifacts before construction:
+
+  - v0.15 sparse super sha256
+    `5c4500fb5c95092887b5621a451f0f6277902b64ad416d1474f6f5106f349649`
+  - v0.15 system_b sha256
+    `64e2ffe273caa585e1c8713a4f028f3d9976ce9224b0ed2340797fe7538acfc9`
+  - v0.15 Smartisax APK sha256
+    `3ea6ad103e9ac48f38d9305a40e5566d223ed245df5e175943b323041f29c515`
+
+Build:
+  `tools/r2-hardrom-build-v0.agent0.16-dock-status-stability.sh` completed as
+  an offline-only build. It did not use adb/fastboot, flash, reboot, erase
+  `misc`, or mutate `/data`. Final retained artifacts:
+
+  - SmartisaxShell APK:
+    `hard-rom/build/apk/SmartisaxShell.apk`
+    sha256 `97175d9adefccb9322f4834a5b0131767345711565ef14251cf2294d3bf4e1a1`
+  - system_b:
+    `hard-rom/build/system-otatrust-v0.agent0.16-dock-status-stability.img`
+    sha256 `118679573dddeedb0d1541cde1dee711f168148a2bfc3c52bc593baff6fd8d7e`
+  - sparse super:
+    `hard-rom/build/super-otatrust-v0.agent0.16-dock-status-stability.sparse.img`
+    sha256 `c73b9f47dab59bc26552153ff7b27d21c3a9be1176710520a4d9353eee4e5179`
+
+Exact-current layout evidence:
+  The builder temporarily expanded the candidate sparse to a 10,737,418,240
+  byte raw super, generated slot 0/slot 1 lpdump evidence, and streamed the
+  exact `system_b` extent (`8306688:6217336` sectors) back through SHA-256.
+  The temporary raw image was deleted after verification. Results:
+
+  - raw super sha256
+    `dbf44ca5e1d925fbc128210cc72b1524b4658b229b5ed642fa6619e1b0173e4d`
+  - raw system_b slice sha256
+    `118679573dddeedb0d1541cde1dee711f168148a2bfc3c52bc593baff6fd8d7e`
+  - lpdump slot 0 sha256
+    `917f21938a2b4fe642a7b07f454115b72448f02979aeaca94714f02125530cf8`
+  - lpdump slot 1 sha256
+    `7d754c174a148afb79e2593b47ba3e5c3aeae1e03e9b2bc75a93cc45a31f47d7`
+
+Offline verification:
+  `tools/r2-verify-v0.agent0.16-dock-status-stability.sh --offline-image`
+  passed with `PASS_OFFLINE_IMAGE_V0AGENT016_DOCK_STATUS_STABILITY`. The
+  verifier independently rebuilt the raw super, reproduced and byte-compared
+  both lpdump files, matched the raw `system_b` slice to the final image,
+  passed `e2fsck -fn`, sparse slice equivalence, AVB/FEC roots=2, manifests,
+  APK ZIP/package/version/native ABI and signer certificate gates. It also
+  proved that v0.15's privapp XML, both WebRTC libraries, Sidebar APK, and
+  services.jar retain their expected hashes. Semantic result markers include
+  `dock_status_stability_semantics=ok`,
+  `torch_callback_no_setting_write_semantics=ok`, and
+  `exact_current_layout_semantics=ok`.
+
+Read-only live preflight:
+  `tools/r2-live-flash-preflight.sh v0.agent0.16-dock-status-stability` passed
+  against the final sparse. It hash-verified the candidate and v0.4 rollback,
+  selected the latest enhanced offline PASS report, and observed the connected
+  device without mutation: `sys.boot_completed=1`, slot `_b`, bootanim
+  `stopped`, verified boot `orange`, root uid 0, and SELinux Enforcing.
+
+Status and flash boundary:
+  This candidate is prepared and preflighted only. It has not been flashed and
+  has not been live-accepted. No v0.agent0.16 read-only package/UX result is
+  claimed. The only accepted flash confirmation is:
+
+  `确认刷入 v0.agent0.16-dock-status-stability B 槽`
+
+  Keep the preceding v0.15 sparse as the immediate rollback and the v0.4
+  sparse (`313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5`)
+  as the cold local rollback. Do not begin the Keyguard no-op gate until this
+  candidate is flashed and passes the planned live status/Dock regression.
+
+Evidence:
+  - Build:
+    `hard-rom/inspect/v0.agent0.16-dock-status-stability/build-v0.agent0.16-dock-status-stability-20260718-175752.txt`
+  - Raw/lpdump layout:
+    `hard-rom/inspect/v0.agent0.16-dock-status-stability/layout-v0.agent0.16-dock-status-stability-20260718-180357.txt`
+  - Offline verifier:
+    `hard-rom/inspect/v0.agent0.16-dock-status-stability/verify-v0.agent0.16-dock-status-stability-offline-image-20260718-180856.txt`
+  - Final read-only preflight:
+    `hard-rom/inspect/v0.agent0.16-dock-status-stability/preflight-v0.agent0.16-dock-status-stability-20260718-181100.txt`

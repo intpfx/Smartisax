@@ -43,7 +43,7 @@ backups/
 data/
 hard-rom/build
 hard-rom/extracted/
-hard-rom/tools/
+hard-rom/tools
 hard-rom/work
 hard-rom/preflight/
 hard-rom/verify/live-after-flash/
