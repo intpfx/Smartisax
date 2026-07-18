@@ -40,6 +40,14 @@ wait_for_fastboot() {
   fastboot devices -l || true
   die "device ${SERIAL} did not enter fastboot"
 }
+assert_fastboot_var() {
+  local name="$1" expected="$2" output
+  output="$(fastboot -s "$SERIAL" getvar "$name" 2>&1)" \
+    || die "fastboot getvar ${name} failed: ${output:-<no output>}"
+  printf '%s\n' "$output"
+  grep -Eq "(^|[[:space:]])${name}:[[:space:]]*${expected}([[:space:]]|$)" <<<"$output" \
+    || die "fastboot ${name} is not ${expected}"
+}
 wait_for_adb_device() {
   local deadline=$((SECONDS + 180))
   while [ "$SECONDS" -lt "$deadline" ]; do
@@ -110,9 +118,9 @@ boot_report="${INSPECT_DIR}/boot-wait-${VARIANT}-${stamp}.txt"
   echo "## reboot bootloader"
   adb -s "$SERIAL" reboot bootloader
   wait_for_fastboot
-  fastboot -s "$SERIAL" getvar current-slot 2>&1 || true
-  fastboot -s "$SERIAL" getvar unlocked 2>&1 || true
-  fastboot -s "$SERIAL" getvar is-userspace 2>&1 || true
+  assert_fastboot_var current-slot b
+  assert_fastboot_var unlocked yes
+  assert_fastboot_var is-userspace no
   echo
   echo "## flash super"
   fastboot -s "$SERIAL" flash super "$IMAGE"

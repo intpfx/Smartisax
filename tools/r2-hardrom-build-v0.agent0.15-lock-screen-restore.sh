@@ -20,6 +20,7 @@ SOURCE_SPARSE_SHA256="${SOURCE_SPARSE_SHA256:-27873bb6a989371189e76cb73802b599fc
 WEBRTC_ARM64_SO="${WEBRTC_ARM64_SO:-${ROOT_DIR}/hard-rom/build/apk/SmartisaxShell-java/webrtc-aar/jni/arm64-v8a/libjingle_peerconnection_so.so}"
 WEBRTC_ARM_SO="${WEBRTC_ARM_SO:-${ROOT_DIR}/hard-rom/build/apk/SmartisaxShell-java/webrtc-aar/jni/armeabi-v7a/libjingle_peerconnection_so.so}"
 EXPECTED_SERVICES_JAR_SHA256="${EXPECTED_SERVICES_JAR_SHA256:-3c2775dca94a7893901d89e095d2ac1932687e5b92795dc8b4dcb5d72b67f909}"
+EXPECTED_SIDEBAR_APK_SHA256="${EXPECTED_SIDEBAR_APK_SHA256:-2ceb4dca8d6e9b2c709cf19064b064d3376e24a12190592ca3cf969cdf6206af}"
 SOURCE_SMARTISAX_APK_SHA256="${SOURCE_SMARTISAX_APK_SHA256:-077fb0319ef45696ad30e9a12c63d4cb13ed7c5571b698ad9f7976fa2efabca4}"
 EXPECTED_SMARTISAX_APK_SHA256="${EXPECTED_SMARTISAX_APK_SHA256:-}"
 
@@ -105,6 +106,11 @@ debugfs_dump() {
 debugfs_stat_value() {
   local image="$1" key="$2"
   "$DEBUGFS" -R stats "$image" 2>/dev/null | awk -F: -v k="$key" '$1 == k {gsub(/^[ \t]+/, "", $2); print $2; exit}'
+}
+
+debugfs_path_mtime_hex() {
+  local image="$1" path="$2"
+  "$DEBUGFS" -R "stat ${path}" "$image" 2>/dev/null | awk '$1 == "mtime:" {sub(/:.*/, "", $2); print $2; exit}'
 }
 
 fsck_rw() {
@@ -221,7 +227,6 @@ need_executable "$FEC"
 need_file "$AVBTOOL"
 need_file "$SPARSE_TOOL"
 need_executable "$SMARTISAX_BUILDER"
-need_executable "$SIDEBAR_APK_BUILDER"
 need_executable "$SMARTISAX_ROM_BUILDER"
 require_hash "$SOURCE_SPARSE" "$SOURCE_SPARSE_SHA256"
 require_hash "$SOURCE_SYSTEM_B" "$SOURCE_SYSTEM_B_SHA256"
@@ -232,6 +237,14 @@ if [ -n "$SOURCE_SMARTISAX_APK_SHA256" ]; then
   source_smartisax_apk="${WORK_DIR}/source-SmartisaxShell.apk"
   debugfs_dump "$SOURCE_SYSTEM_B" "$NEW_SMARTISAX_APK_PATH" "$source_smartisax_apk"
   require_hash "$source_smartisax_apk" "$SOURCE_SMARTISAX_APK_SHA256"
+fi
+
+source_sidebar_apk="${WORK_DIR}/source-Sidebar.bin"
+debugfs_dump "$SOURCE_SYSTEM_B" "$SIDEBAR_IMAGE_PATH" "$source_sidebar_apk"
+source_sidebar_apk_sha256="$(sha256_one "$source_sidebar_apk")"
+source_sidebar_exact=0
+if [ "$source_sidebar_apk_sha256" = "$EXPECTED_SIDEBAR_APK_SHA256" ]; then
+  source_sidebar_exact=1
 fi
 
 {
@@ -260,10 +273,23 @@ fi
   echo
 
   echo "## reuse Sidebar Agent-friendly One Step APK"
-  need_file "$SIDEBAR_APK"
-  need_file "$SIDEBAR_APK_MANIFEST"
-  sidebar_apk_sha256="$(sha256_one "$SIDEBAR_APK")"
-  echo "sidebar_apk=${SIDEBAR_APK}"
+  echo "source_sidebar_apk=${source_sidebar_apk}"
+  echo "source_sidebar_apk_sha256=${source_sidebar_apk_sha256}"
+  if [ "$source_sidebar_exact" -eq 1 ]; then
+    sidebar_builder="skipped_source_exact"
+    sidebar_apk_artifact="$source_sidebar_apk"
+  else
+    need_executable "$SIDEBAR_APK_BUILDER"
+    "$SIDEBAR_APK_BUILDER"
+    need_file "$SIDEBAR_APK"
+    need_file "$SIDEBAR_APK_MANIFEST"
+    require_hash "$SIDEBAR_APK" "$EXPECTED_SIDEBAR_APK_SHA256"
+    sidebar_builder="built_source_different"
+    sidebar_apk_artifact="$SIDEBAR_APK"
+  fi
+  sidebar_apk_sha256="$(sha256_one "$sidebar_apk_artifact")"
+  echo "sidebar_builder=${sidebar_builder}"
+  echo "sidebar_apk=${sidebar_apk_artifact}"
   echo "sidebar_apk_sha256=${sidebar_apk_sha256}"
   echo
 
@@ -292,14 +318,31 @@ fi
   check_size system_b_pure_ext4 "$SYSTEM_B_IMG" "$SYSTEM_B_EXT4_SIZE"
   fsck_rw "$SYSTEM_B_IMG"
   system_free_blocks_before_sidebar="$(debugfs_stat_value "$SYSTEM_B_IMG" "Free blocks")"
+  sidebar_dir_mtime_before="$(debugfs_path_mtime_hex "$SYSTEM_B_IMG" "/system/priv-app/Sidebar")"
+  [ -n "$sidebar_dir_mtime_before" ] || die "could not read source Sidebar directory mtime"
   verify_image_file_hash "$SYSTEM_B_IMG" "$NEW_SMARTISAX_APK_PATH" "$smartisax_apk_sha256" "smartisax-priv-app-before-sidebar.apk"
   verify_image_file_hash "$SYSTEM_B_IMG" "$PRIVAPP_XML_PATH" "$privapp_xml_sha256" "privapp-permissions-before-sidebar.xml"
+  verify_image_file_hash "$SYSTEM_B_IMG" "$SIDEBAR_IMAGE_PATH" "$source_sidebar_apk_sha256" "sidebar-before-conditional-replacement.bin"
   verify_image_file_hash "$SYSTEM_B_IMG" "$SERVICES_JAR_PATH" "$EXPECTED_SERVICES_JAR_SHA256" "services-jar-before-sidebar.jar"
 
   : > "${WORK_DIR}/sidebar-replacements.tsv"
-  replace_file_direct_with_stock_dump "$SYSTEM_B_IMG" "$SIDEBAR_APK" "$SIDEBAR_IMAGE_PATH" "sidebar-onestep-a11y" >> "${WORK_DIR}/sidebar-replacements.tsv"
   : > "${WORK_DIR}/sidebar-package-dir-mtime-bumps.tsv"
-  set_dir_time "$SYSTEM_B_IMG" "/system/priv-app/Sidebar" "sidebar-package-dir" >> "${WORK_DIR}/sidebar-package-dir-mtime-bumps.tsv"
+  if [ "$source_sidebar_exact" -eq 1 ]; then
+    sidebar_replacement="skipped_source_exact"
+    printf 'sidebar_replacement=skipped_source_exact\tsource_sha256=%s\t%s\n' "$source_sidebar_apk_sha256" "$SIDEBAR_IMAGE_PATH" \
+      >> "${WORK_DIR}/sidebar-replacements.tsv"
+    printf 'sidebar_package_dir_mtime=skipped_source_exact\t%s\n' "/system/priv-app/Sidebar" \
+      >> "${WORK_DIR}/sidebar-package-dir-mtime-bumps.tsv"
+  else
+    sidebar_replacement="replaced_source_different"
+    replace_file_direct_with_stock_dump "$SYSTEM_B_IMG" "$sidebar_apk_artifact" "$SIDEBAR_IMAGE_PATH" "sidebar-onestep-a11y" \
+      >> "${WORK_DIR}/sidebar-replacements.tsv"
+    set_dir_time "$SYSTEM_B_IMG" "/system/priv-app/Sidebar" "sidebar-package-dir" \
+      >> "${WORK_DIR}/sidebar-package-dir-mtime-bumps.tsv"
+  fi
+  : > "${WORK_DIR}/smartisax-package-dir-mtime-bumps.tsv"
+  set_dir_time "$SYSTEM_B_IMG" "/system/priv-app/SmartisaxShell" "smartisax-package-dir" \
+    >> "${WORK_DIR}/smartisax-package-dir-mtime-bumps.tsv"
 
   fsck_rw "$SYSTEM_B_IMG"
   fsck_ro "$SYSTEM_B_IMG"
@@ -307,7 +350,21 @@ fi
   verify_image_file_hash "$SYSTEM_B_IMG" "$PRIVAPP_XML_PATH" "$privapp_xml_sha256" "privapp-permissions-after-sidebar.xml"
   verify_image_file_hash "$SYSTEM_B_IMG" "$SIDEBAR_IMAGE_PATH" "$sidebar_apk_sha256" "sidebar-onestep-a11y-after-fsck.apk"
   verify_image_file_hash "$SYSTEM_B_IMG" "$SERVICES_JAR_PATH" "$EXPECTED_SERVICES_JAR_SHA256" "services-jar-after-sidebar.jar"
+  smartisax_dir_mtime_after="$(debugfs_path_mtime_hex "$SYSTEM_B_IMG" "/system/priv-app/SmartisaxShell")"
+  [ "$smartisax_dir_mtime_after" = "$PACKAGE_DIR_MTIME_HEX" ] \
+    || die "SmartisaxShell directory mtime was not bumped: ${smartisax_dir_mtime_after:-<empty>} expected ${PACKAGE_DIR_MTIME_HEX}"
+  sidebar_dir_mtime_after="$(debugfs_path_mtime_hex "$SYSTEM_B_IMG" "/system/priv-app/Sidebar")"
+  if [ "$source_sidebar_exact" -eq 1 ]; then
+    [ "$sidebar_dir_mtime_after" = "$sidebar_dir_mtime_before" ] \
+      || die "exact source Sidebar directory mtime changed: ${sidebar_dir_mtime_before} -> ${sidebar_dir_mtime_after}"
+  else
+    [ "$sidebar_dir_mtime_after" = "$PACKAGE_DIR_MTIME_HEX" ] \
+      || die "replaced Sidebar directory mtime was not bumped"
+  fi
   system_free_blocks_after_sidebar="$(debugfs_stat_value "$SYSTEM_B_IMG" "Free blocks")"
+  echo "smartisax_package_dir_mtime=${smartisax_dir_mtime_after}"
+  echo "sidebar_package_dir_mtime_before=${sidebar_dir_mtime_before}"
+  echo "sidebar_package_dir_mtime_after=${sidebar_dir_mtime_after}"
   echo "system_free_blocks_before_sidebar=${system_free_blocks_before_sidebar}"
   echo "system_free_blocks_after_sidebar=${system_free_blocks_after_sidebar}"
   echo
@@ -346,7 +403,11 @@ fi
     echo "webrtc_arm_so=${WEBRTC_ARM_SO}"
     echo "webrtc_arm_so_path=/system/priv-app/SmartisaxShell/lib/arm/libjingle_peerconnection_so.so"
     echo "webrtc_arm_so_sha256=${webrtc_arm_so_sha256}"
-    echo "sidebar_apk=${SIDEBAR_APK}"
+    echo "source_sidebar_apk=${source_sidebar_apk}"
+    echo "source_sidebar_apk_sha256=${source_sidebar_apk_sha256}"
+    echo "sidebar_builder=${sidebar_builder}"
+    echo "sidebar_replacement=${sidebar_replacement}"
+    echo "sidebar_apk=${sidebar_apk_artifact}"
     echo "sidebar_apk_sha256=${sidebar_apk_sha256}"
     echo "sidebar_apk_manifest=${SIDEBAR_APK_MANIFEST}"
     echo "sidebar_image_path=${SIDEBAR_IMAGE_PATH}"
@@ -354,6 +415,9 @@ fi
     echo "services_jar_final_sha256=${EXPECTED_SERVICES_JAR_SHA256}"
     echo "package_dir_mtime_hex=${PACKAGE_DIR_MTIME_HEX}"
     echo "package_dir_mtime_note=${PACKAGE_DIR_MTIME_NOTE}"
+    echo "smartisax_package_dir_mtime=${smartisax_dir_mtime_after}"
+    echo "sidebar_package_dir_mtime_before=${sidebar_dir_mtime_before}"
+    echo "sidebar_package_dir_mtime_after=${sidebar_dir_mtime_after}"
     echo "fec_status=system_b_generated_roots_2"
     echo "system_free_blocks_before_sidebar=${system_free_blocks_before_sidebar}"
     echo "system_free_blocks_after_sidebar=${system_free_blocks_after_sidebar}"
@@ -366,7 +430,10 @@ fi
     echo "# sidebar_package_dir_mtime_bumps"
     cat "${WORK_DIR}/sidebar-package-dir-mtime-bumps.tsv"
     echo
-    shasum -a 256 "$SYSTEM_B_IMG" "$SMARTISAX_APK" "$PRIVAPP_XML" "$SIDEBAR_APK" "$SOURCE_SPARSE"
+    echo "# smartisax_package_dir_mtime_bumps"
+    cat "${WORK_DIR}/smartisax-package-dir-mtime-bumps.tsv"
+    echo
+    shasum -a 256 "$SYSTEM_B_IMG" "$SMARTISAX_APK" "$PRIVAPP_XML" "$sidebar_apk_artifact" "$SOURCE_SPARSE"
   } > "$SYSTEM_MANIFEST"
 
   echo "system_b_image=${SYSTEM_B_IMG}"
@@ -404,6 +471,9 @@ fi
     echo "webrtc_arm64_so_sha256=${webrtc_arm64_so_sha256}"
     echo "webrtc_arm_so_path=/system/priv-app/SmartisaxShell/lib/arm/libjingle_peerconnection_so.so"
     echo "webrtc_arm_so_sha256=${webrtc_arm_so_sha256}"
+    echo "source_sidebar_apk_sha256=${source_sidebar_apk_sha256}"
+    echo "sidebar_builder=${sidebar_builder}"
+    echo "sidebar_replacement=${sidebar_replacement}"
     echo "sidebar_apk_sha256=${sidebar_apk_sha256}"
     echo "sidebar_image_path=${SIDEBAR_IMAGE_PATH}"
     echo "services_jar_final_sha256=${EXPECTED_SERVICES_JAR_SHA256}"
@@ -412,7 +482,7 @@ fi
     echo "build_report=${REPORT}"
     echo "built_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     echo
-    shasum -a 256 "$OUT_SPARSE" "$SYSTEM_B_IMG" "$SMARTISAX_APK" "$SIDEBAR_APK" "$PRIVAPP_XML" "$SOURCE_SPARSE"
+    shasum -a 256 "$OUT_SPARSE" "$SYSTEM_B_IMG" "$SMARTISAX_APK" "$sidebar_apk_artifact" "$PRIVAPP_XML" "$SOURCE_SPARSE"
   } > "$MANIFEST"
   cp "$MANIFEST" "${OUT_SPARSE}.SHA256SUMS.txt"
 

@@ -45845,7 +45845,16 @@ Evidence:
   - Post-lock wakeup screen:
     `hard-rom/inspect/v0.agent0.15-lock-screen-restore/post-lock-wakeup-screen-20260707-161234.png`
 
-### 2026-07-18: v0.agent0.16 Dock Status Stability Candidate Prepared (Offline/Preflight Only)
+### 2026-07-18: v0.agent0.16 Initial Dock Status Stability Candidate (Superseded Before Flash)
+
+Superseded note:
+  This first review candidate was never flashed. A gate review found that the
+  legacy v0.15 verifier still depended on the shared local APK, the v0.16 flash
+  helper only printed rather than asserted fastboot state, the device verifier
+  did not hard-gate all required runtime evidence, and the ROM builder rewrote
+  an already-exact Sidebar APK and bumped its directory mtime. The hashes and
+  reports in this subsection are retained as failed-review provenance only;
+  the review-hardened final candidate is recorded in the next subsection.
 
 Goal:
   Prepare the first staged bug-fix candidate on the exact live-proven
@@ -45917,10 +45926,12 @@ Read-only live preflight:
   device without mutation: `sys.boot_completed=1`, slot `_b`, bootanim
   `stopped`, verified boot `orange`, root uid 0, and SELinux Enforcing.
 
-Status and flash boundary:
-  This candidate is prepared and preflighted only. It has not been flashed and
-  has not been live-accepted. No v0.agent0.16 read-only package/UX result is
-  claimed. The only accepted flash confirmation is:
+Superseded status and flash boundary:
+  This candidate was prepared and preflighted only. It was not flashed and was
+  not live-accepted. Its sparse/system_b artifacts were superseded in place by
+  the review-hardened candidate below. No v0.agent0.16 read-only package/UX
+  result is claimed. The exact confirmation phrase remains reserved for the
+  final hash-gated candidate, not these obsolete hashes:
 
   `确认刷入 v0.agent0.16-dock-status-stability B 槽`
 
@@ -45938,3 +45949,90 @@ Evidence:
     `hard-rom/inspect/v0.agent0.16-dock-status-stability/verify-v0.agent0.16-dock-status-stability-offline-image-20260718-180856.txt`
   - Final read-only preflight:
     `hard-rom/inspect/v0.agent0.16-dock-status-stability/preflight-v0.agent0.16-dock-status-stability-20260718-181100.txt`
+
+### 2026-07-18: v0.agent0.16 Review-Hardened Final Candidate (Offline/Preflight Only)
+
+Review repairs:
+  The candidate was rebuilt after four gate repairs. The legacy v0.15 offline
+  verifier now trusts only the APK dumped from its image plus that variant's
+  system manifest, so the shared local v0.16 APK cannot invalidate rollback
+  verification. The v0.16 wrapper still fixes and verifies its exact local APK
+  hash. Device verification now hard-asserts boot complete, B slot, stopped
+  boot animation, root uid 0, SELinux Enforcing, the resolved Smartisax HOME
+  launcher, non-empty resumed/focus evidence, and a non-empty Keyguard state
+  dump before checking package version and image hash. The flash helper still rejects a bad
+  confirmation before device/report work and, after a real confirmed bootloader
+  transition, must parse and assert `current-slot=b`, `unlocked=yes`, and
+  `is-userspace=no` before `fastboot flash`.
+
+Sidebar preservation:
+  The v0.15 source Sidebar APK already matched the retained target sha256
+  `2ceb4dca8d6e9b2c709cf19064b064d3376e24a12190592ca3cf969cdf6206af`.
+  Therefore the final build recorded `sidebar_builder=skipped_source_exact` and
+  `sidebar_replacement=skipped_source_exact`; it did not invoke the Sidebar APK
+  builder, replace the APK, or change `/system/priv-app/Sidebar` mtime. That
+  directory remained `0x6a4caf97`. The SmartisaxShell package directory was
+  independently bumped and verified as `0x6a5b4440`.
+
+Final artifacts:
+
+  - SmartisaxShell APK sha256
+    `97175d9adefccb9322f4834a5b0131767345711565ef14251cf2294d3bf4e1a1`
+  - system_b sha256
+    `c2941a0328079a1207f6f0f1d6fbe295bf9a9b6635d18265568b0c6e93681622`
+  - sparse super sha256
+    `c98f97cd5bb6001b35eb190aa27c0e73406eaf92cd1310193eda66e5fde21578`
+  - expanded raw super sha256
+    `0d9add14d11f616e4521acb91030cbfc5eea41d0238694b9b5cd0119d3ae1b65`
+  - raw system_b slice sha256
+    `c2941a0328079a1207f6f0f1d6fbe295bf9a9b6635d18265568b0c6e93681622`
+  - lpdump slot 0 sha256
+    `917f21938a2b4fe642a7b07f454115b72448f02979aeaca94714f02125530cf8`
+  - lpdump slot 1 sha256
+    `7d754c174a148afb79e2593b47ba3e5c3aeae1e03e9b2bc75a93cc45a31f47d7`
+
+  The earlier system_b
+  `118679573dddeedb0d1541cde1dee711f168148a2bfc3c52bc593baff6fd8d7e`,
+  sparse `c73b9f47dab59bc26552153ff7b27d21c3a9be1176710520a4d9353eee4e5179`,
+  and raw super
+  `dbf44ca5e1d925fbc128210cc72b1524b4658b229b5ed642fa6619e1b0173e4d`
+  hashes are superseded and must not be flashed.
+
+Verification results:
+  The shared local APK remained the v0.16 artifact while the v0.15 offline
+  rollback verifier passed from its image dump and manifest. The hardened v0.15
+  read-only verifier passed against the current live device. The v0.16
+  read-only verifier intentionally failed with exit 1 at `versionCode 67 != 68`
+  and emitted no PASS marker, proving it does not misreport the current v0.15
+  device as v0.16. An invalid flash confirmation exited 1 before any flash
+  report or device action. The final v0.16 offline verifier passed raw/lpdump
+  reproducibility, sparse slice, fsck, AVB/FEC, retained payload, signer, and
+  semantic gates. Fresh preflight passed against sparse
+  `c98f97cd5bb6001b35eb190aa27c0e73406eaf92cd1310193eda66e5fde21578`
+  and the v0.4 rollback, with the current device still booted, B-slot, root, and
+  SELinux Enforcing.
+
+Status and flash boundary:
+  This final candidate is still offline/preflight only. No flash, reboot,
+  `erase misc`, or device write was performed during the review repair. It has
+  no live v0.16 acceptance result. The exact confirmation required for a future
+  flash remains:
+
+  `确认刷入 v0.agent0.16-dock-status-stability B 槽`
+
+Evidence:
+
+  - Final build:
+    `hard-rom/inspect/v0.agent0.16-dock-status-stability/build-v0.agent0.16-dock-status-stability-20260718-183630.txt`
+  - Final raw/lpdump layout:
+    `hard-rom/inspect/v0.agent0.16-dock-status-stability/layout-v0.agent0.16-dock-status-stability-20260718-184240.txt`
+  - v0.15 offline rollback verifier:
+    `hard-rom/inspect/v0.agent0.15-lock-screen-restore/verify-v0.agent0.15-lock-screen-restore-offline-image-20260718-183536.txt`
+  - v0.15 current-device read-only verifier:
+    `hard-rom/inspect/v0.agent0.15-lock-screen-restore/verify-v0.agent0.15-lock-screen-restore-device-read-only-20260718-185144.txt`
+  - Expected v0.16 current-device mismatch failure:
+    `hard-rom/inspect/v0.agent0.16-dock-status-stability/verify-v0.agent0.16-dock-status-stability-device-read-only-20260718-185219.txt`
+  - Final v0.16 offline verifier:
+    `hard-rom/inspect/v0.agent0.16-dock-status-stability/verify-v0.agent0.16-dock-status-stability-offline-image-20260718-184433.txt`
+  - Final read-only preflight:
+    `hard-rom/inspect/v0.agent0.16-dock-status-stability/preflight-v0.agent0.16-dock-status-stability-20260718-184649.txt`

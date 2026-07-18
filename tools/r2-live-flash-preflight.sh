@@ -1493,7 +1493,7 @@ case "$variant" in
   v0.agent0.16|v0.agent0.16-dock-status-stability)
     variant="v0.agent0.16-dock-status-stability"
     image="${ROOT_DIR}/hard-rom/build/super-otatrust-v0.agent0.16-dock-status-stability.sparse.img"
-    image_hash="c73b9f47dab59bc26552153ff7b27d21c3a9be1176710520a4d9353eee4e5179"
+    image_hash="c98f97cd5bb6001b35eb190aa27c0e73406eaf92cd1310193eda66e5fde21578"
     verifier="${ROOT_DIR}/tools/r2-verify-v0.agent0.16-dock-status-stability.sh"
     report_dir="${ROOT_DIR}/hard-rom/inspect/v0.agent0.16-dock-status-stability"
     report_pattern="verify-v0.agent0.16-dock-status-stability-offline-image-*.txt"

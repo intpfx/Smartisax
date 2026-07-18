@@ -413,9 +413,12 @@ verify_offline() {
 
     check_manifest_hash "$SUPER_MANIFEST" super_sparse "$SUPER_SPARSE" super_sparse_sha256
     check_manifest_hash "$SYSTEM_MANIFEST" system_b "$SYSTEM_B_IMG" system_b_sha256
-    check_manifest_hash "$SYSTEM_MANIFEST" local_smartisax_apk "$LOCAL_SMARTISAX_APK" smartisax_apk_sha256
     if [ -n "$EXPECTED_SMARTISAX_APK_SHA256" ]; then
+      check_manifest_hash "$SYSTEM_MANIFEST" local_smartisax_apk "$LOCAL_SMARTISAX_APK" smartisax_apk_sha256
       [ "$(sha256_one "$LOCAL_SMARTISAX_APK")" = "$EXPECTED_SMARTISAX_APK_SHA256" ] || die "local Smartisax APK does not match fixed candidate hash"
+    else
+      echo "local_smartisax_apk=ignored_legacy_shared_artifact"
+      echo "legacy_apk_gate=image_dump_plus_system_manifest"
     fi
     "$SPARSE_TOOL" --source-sparse "$SUPER_SPARSE" --extent "$SYSTEM_B_EXTENT" --verify-image "system_b=${SYSTEM_B_IMG}"
     verify_avb_fec "$SYSTEM_B_IMG"
@@ -460,10 +463,53 @@ verify_read_only() {
     command -v adb >/dev/null 2>&1 || die "missing adb"
     need_executable "$AAPT"
     need_executable "$JAVA"
+    need_executable "$ROOT_HELPER"
     need_file "$APKTOOL"
 
     adb -s "$SERIAL" wait-for-device
-    adb -s "$SERIAL" shell 'getprop sys.boot_completed; getprop ro.boot.slot_suffix; getprop init.svc.bootanim; getprop ro.boot.verifiedbootstate' | tr -d '\r'
+    boot_completed="$(adb -s "$SERIAL" shell getprop sys.boot_completed | tr -d '\r')"
+    slot_suffix="$(adb -s "$SERIAL" shell getprop ro.boot.slot_suffix | tr -d '\r')"
+    bootanim="$(adb -s "$SERIAL" shell getprop init.svc.bootanim | tr -d '\r')"
+    verified_boot_state="$(adb -s "$SERIAL" shell getprop ro.boot.verifiedbootstate | tr -d '\r')"
+    {
+      echo "sys.boot_completed=${boot_completed}"
+      echo "ro.boot.slot_suffix=${slot_suffix}"
+      echo "init.svc.bootanim=${bootanim}"
+      echo "ro.boot.verifiedbootstate=${verified_boot_state}"
+    } > "${WORK_DIR}/device-boot-state.txt"
+    cat "${WORK_DIR}/device-boot-state.txt"
+    [ "$boot_completed" = "1" ] || die "device boot is incomplete: sys.boot_completed=${boot_completed:-<empty>}"
+    [ "$slot_suffix" = "_b" ] || die "device is not booted from slot B: ro.boot.slot_suffix=${slot_suffix:-<empty>}"
+    [ "$bootanim" = "stopped" ] || die "device boot animation is not stopped: init.svc.bootanim=${bootanim:-<empty>}"
+
+    "$ROOT_HELPER" cmd 'id; getenforce' | tr -d '\r' > "${WORK_DIR}/device-root-selinux.txt"
+    [ -s "${WORK_DIR}/device-root-selinux.txt" ] || die "root/SELinux probe returned no evidence"
+    cat "${WORK_DIR}/device-root-selinux.txt"
+    grep -Eq '(^|[[:space:]])uid=0\(root\)' "${WORK_DIR}/device-root-selinux.txt" || die "device root probe did not return uid=0"
+    grep -qx 'Enforcing' "${WORK_DIR}/device-root-selinux.txt" || die "device SELinux mode is not Enforcing"
+
+    adb -s "$SERIAL" shell 'cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME' \
+      | tr -d '\r' > "${WORK_DIR}/device-launcher-resolve.txt"
+    [ -s "${WORK_DIR}/device-launcher-resolve.txt" ] || die "launcher resolve probe returned no evidence"
+    grep -q 'com.smartisax.browser/.ShellActivity' "${WORK_DIR}/device-launcher-resolve.txt" || die "Smartisax ShellActivity is not the resolved HOME launcher"
+
+    adb -s "$SERIAL" shell dumpsys activity activities | tr -d '\r' > "${WORK_DIR}/device-activity-dump.txt"
+    grep 'mResumedActivity' "${WORK_DIR}/device-activity-dump.txt" > "${WORK_DIR}/device-launcher-resumed.txt" || die "resumed activity probe returned no evidence"
+    [ -s "${WORK_DIR}/device-launcher-resumed.txt" ] || die "resumed activity evidence is empty"
+
+    adb -s "$SERIAL" shell dumpsys window | tr -d '\r' > "${WORK_DIR}/device-window-dump.txt"
+    grep -E 'mCurrentFocus|mFocusedApp' "${WORK_DIR}/device-window-dump.txt" > "${WORK_DIR}/device-window-focus.txt" || die "window focus probe returned no evidence"
+    [ -s "${WORK_DIR}/device-window-focus.txt" ] || die "window focus evidence is empty"
+    grep -E 'isKeyguardShowing|mShowingDream|mDreamingLockscreen' "${WORK_DIR}/device-window-dump.txt" > "${WORK_DIR}/device-keyguard.txt" || die "keyguard probe returned no evidence"
+    [ -s "${WORK_DIR}/device-keyguard.txt" ] || die "keyguard evidence is empty"
+    grep -Eq 'isKeyguardShowing=(true|false)' "${WORK_DIR}/device-keyguard.txt" || die "keyguard showing state is absent"
+    echo "## launcher evidence"
+    cat "${WORK_DIR}/device-launcher-resolve.txt" "${WORK_DIR}/device-launcher-resumed.txt" "${WORK_DIR}/device-window-focus.txt"
+    echo "launcher_evidence=ok"
+    echo "## keyguard evidence"
+    cat "${WORK_DIR}/device-keyguard.txt"
+    echo "keyguard_evidence=ok"
+
     adb -s "$SERIAL" shell 'pm path com.smartisax.browser; dumpsys package com.smartisax.browser | grep -E "versionCode=|versionName=|codePath=|resourcePath=|nativeLibraryDir=|primaryCpuAbi=|pkgFlags=|privateFlags=" | head -n 80' | tr -d '\r' > "${WORK_DIR}/device-package.txt"
     cat "${WORK_DIR}/device-package.txt"
     grep -q "versionCode=${EXPECTED_VERSION_CODE}" "${WORK_DIR}/device-package.txt" || die "device Smartisax versionCode is not ${EXPECTED_VERSION_CODE}"
@@ -479,9 +525,6 @@ verify_read_only() {
     echo "device_smartisax_apk_sha256=${device_apk_sha}"
     verify_apk "$device_apk" "${WORK_DIR}/smartisax-device-apk-decoded"
 
-    if [ -x "$ROOT_HELPER" ]; then
-      "$ROOT_HELPER" status || true
-    fi
     echo "result=${READ_ONLY_RESULT_NAME}"
   } 2>&1 | tee "$report"
   echo "Read-only verify report: $report"
