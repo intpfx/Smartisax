@@ -46195,3 +46195,73 @@ Evidence:
     `hard-rom/inspect/v0.agent0.16.1-portal-stop-status/verify-v0.agent0.16.1-portal-stop-status-offline-image-20260718-200711.txt`
   - Final read-only preflight:
     `hard-rom/inspect/v0.agent0.16.1-portal-stop-status/preflight-v0.agent0.16.1-portal-stop-status-20260718-201201.txt`
+
+### 2026-07-18: v0.agent0.16.1 B-Slot Flash and Stage 1 Live Acceptance PASS
+
+Confirmed mutation and boot:
+  The exact phrase `确认刷入 v0.agent0.16.1-portal-stop-status B 槽` was received.
+  The guarded helper hash-verified candidate sparse
+  `cd917ecce2f03a453f963d35ddaff03a79497e0e226bae7a736473a8625c4d74`
+  and cold rollback
+  `313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5`,
+  re-ran the exact preflight, asserted fastboot current-slot b, unlocked yes,
+  and is-userspace no, wrote all 9 sparse super chunks in 233.384 seconds,
+  erased `misc`, and rebooted. The helper returned
+  `PASS_FLASH_V0AGENT0161_PORTAL_STOP_STATUS`.
+
+Post-boot identity and health:
+  The boot wait reached boot_completed=1 on `_b` with boot animation stopped
+  and verified boot orange. Repeated device verifiers returned
+  `PASS_READ_ONLY_V0AGENT0161_PORTAL_STOP_STATUS`. Root remained uid 0, SELinux
+  remained Enforcing, Smartisax remained the focused HOME, Keyguard was not
+  showing, and the live system package reported 0.7.18/versionCode 69. Its APK
+  hash was exactly
+  `328ba67a238131bb22fa01521206df589fd86459e976735214b3b3e6ddd488a2`
+  with signer sha256
+  `78d0cf96562b267e3498594278a9db14bdaa6d8e0b381a996f3b5729008af060`.
+
+Stage 1 live functional acceptance:
+
+  - Portal was started from the real Shell controls, rendered Running, and the
+    live LAN endpoint returned HTTP 200. Normal Disable then removed
+    `DevicePortalService` and rendered `STATUS=Stopped`, `ERROR=-`, URL/IP/port
+    cleared, and Auto Start Off within the 2.5-second polling window. The
+    v0.agent0.16 `Error / stopped` acceptance failure did not reproduce.
+  - Mock Agent was selected and saved, a bounded test goal was started, and the
+    automatic status path rendered Complete with `mock planning`, `finish 90%`,
+    and `Mock provider completed the task.` Test state was restored to Provider
+    Auto and a blank goal.
+  - With the display awake, returning from Android Settings refocused the
+    existing ShellActivity in 0.626 seconds. Quick, Portal, and Agent state were
+    visible without a manual Refresh.
+  - The exact Dock window completed 20 collapsed/half/expanded drags. Six
+    `slow_issue_draw_command` records were observed; the maximum duration was
+    144.235 ms, with zero records at or above 250 ms and zero at or above 1 s.
+    No FATAL EXCEPTION, ANR, Keyguard observer NPE, Scudo, fatal signal, or
+    PackageManager error was found.
+  - At the live 400 dpi override / 432 CSS px width, `Brightness` and
+    `Auto Brightness` were complete with bounds inside the viewport. The
+    360/412 CSS px cases remain offline layout-test proof because no separate
+    confirmation authorized a live density write.
+
+Status:
+  `v0.agent0.16.1-portal-stop-status` is now the accepted live Stage 1 B-slot
+  baseline and the source/rollback point for Stage 2. The Keyguard no-op and
+  behavior candidates remain unbuilt/unflashed at this record boundary and
+  still require their own exact confirmations. The v0.4 cold rollback remains
+  retained.
+
+Evidence:
+
+  - Final offline verifier:
+    `hard-rom/inspect/v0.agent0.16.1-portal-stop-status/verify-v0.agent0.16.1-portal-stop-status-offline-image-20260718-200711.txt`
+  - Final preflight before confirmation:
+    `hard-rom/inspect/v0.agent0.16.1-portal-stop-status/preflight-v0.agent0.16.1-portal-stop-status-20260718-201201.txt`
+  - Flash report:
+    `hard-rom/inspect/v0.agent0.16.1-portal-stop-status/flash-v0.agent0.16.1-portal-stop-status-20260718-202334.txt`
+  - Boot wait report:
+    `hard-rom/inspect/v0.agent0.16.1-portal-stop-status/boot-wait-v0.agent0.16.1-portal-stop-status-20260718-202334.txt`
+  - Final post-acceptance verifier:
+    `hard-rom/inspect/v0.agent0.16.1-portal-stop-status/verify-v0.agent0.16.1-portal-stop-status-device-read-only-20260718-204511.txt`
+  - Functional acceptance summary:
+    `hard-rom/inspect/v0.agent0.16.1-portal-stop-status/live-acceptance-summary-20260718-2041.txt`

@@ -2,6 +2,23 @@
 
 This file was split out of the root `README.md` so active task notes can grow without bloating the project entrypoint. Verify against current device/image state before acting.
 
+## Staged Smartisax Bugfix Line
+
+Stage 1 is accepted on the live B slot as
+`v0.agent0.16.1-portal-stop-status` (Smartisax 0.7.18/versionCode 69). The
+flash, repeated read-only verifier, Portal normal-stop correction, Agent mock
+polling, Settings resume, and exact 20-drag Dock gate all pass. Use its sparse
+and system_b images as the next-stage source and immediate rollback point; keep
+v0.4 as the cold rollback.
+
+The next work is Stage 2's Keyguard no-op signature-boundary candidate. Extract
+the original `KeyguardSmartisan.apk` only from the accepted v0.agent0.16.1
+system_b, prove its expected stock hash, rebuild through the same ZIP path with
+entry bytes and the original Smartisan certificate unchanged, then complete
+the offline package/fsck/manifest/hash gates. Do not build the behavior patch
+from an unaccepted no-op, and do not flash either Keyguard candidate without
+its own exact confirmation phrase.
+
 ## Agent Core Direction
 
 Smartisax should grow from the live Portal line into a device-agent runtime.
