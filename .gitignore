@@ -35,6 +35,8 @@ __pycache__/
 *.zip.*
 
 # Build/extraction/work products
+.worktrees/
+.superpowers/
 dist/
 apps/*/build/
 backups/
