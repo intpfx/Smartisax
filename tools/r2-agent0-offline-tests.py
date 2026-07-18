@@ -341,6 +341,75 @@ def event_listener_bodies(text: str, event_name: str) -> list[str]:
     ]
 
 
+def callback_body(text: str, callback: str) -> str:
+    """Resolve a braced callback or a named top-level function."""
+    stripped = code_mask(callback).strip()
+    if re.fullmatch(r"[A-Za-z_$][\w$]*", stripped):
+        return function_body(text, stripped)
+    arrow = stripped.find("=>")
+    function_match = re.search(r"\bfunction\s*\(", stripped)
+    callback_start = arrow if arrow >= 0 else function_match.start() if function_match else -1
+    if callback_start < 0 or "{" not in stripped[callback_start:]:
+        return ""
+    return extract_block_after(callback, callback_start)
+
+
+def event_listener_callbacks(text: str, event_name: str) -> list[str]:
+    """Return live callback arguments for exact window/document listeners."""
+    def live_registration(position: int) -> bool:
+        masked = code_mask(text)
+        containing: list[tuple[int, int, int]] = []
+        for declaration in re.finditer(r"\bfunction\s+[A-Za-z_$][\w$]*\s*\(", masked):
+            opening = masked.find("{", declaration.start())
+            if opening < 0:
+                continue
+            closing = matching_brace(text, opening)
+            if opening < position < closing:
+                containing.append((closing - opening, opening, closing))
+        if not containing:
+            return source_depth_at(text, position) == 0 and not has_top_level_return_before(text, position)
+        _, opening, _ = min(containing)
+        body = text[opening + 1 :]
+        relative = position - opening - 1
+        return source_depth_at(body, relative) == 0 and not has_top_level_return_before(body, relative)
+
+    callbacks: list[str] = []
+    for target in ("window.addEventListener", "document.addEventListener"):
+        for start, arguments in call_arguments(text, target):
+            if not live_registration(start):
+                continue
+            parts = split_call_arguments(arguments)
+            if len(parts) >= 2 and parts[0].strip("'\"") == event_name:
+                callbacks.append(parts[1])
+    return callbacks
+
+
+def live_top_level_calls(body: str, call_name: str) -> list[tuple[int, str]]:
+    """Return top-level calls that are not preceded by an unconditional return."""
+    return [
+        (start, arguments)
+        for start, arguments in call_arguments(body, call_name)
+        if source_depth_at(body, start) == 0 and not has_top_level_return_before(body, start)
+    ]
+
+
+def has_live_top_level_call(body: str, call_name: str) -> bool:
+    return bool(live_top_level_calls(body, call_name))
+
+
+def compact_code(text: str) -> str:
+    return re.sub(r"\s+", "", code_mask(text))
+
+
+def is_live_guard(condition: str) -> bool:
+    """Reject trivially constant guard escape hatches."""
+    compact = compact_code(condition).lower()
+    return bool(compact) and not any(
+        marker in compact
+        for marker in ("||true", "true||", "&&false", "false&&")
+    ) and compact not in {"true", "false", "!false", "!!true"}
+
+
 def css_rules(css: str, selector: str) -> list[str]:
     """Return declaration blocks for an exact selector, never a global substring."""
     rules: list[str] = []
@@ -369,6 +438,39 @@ def css_media_blocks(css: str, query: str) -> list[str]:
             return blocks
         blocks.append(css[opening + 1 : matching_brace(css, opening)])
         position = opening + 1
+
+
+def css_declarations(rule: str) -> dict[str, str]:
+    declarations: dict[str, str] = {}
+    for declaration in rule.split(";"):
+        if ":" not in declaration:
+            continue
+        name, value = declaration.split(":", 1)
+        declarations[name.strip().lower()] = re.sub(r"\s+", " ", value.strip().lower())
+    return declarations
+
+
+def effective_css(css: str, selector: str, width: int) -> dict[str, str]:
+    effective: dict[str, str] = {}
+    for rule in css_rules(css, selector):
+        effective.update(css_declarations(rule))
+    for limit in (360,):
+        if width <= limit:
+            for block in css_media_blocks(css, f"@media (max-width: {limit}px)"):
+                for rule in css_rules(block, selector):
+                    effective.update(css_declarations(rule))
+    return effective
+
+
+def is_solid_css_color(value: str) -> bool:
+    compact = re.sub(r"\s+", "", value.lower())
+    if any(token in compact for token in ("rgba(", "hsla(", "transparent", "var(")):
+        return False
+    return bool(
+        re.fullmatch(r"#[0-9a-f]{3}(?:[0-9a-f]{3})?", compact)
+        or re.fullmatch(r"(?:rgb|hsl)\([^/]+\)", compact)
+        or re.fullmatch(r"[a-z]+", compact)
+    )
 
 
 def has_change_gate(body: str, current_name: str, render_name: str) -> bool:
@@ -405,7 +507,7 @@ def has_change_gate(body: str, current_name: str, render_name: str) -> bool:
 
 
 def has_structural_status_changed(shell_ts: str) -> bool:
-    """Require statusChanged to perform a real structural comparison."""
+    """Require statusChanged to be a single, pure structural comparison."""
     signature = re.search(
         r"\bfunction\s+statusChanged\s*\(\s*"
         r"([A-Za-z_$][\w$]*)(?:\s*:\s*[^,)]+)?\s*,\s*"
@@ -417,19 +519,12 @@ def has_structural_status_changed(shell_ts: str) -> bool:
         return False
     left, right = signature.groups()
     body = function_body(shell_ts, "statusChanged")
-    masked = code_mask(body)
-    comparisons = [
-        match
-        for match in re.finditer(
-            rf"\breturn\s+(?:"
-            rf"JSON\.stringify\s*\(\s*{re.escape(left)}\s*\)\s*!==?\s*JSON\.stringify\s*\(\s*{re.escape(right)}\s*\)"
-            rf"|JSON\.stringify\s*\(\s*{re.escape(right)}\s*\)\s*!==?\s*JSON\.stringify\s*\(\s*{re.escape(left)}\s*\)"
-            rf")\s*;",
-            masked,
-        )
-        if source_depth_at(body, match.start()) == 0
-    ]
-    return len(comparisons) == 1 and not has_top_level_return_before(body, comparisons[0].start())
+    compact = compact_code(body)
+    expected = {
+        f"returnJSON.stringify({left})!==JSON.stringify({right});",
+        f"returnJSON.stringify({right})!==JSON.stringify({left});",
+    }
+    return compact in expected
 
 
 def has_scoped_change_only_rendering(shell_ts: str) -> bool:
@@ -449,32 +544,37 @@ def has_scoped_change_only_rendering(shell_ts: str) -> bool:
 def has_debounce_scheduler(shell_ts: str) -> bool:
     scheduler = function_body(shell_ts, "scheduleStatusRefresh")
     masked = code_mask(scheduler)
+    top_pending = [
+        match
+        for match in re.finditer(r"\bpendingStatusRefresh\s*=\s*true\s*;", masked)
+        if source_depth_at(scheduler, match.start()) == 0
+        and not has_top_level_return_before(scheduler, match.start())
+    ]
     busy_branches = [
-        block
+        (block, start)
         for condition, block, start in braced_if_blocks(scheduler)
         if "isBusy" in condition and "isDockDragging()" in condition
         and source_depth_at(scheduler, start) == 0
-        and "false" not in re.sub(r"\s+", "", condition).lower()
+        and is_live_guard(condition)
+        and not has_top_level_return_before(scheduler, start)
     ]
     busy_defer = False
-    for block in busy_branches:
+    for block, branch_start in busy_branches:
         block_code = code_mask(block)
-        pending_assignments = [
-            match
-            for match in re.finditer(r"\bpendingStatusRefresh\s*=\s*true\s*;", block_code)
-            if source_depth_at(block, match.start()) == 0
-        ]
         returns = [
             match
             for match in re.finditer(r"\breturn\s*;", block_code)
             if source_depth_at(block, match.start()) == 0
         ]
-        if any(pending.end() <= returned.start() for pending in pending_assignments for returned in returns):
+        if top_pending and top_pending[0].end() <= branch_start and returns:
             busy_defer = True
             break
-    timeout_assignments = list(
-        re.finditer(r"\b([A-Za-z_$][\w$]*)\s*=\s*(?:window\.)?setTimeout\s*\(", masked)
-    )
+    timeout_assignments = [
+        match
+        for match in re.finditer(r"\b([A-Za-z_$][\w$]*)\s*=\s*(?:window\.)?setTimeout\s*\(", masked)
+        if source_depth_at(scheduler, match.start()) == 0
+        and not has_top_level_return_before(scheduler, match.start())
+    ]
     timeout_calls = call_arguments(scheduler, "setTimeout")
     if not busy_defer or len(timeout_assignments) != 1 or len(timeout_calls) != 1:
         return False
@@ -551,20 +651,106 @@ def has_deferred_refresh_completion(shell_ts: str) -> bool:
     return (
         0 <= action_not_busy < action_controls < action_flush
         and 0 <= drag_removed < drag_flush
+        and not has_top_level_return_before(action, action_flush)
+        and not has_top_level_return_before(finish_drag, drag_flush)
     )
 
 
+def has_flush_pending_status_refresh(shell_ts: str) -> bool:
+    body = function_body(shell_ts, "flushPendingStatusRefresh")
+    if not body:
+        return False
+    masked = code_mask(body)
+    reset = re.search(r"\bpendingStatusRefresh\s*=\s*false\s*;", masked)
+    if (
+        not reset
+        or source_depth_at(body, reset.start()) != 0
+        or has_top_level_return_before(body, reset.start())
+    ):
+        return False
+    guarded = False
+    for condition, branch, branch_start in braced_if_blocks(body):
+        compact_condition = compact_code(condition)
+        branch_returns = [
+            match
+            for match in re.finditer(r"\breturn\s*;", code_mask(branch))
+            if source_depth_at(branch, match.start()) == 0
+        ]
+        if (
+            source_depth_at(body, branch_start) == 0
+            and is_live_guard(condition)
+            and "pendingStatusRefresh" in compact_condition
+            and ("!pendingStatusRefresh" in compact_condition or "pendingStatusRefresh===false" in compact_condition)
+            and "isBusy" in compact_condition
+            and "isDockDragging()" in compact_condition
+            and branch_returns
+            and branch_start < reset.start()
+        ):
+            guarded = True
+            break
+    if not guarded:
+        return False
+    calls: list[int] = []
+    expected = (
+        "refreshThemeStatus",
+        "refreshQuickToggleStatus",
+        "refreshPortalStatus",
+        "refreshAgentStatus",
+        "refreshWirelessStatus",
+    )
+    for refresh in expected:
+        refresh_calls = live_top_level_calls(body, refresh)
+        if len(refresh_calls) != 1 or refresh_calls[0][0] <= reset.end():
+            return False
+        calls.append(refresh_calls[0][0])
+    other_refreshes = re.findall(r"\b(refresh[A-Za-z_$\d]*)\s*\(", masked)
+    return sorted(other_refreshes) == sorted(expected) and len(set(calls)) == len(expected)
+
+
+def has_lifecycle_refresh_wiring(shell_ts: str) -> bool:
+    resume_callbacks = event_listener_callbacks(shell_ts, "smartisax:resume")
+    resume_wired = False
+    for callback in resume_callbacks:
+        if compact_code(callback) == "scheduleStatusRefresh":
+            resume_wired = True
+            break
+        body = callback_body(shell_ts, callback)
+        if has_live_top_level_call(body, "scheduleStatusRefresh"):
+            resume_wired = True
+            break
+    visible_wired = False
+    for callback in event_listener_callbacks(shell_ts, "visibilitychange"):
+        body = callback_body(shell_ts, callback)
+        for condition, branch, start in braced_if_blocks(body):
+            if (
+                source_depth_at(body, start) == 0
+                and compact_code(condition) in {"!document.hidden", "document.hidden===false"}
+                and is_live_guard(condition)
+                and not has_top_level_return_before(body, start)
+                and has_live_top_level_call(branch, "scheduleStatusRefresh")
+            ):
+                visible_wired = True
+    return resume_wired and visible_wired and has_flush_pending_status_refresh(shell_ts)
+
+
 def has_deferred_refresh_flow(shell_ts: str) -> bool:
-    return has_debounce_scheduler(shell_ts) and has_deferred_refresh_completion(shell_ts)
+    return (
+        has_debounce_scheduler(shell_ts)
+        and has_deferred_refresh_completion(shell_ts)
+        and has_flush_pending_status_refresh(shell_ts)
+    )
 
 
 def has_running_polling(shell_ts: str) -> bool:
     start = function_body(shell_ts, "startStatusPolling")
     stop = function_body(shell_ts, "stopStatusPolling")
+    stop_first = live_top_level_calls(start, "stopStatusPolling")
     guarded_blocks = [
         (condition, block, branch_start)
         for condition, block, branch_start in braced_if_blocks(start)
         if source_depth_at(start, branch_start) == 0
+        and is_live_guard(condition)
+        and not has_top_level_return_before(start, branch_start)
     ]
 
     def has_positive_running_guard(condition: str, status_name: str) -> bool:
@@ -610,7 +796,10 @@ def has_running_polling(shell_ts: str) -> bool:
                 rf"\b{re.escape(handle_name)}\s*=\s*(?:window\.)?setInterval\s*\(",
                 block_masked,
             ):
-                if source_depth_at(block, assignment.start()) != 0:
+                if (
+                    source_depth_at(block, assignment.start()) != 0
+                    or has_top_level_return_before(block, assignment.start())
+                ):
                     continue
                 opening = block_masked.find("(", assignment.start())
                 closing = matching_parenthesis(block, opening)
@@ -637,41 +826,77 @@ def has_running_polling(shell_ts: str) -> bool:
     )
     cleared_handles = {
         split_call_arguments(arguments)[0]
-        for _, arguments in call_arguments(stop, "clearInterval")
+        for call_start, arguments in live_top_level_calls(stop, "clearInterval")
         if len(split_call_arguments(arguments)) == 1
+        and not has_top_level_return_before(stop, call_start)
     }
     teardown = {"agentPollId", "portalPollId"}.issubset(cleared_handles)
+    interval_starts = [
+        assignment.start()
+        for assignment in re.finditer(r"\b(?:agentPollId|portalPollId)\s*=\s*(?:window\.)?setInterval\s*\(", code_mask(start))
+    ]
+    first_interval = min(interval_starts) if interval_starts else len(start)
     return (
-        agent_guard
+        len(stop_first) == 1
+        and stop_first[0][0] < first_interval
+        and agent_guard
         and portal_guard
         and teardown
         and len(call_arguments(start, "setInterval")) == 2
     )
 
 
+def has_refresh_polling_rearm(shell_ts: str) -> bool:
+    for refresh_name, status_name in (
+        ("refreshAgentStatus", "agentStatus"),
+        ("refreshPortalStatus", "portalStatus"),
+    ):
+        body = function_body(shell_ts, refresh_name)
+        masked = code_mask(body)
+        assignments = [
+            match
+            for match in re.finditer(rf"\b{re.escape(status_name)}\s*=\s*[^;]+;", masked)
+            if source_depth_at(body, match.start()) == 0
+            and not has_top_level_return_before(body, match.start())
+        ]
+        starts = live_top_level_calls(body, "startStatusPolling")
+        if not assignments or len(starts) != 1 or starts[0][0] <= assignments[-1].end():
+            return False
+    return True
+
+
 def has_visibility_polling_wiring(shell_ts: str) -> bool:
-    for visibility in event_listener_bodies(shell_ts, "visibilitychange"):
+    for callback in event_listener_callbacks(shell_ts, "visibilitychange"):
+        visibility = callback_body(shell_ts, callback)
         hidden_branches = [
-            block
-            for condition, block, _ in braced_if_blocks(visibility)
-            if re.fullmatch(r"\s*document\.hidden\s*", condition)
+            (block, start)
+            for condition, block, start in braced_if_blocks(visibility)
+            if compact_code(condition) in {"document.hidden", "document.hidden===true"}
+            and source_depth_at(visibility, start) == 0
+            and is_live_guard(condition)
+            and not has_top_level_return_before(visibility, start)
         ]
         if not hidden_branches:
             continue
-        hidden = hidden_branches[0]
-        hidden_stops_and_returns = (
-            "stopStatusPolling()" in hidden
-            and "return;" in hidden
-            and "startStatusPolling()" not in hidden
+        hidden, hidden_start = hidden_branches[0]
+        hidden_stops = live_top_level_calls(hidden, "stopStatusPolling")
+        hidden_returns = [
+            match
+            for match in re.finditer(r"\breturn\s*;", code_mask(hidden))
+            if source_depth_at(hidden, match.start()) == 0
+        ]
+        hidden_stops_and_returns = bool(
+            len(hidden_stops) == 1
+            and hidden_returns
+            and hidden_stops[0][0] < hidden_returns[0].start()
+            and not call_arguments(hidden, "startStatusPolling")
+            and not call_arguments(hidden, "scheduleStatusRefresh")
         )
         branch_start = visibility.find(hidden)
         branch_end = branch_start + len(hidden)
-        visible_starts = [
-            match
-            for match in re.finditer(r"\bstartStatusPolling\s*\(\s*\)", visibility)
-            if match.start() >= branch_end and source_depth_at(visibility, match.start()) == 0
-        ]
-        if hidden_stops_and_returns and visible_starts:
+        visible_starts = [call for call in live_top_level_calls(visibility, "startStatusPolling") if call[0] >= branch_end]
+        visible_schedules = [call for call in live_top_level_calls(visibility, "scheduleStatusRefresh") if call[0] >= branch_end]
+        if hidden_stops_and_returns and visible_schedules and visible_starts:
             return True
     return False
 
@@ -684,6 +909,7 @@ def has_lifecycle_dispatch(shell_activity: str) -> bool:
         match
         for match in re.finditer(r"\bdispatchShellLifecycleEvent\s*\(\s*\)", resume)
         if source_depth_at(resume, match.start()) == 0
+        and not has_top_level_return_before(resume, match.start())
     ]
     dispatches_resume = bool(resume_dispatches)
     focus_branches = [
@@ -691,12 +917,14 @@ def has_lifecycle_dispatch(shell_activity: str) -> bool:
         for condition, block, start in braced_if_blocks(focus)
         if re.fullmatch(r"\s*hasFocus\s*", condition)
         and source_depth_at(focus, start) == 0
+        and not has_top_level_return_before(focus, start)
     ]
     focus_dispatches = sum(
         1
         for block in focus_branches
         for match in re.finditer(r"\bdispatchShellLifecycleEvent\s*\(\s*\)", block)
         if source_depth_at(block, match.start()) == 0
+        and not has_top_level_return_before(block, match.start())
     )
     focus_only = focus_dispatches > 0 and len(
         re.findall(r"\bdispatchShellLifecycleEvent\s*\(\s*\)", focus)
@@ -708,7 +936,9 @@ def has_lifecycle_dispatch(shell_activity: str) -> bool:
         if source_depth_at(dispatch, start) == 0
         and "isShellUrl(webView.getUrl())" in re.sub(r"\s+", "", code_mask(condition))
         and "!isShellUrl" not in re.sub(r"\s+", "", code_mask(condition))
-        and "false" not in re.sub(r"\s+", "", code_mask(condition)).lower()
+        and is_live_guard(condition)
+        and "||" not in compact_code(condition)
+        and not has_top_level_return_before(dispatch, start)
         and any(
             null_guard in re.sub(r"\s+", "", code_mask(condition))
             for null_guard in ("webView!=null", "null!=webView")
@@ -731,7 +961,8 @@ def has_lifecycle_dispatch(shell_activity: str) -> bool:
                     source_depth_at(runnable, inner_start) == 0
                     and "isShellUrl(webView.getUrl())" in compact_condition
                     and "!isShellUrl" not in compact_condition
-                    and "false" not in compact_condition.lower()
+                    and is_live_guard(condition)
+                    and "||" not in compact_condition
                     and any(null_guard in compact_condition for null_guard in ("webView!=null", "null!=webView"))
                     and not has_top_level_return_before(runnable, inner_start)
                 )
@@ -801,12 +1032,12 @@ def has_raf_drag_batching(shell_ts: str) -> bool:
         arrow = callback_masked.find("=>")
         function_match = re.search(r"\bfunction\s*\(", callback_masked)
         callback_start = arrow if arrow >= 0 else function_match.start() if function_match else -1
-        callback_body = (
+        raf_callback_body = (
             extract_block_after(callback, callback_start)
             if callback_start >= 0 and "{" in callback_masked[callback_start:]
             else ""
         )
-        callback_body_masked = code_mask(callback_body)
+        callback_body_masked = code_mask(raf_callback_body)
         cleared_match = re.search(r"\bdragAnimationFrame\s*=\s*null\s*;", callback_body_masked)
         cleared = cleared_match.start() if cleared_match else -1
         update = re.search(r"\bupdateDrag\s*\(\s*([A-Za-z_$][\w$]*)\s*\)", callback_body_masked)
@@ -829,9 +1060,9 @@ def has_raf_drag_batching(shell_ts: str) -> bool:
             and update
             and latest_coordinate
             and 0 <= cleared < update.start()
-            and source_depth_at(callback_body, cleared) == 0
-            and source_depth_at(callback_body, update.start()) == 0
-            and not has_top_level_return_before(callback_body, update.start())
+            and source_depth_at(raf_callback_body, cleared) == 0
+            and source_depth_at(raf_callback_body, update.start()) == 0
+            and not has_top_level_return_before(raf_callback_body, update.start())
         )
     cancellation = False
     for condition, block, _ in braced_if_blocks(cancel):
@@ -860,33 +1091,112 @@ def has_raf_drag_batching(shell_ts: str) -> bool:
         cancel_call = cancel.find("cancelAnimationFrame(dragAnimationFrame)")
         clear = cancel.find("dragAnimationFrame = null")
         cancellation = null_return and 0 <= cancel_call < clear
-    completion = (
-        "cancelPendingDragFrame()" in finish_drag
-        and "finishDrag()" in pointer_finish
-        and "finishDrag()" in touch_finish
-        and '"pointercancel", finish' in shell_ts
-        and '"touchcancel", touchFinish' in shell_ts
+    finish_cancels = len(live_top_level_calls(finish_drag, "cancelPendingDragFrame")) == 1
+    pointer_finishes = len(live_top_level_calls(pointer_finish, "finishDrag")) == 1
+    touch_finishes = len(live_top_level_calls(touch_finish, "finishDrag")) == 1
+
+    def callback_parameter(callback: str) -> str:
+        name = compact_code(callback)
+        if re.fullmatch(r"[A-Za-z_$][\w$]*", name):
+            signature = re.search(
+                rf"\bfunction\s+{re.escape(name)}\s*\(\s*([A-Za-z_$][\w$]*)",
+                code_mask(shell_ts),
+            )
+            return signature.group(1) if signature else ""
+        signature = re.search(r"(?:\(\s*)?([A-Za-z_$][\w$]*)[^=]*=>", code_mask(callback))
+        return signature.group(1) if signature else ""
+
+    def listener_uses(event_name: str, finish_name: str | None = None) -> bool:
+        for callback in event_listener_callbacks(shell_ts, event_name):
+            if finish_name is not None:
+                if compact_code(callback) == finish_name:
+                    body = function_body(shell_ts, finish_name)
+                    if has_live_top_level_call(body, "finishDrag"):
+                        return True
+                continue
+            body = callback_body(shell_ts, callback)
+            schedules = live_top_level_calls(body, "scheduleDragUpdate")
+            direct_updates = call_arguments(body, "updateDrag")
+            if len(schedules) != 1:
+                continue
+            scheduled_parts = split_call_arguments(schedules[0][1])
+            if len(scheduled_parts) != 1:
+                continue
+            scheduled_coordinate = compact_code(scheduled_parts[0])
+            parameter = callback_parameter(callback)
+            coordinate_ok = scheduled_coordinate == f"{parameter}.clientY"
+            if event_name == "touchmove":
+                touch_match = re.fullmatch(r"([A-Za-z_$][\w$]*)\.clientY", scheduled_coordinate)
+                coordinate_ok = bool(
+                    touch_match
+                    and re.search(
+                        rf"\b(?:const|let)\s+{re.escape(touch_match.group(1))}\s*=\s*changedTouch\s*\(\s*{re.escape(parameter)}\s*\)",
+                        code_mask(body),
+                    )
+                )
+            if (
+                not direct_updates
+                and coordinate_ok
+            ):
+                return True
+        return False
+
+    moves = (
+        listener_uses("pointermove")
+        and listener_uses("touchmove")
     )
-    return single_frame_guard and pending_before_guard and scheduled_update and cancellation and completion
+    cancel_wiring = listener_uses("pointercancel", "finish") and listener_uses("touchcancel", "touchFinish")
+    completion = finish_cancels and pointer_finishes and touch_finishes and cancel_wiring
+    return single_frame_guard and pending_before_guard and scheduled_update and cancellation and moves and completion
 
 
 def has_dock_css_contract(shell_css: str) -> bool:
-    dragging = css_rules(shell_css, ".map-home.is-dragging .tool-dock")
-    expanded = css_rules(shell_css, '.map-home[data-dock-snap="expanded"] .tool-dock')
-    return all("backdrop-filter: none" in rule for rule in (dragging + expanded)) and bool(dragging and expanded)
+    states = (
+        ".map-home.is-dragging .tool-dock",
+        '.map-home[data-dock-snap="expanded"] .tool-dock',
+    )
+    for state in states:
+        rules = css_rules(shell_css, state)
+        if not rules or not any(css_declarations(rule).get("backdrop-filter") == "none" for rule in rules):
+            return False
+        for theme in ("light", "dark"):
+            themed = css_rules(shell_css, f':root[data-theme="{theme}"] {state}')
+            colors = [
+                declarations.get("background-color") or declarations.get("background", "")
+                for declarations in map(css_declarations, themed)
+            ]
+            if not any(is_solid_css_color(color) for color in colors if color):
+                return False
+    return True
 
 
 def has_brightness_css_contract(shell_css: str) -> bool:
-    brightness = css_rules(shell_css, ".quick-brightness")
-    labels = css_rules(shell_css, ".quick-brightness-label")
-    narrow = css_media_blocks(shell_css, "@media (max-width: 360px)")
-    base_layout = any("grid-template-columns: max-content minmax(96px, 1fr) max-content" in rule for rule in brightness)
-    labels_unclipped = bool(labels) and all("text-overflow" not in rule and "overflow: hidden" not in rule for rule in labels)
-    narrow_layout = any(
-        any("grid-template-columns: minmax(0, 1fr) max-content" in rule for rule in css_rules(block, ".quick-brightness"))
-        for block in narrow
-    )
-    return base_layout and labels_unclipped and narrow_layout
+    selectors = (".quick-brightness", ".quick-brightness-label", ".quick-brightness-mode")
+    for width in (360, 412, 432):
+        effective = {selector: effective_css(shell_css, selector, width) for selector in selectors}
+        expected_tracks = (
+            "minmax(0, 1fr) max-content"
+            if width == 360
+            else "max-content minmax(96px, 1fr) max-content"
+        )
+        if effective[".quick-brightness"].get("grid-template-columns") != expected_tracks:
+            return False
+        if width == 360 and effective[".quick-brightness-label"].get("grid-column") not in {
+            "1 / -1",
+            "1/-1",
+        }:
+            return False
+        for selector in selectors:
+            declarations = effective[selector]
+            if declarations.get("overflow") in {"hidden", "clip"}:
+                return False
+            if declarations.get("text-overflow") in {"ellipsis", "clip"}:
+                return False
+            for property_name in ("width", "min-width", "max-width"):
+                value = declarations.get(property_name, "")
+                if value and value not in {"auto", "0", "0px", "100%", "none"}:
+                    return False
+    return True
 
 
 def has_camera_truth_only(shell_bridge: str) -> bool:
@@ -912,37 +1222,121 @@ def has_camera_truth_only(shell_bridge: str) -> bool:
                 break
         if torch_write:
             break
-    callback = method_body(source, "onTorchModeChanged")
-    callback_truth = "torchEnabled = enabled" in callback and "CameraManager.TorchCallback" in source
+    callback_truth = False
+    masked_source = code_mask(source)
+    for callback_match in re.finditer(r"\bnew\s+CameraManager\.TorchCallback\s*\(\s*\)\s*\{", masked_source):
+        opening = masked_source.find("{", callback_match.start())
+        callback_class = source[opening + 1 : matching_brace(source, opening)]
+        signature = re.search(
+            r"\bvoid\s+onTorchModeChanged\s*\(\s*String\s+[A-Za-z_$][\w$]*\s*,\s*boolean\s+([A-Za-z_$][\w$]*)\s*\)",
+            code_mask(callback_class),
+        )
+        if not signature:
+            continue
+        enabled_name = signature.group(1)
+        method = method_body(callback_class, "onTorchModeChanged")
+        assignments = [
+            match
+            for match in re.finditer(
+                rf"\btorchEnabled\s*=\s*{re.escape(enabled_name)}\s*;",
+                code_mask(method),
+            )
+            if source_depth_at(method, match.start()) == 0
+            and not has_top_level_return_before(method, match.start())
+        ]
+        if len(assignments) == 1:
+            callback_truth = True
+            break
     return not torch_write and callback_truth
 
 
-def has_visible_agent_transcript(shell_ts: str) -> bool:
-    body = function_body(shell_ts, "renderAgent")
-    if not body:
-        return False
-    readout_calls = [
-        arguments
-        for start, arguments in call_arguments(body, "renderReadout")
-        if source_depth_at(body, start) == 0 and "agentReadout" in arguments
-    ]
-    if not readout_calls:
-        return False
-    for arguments in readout_calls:
-        if "status.transcript" in arguments and ".map(" in arguments and "formatResult(" in arguments:
-            return True
-    transcript_aliases: list[str] = []
-    for match in re.finditer(r"\b(?:const|let)\s+([A-Za-z_$][\w$]*)\s*=\s*([^;]+);", body):
-        if source_depth_at(body, match.start()) != 0:
+def has_post_check_format_result(shell_ts: str) -> bool:
+    body = function_body(shell_ts, "formatResult")
+    for condition, branch, start in braced_if_blocks(body):
+        if (
+            source_depth_at(body, start) != 0
+            or compact_code(condition) not in {"result.postActionCheck", "result.postActionCheck!=null", "result.postActionCheck!==null"}
+            or not is_live_guard(condition)
+            or has_top_level_return_before(body, start)
+        ):
             continue
-        value = match.group(2)
-        if "status.transcript" in value and ".map(" in value and "formatResult(" in value:
-            transcript_aliases.append(match.group(1))
-    return any(
-        re.search(rf"\b{re.escape(alias)}\b", arguments)
-        for alias in transcript_aliases
-        for arguments in readout_calls
+        returned = re.search(r"\breturn\s+([`'\"][^;]*post-check:[^;]*);", branch)
+        if returned and source_depth_at(branch, returned.start()) == 0 and not has_top_level_return_before(branch, returned.start()):
+            return True
+    return False
+
+
+def has_visible_agent_transcript(shell_ts: str, shell_html: str) -> bool:
+    body = function_body(shell_ts, "renderAgent")
+    html_element = re.search(r"<([a-zA-Z][\w-]*)\b[^>]*\bid=['\"]agentTranscript['\"][^>]*>", shell_html)
+    if not body or not html_element or re.search(r"\bhidden\b|display\s*:\s*none", html_element.group(0), re.IGNORECASE):
+        return False
+    binding = next(
+        (
+            match
+            for match in re.finditer(
+                r"\b(?:const|let)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:byId(?:<[^;>]+>)?|document\.getElementById)\s*\(\s*['\"]agentTranscript['\"]\s*\)",
+                shell_ts,
+            )
+            if re.match(r"\s*(?:const|let)\b", code_mask(shell_ts)[match.start() :])
+            and source_depth_at(shell_ts, match.start()) == 0
+        ),
+        None,
     )
+    if not binding or not has_post_check_format_result(shell_ts):
+        return False
+    element_name = binding.group(1)
+    masked = code_mask(body)
+    for assignment in re.finditer(
+        r"\b(?:const|let)\s+([A-Za-z_$][\w$]*)\s*=\s*[^;]*\bstatus\.transcript\b[^;]*\.slice\s*\([^;]*\)\.map\s*\(",
+        masked,
+    ):
+        if source_depth_at(body, assignment.start()) != 0 or has_top_level_return_before(body, assignment.start()):
+            continue
+        items_name = assignment.group(1)
+        map_open = masked.find("(", masked.find(".map", assignment.start()))
+        map_close = matching_parenthesis(body, map_open)
+        map_callback = body[map_open + 1 : map_close]
+        callback_masked = code_mask(map_callback)
+        entry_match = re.search(r"(?:\(\s*)?([A-Za-z_$][\w$]*)[^=]*=>", callback_masked)
+        if not entry_match:
+            continue
+        entry_name = entry_match.group(1)
+        mapped_body = callback_body(shell_ts, map_callback)
+        formatted_flow = False
+        for condition, branch, branch_start in braced_if_blocks(mapped_body):
+            if (
+                compact_code(condition) not in {f"{entry_name}.result", f"{entry_name}.result!=null", f"{entry_name}.result!==null"}
+                or not is_live_guard(condition)
+                or has_top_level_return_before(mapped_body, branch_start)
+            ):
+                continue
+            formatted = re.search(
+                rf"\b([A-Za-z_$][\w$]*)\.textContent\s*=\s*formatResult\s*\(\s*{re.escape(entry_name)}\.result\s*\)\s*;",
+                code_mask(branch),
+            )
+            if not formatted or has_top_level_return_before(branch, formatted.start()):
+                continue
+            formatted_name = formatted.group(1)
+            for append_match in re.finditer(r"\b([A-Za-z_$][\w$]*)\.append\s*\(", code_mask(branch)):
+                opening = code_mask(branch).find("(", append_match.start())
+                closing = matching_parenthesis(branch, opening)
+                if (
+                    source_depth_at(branch, append_match.start()) == 0
+                    and not has_top_level_return_before(branch, append_match.start())
+                    and re.search(rf"\b{re.escape(formatted_name)}\b", code_mask(branch[opening + 1 : closing]))
+                    and re.search(rf"\breturn\s+{re.escape(append_match.group(1))}\s*;", code_mask(mapped_body))
+                ):
+                    formatted_flow = True
+                    break
+        replaces_items = any(
+            compact_code(arguments) in {f"...{items_name}", items_name}
+            for method in (f"{element_name}.replaceChildren", f"{element_name}.append")
+            for _, arguments in live_top_level_calls(body, method)
+        )
+        if formatted_flow and replaces_items:
+            return True
+    return False
 
 
 def run_contract_helper_self_tests() -> None:
@@ -972,6 +1366,7 @@ def run_contract_helper_self_tests() -> None:
     )
     scoped_constant_true_bad = "function statusChanged(left, right) { return true; }" + scoped_functions
     scoped_constant_false_bad = "function statusChanged(left, right) { return false; }" + scoped_functions
+    scoped_mutating_bad = "function statusChanged(left, right) { left = normalize(left); return JSON.stringify(left) !== JSON.stringify(right); }" + scoped_functions
     scoped_unreachable_bad = structural_status_changed + "".join(
         f"function {name}() {{ const nextStatus = readStatus(); if (!statusChanged({current}, nextStatus)) return; {current} = nextStatus; return; {render}(); }}"
         for name, current, render in scopes
@@ -980,6 +1375,7 @@ def run_contract_helper_self_tests() -> None:
     require(not has_scoped_change_only_rendering(scoped_marker_bad), "self-test: renderer string marker accepted")
     require(not has_scoped_change_only_rendering(scoped_constant_true_bad), "self-test: constant-true statusChanged accepted")
     require(not has_scoped_change_only_rendering(scoped_constant_false_bad), "self-test: constant-false statusChanged accepted")
+    require(not has_scoped_change_only_rendering(scoped_mutating_bad), "self-test: mutating statusChanged accepted")
     require(not has_scoped_change_only_rendering(scoped_unreachable_bad), "self-test: unreachable scoped renderer accepted")
     require(has_scoped_change_only_rendering(scoped_good), "self-test: straight-line scoped render rejected")
 
@@ -990,9 +1386,12 @@ def run_contract_helper_self_tests() -> None:
     function finishDrag() { root.classList.remove("is-dragging"); }
     """
     deferred_good = """
-    function scheduleStatusRefresh() { if (isBusy || isDockDragging()) { pendingStatusRefresh = true; return; } clearTimeout(lifecycleRefreshTimer); lifecycleRefreshTimer = setTimeout(() => { lifecycleRefreshTimer = null; flushPendingStatusRefresh(); }, LIFECYCLE_REFRESH_DEBOUNCE_MS); }
+    function scheduleStatusRefresh() { pendingStatusRefresh = true; if (isBusy || isDockDragging()) { return; } clearTimeout(lifecycleRefreshTimer); lifecycleRefreshTimer = setTimeout(() => { lifecycleRefreshTimer = null; flushPendingStatusRefresh(); }, LIFECYCLE_REFRESH_DEBOUNCE_MS); }
+    function flushPendingStatusRefresh() { if (!pendingStatusRefresh || isBusy || isDockDragging()) { return; } pendingStatusRefresh = false; refreshThemeStatus(); refreshQuickToggleStatus(); refreshPortalStatus(); refreshAgentStatus(); refreshWirelessStatus(); }
     function runAction() { isBusy = false; setBusy(false); flushPendingStatusRefresh(); }
     function finishDrag() { root.classList.remove("is-dragging"); flushPendingStatusRefresh(); }
+    window.addEventListener("smartisax:resume", scheduleStatusRefresh);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) { scheduleStatusRefresh(); } });
     """
     require(not has_deferred_refresh_flow(deferred_bad), "self-test: empty timeout/immediate flush accepted")
     require(has_deferred_refresh_flow(deferred_good), "self-test: deferred refresh flow rejected")
@@ -1052,6 +1451,24 @@ def run_contract_helper_self_tests() -> None:
     function finishDrag() { root.classList.remove("is-dragging"); flushPendingStatusRefresh(); }
     """
     require(not has_deferred_refresh_flow(deferred_multi_timer_bad), "self-test: multiple independent debounce timers accepted")
+    lifecycle_marker_bad = deferred_good.replace(
+        'window.addEventListener("smartisax:resume", scheduleStatusRefresh);',
+        'const marker = "window.addEventListener(smartisax:resume, scheduleStatusRefresh)";',
+    )
+    lifecycle_visible_bad = deferred_good.replace(
+        'if (!document.hidden) { scheduleStatusRefresh(); }',
+        'if (!document.hidden) { const marker = "scheduleStatusRefresh()"; }',
+    )
+    flush_unused_bad = deferred_good.replace(
+        'function flushPendingStatusRefresh() { if (!pendingStatusRefresh || isBusy || isDockDragging()) { return; } pendingStatusRefresh = false; refreshThemeStatus(); refreshQuickToggleStatus(); refreshPortalStatus(); refreshAgentStatus(); refreshWirelessStatus(); }',
+        'function flushPendingStatusRefresh() { pendingStatusRefresh = false; } function unusedRefreshHelper() { refreshThemeStatus(); refreshQuickToggleStatus(); refreshPortalStatus(); refreshAgentStatus(); refreshWirelessStatus(); }',
+    )
+    flush_reset_bad = deferred_good.replace("pendingStatusRefresh = false;", "pendingStatusRefresh = true;", 1)
+    require(has_lifecycle_refresh_wiring(deferred_good), "self-test: lifecycle refresh listener wiring rejected")
+    require(not has_lifecycle_refresh_wiring(lifecycle_marker_bad), "self-test: lifecycle listener string marker accepted")
+    require(not has_lifecycle_refresh_wiring(lifecycle_visible_bad), "self-test: visibility marker refresh accepted")
+    require(not has_flush_pending_status_refresh(flush_unused_bad), "self-test: unused five-domain refresh helper accepted")
+    require(not has_flush_pending_status_refresh(flush_reset_bad), "self-test: pending refresh reset omitted")
 
     polling_bad = """
     function startStatusPolling() { if (agentStatus.running) { agentPollId = setInterval(refreshAgentStatus, 7); } if (portalStatus.running) { portalPollId = setInterval(refreshPortalStatus, 9); } }
@@ -1059,10 +1476,11 @@ def run_contract_helper_self_tests() -> None:
     document.addEventListener("visibilitychange", () => { if (document.hidden) { stopStatusPolling(); startStatusPolling(); return; } startStatusPolling(); });
     """
     polling_good = """
-    function startStatusPolling() { if (agentStatus.running) { agentPollId = setInterval(refreshAgentStatus, AGENT_POLL_INTERVAL_MS); } if (portalStatus.running) { portalPollId = setInterval(() => refreshPortalStatus(), PORTAL_POLL_INTERVAL_MS); } }
+    function startStatusPolling() { stopStatusPolling(); if (agentStatus.running) { agentPollId = setInterval(refreshAgentStatus, AGENT_POLL_INTERVAL_MS); } if (portalStatus.running) { portalPollId = setInterval(() => refreshPortalStatus(), PORTAL_POLL_INTERVAL_MS); } }
     function stopStatusPolling() { clearInterval(agentPollId); clearInterval(portalPollId); }
-    document.addEventListener("visibilitychange", () => { if (!document.hidden) { pollHeading(); } });
-    document.addEventListener("visibilitychange", () => { if (document.hidden) { stopStatusPolling(); return; } startStatusPolling(); });
+    function refreshAgentStatus() { const nextAgent = readAgent(); if (!statusChanged(agentStatus, nextAgent)) return; agentStatus = nextAgent; renderAgent(); startStatusPolling(); }
+    function refreshPortalStatus() { const nextPortal = readPortal(); if (!statusChanged(portalStatus, nextPortal)) return; portalStatus = nextPortal; renderPortal(); startStatusPolling(); }
+    document.addEventListener("visibilitychange", () => { if (document.hidden) { stopStatusPolling(); return; } scheduleStatusRefresh(); startStatusPolling(); });
     """
     polling_inverted_noop_bad = """
     function startStatusPolling() { if (!agentStatus.running) { agentPollId = setInterval(() => {}, AGENT_POLL_INTERVAL_MS); } if (!portalStatus.running) { portalPollId = setInterval(() => {}, PORTAL_POLL_INTERVAL_MS); } }
@@ -1087,6 +1505,26 @@ def run_contract_helper_self_tests() -> None:
     require(not has_running_polling(polling_unreachable_refresh_bad), "self-test: unreachable polling refresh accepted")
     require(not has_visibility_polling_wiring(polling_bad), "self-test: hidden stop-then-start accepted")
     require(has_running_polling(polling_good) and has_visibility_polling_wiring(polling_good), "self-test: guarded polling rejected")
+    require(has_refresh_polling_rearm(polling_good), "self-test: status-change polling re-arm rejected")
+    polling_no_rearm_bad = polling_good.replace("renderAgent(); startStatusPolling();", "renderAgent();").replace(
+        "renderPortal(); startStatusPolling();", "renderPortal();"
+    )
+    polling_dead_start_bad = polling_good.replace(
+        "function startStatusPolling() { stopStatusPolling();",
+        "function startStatusPolling() { return; stopStatusPolling();",
+    )
+    polling_dead_stop_bad = polling_good.replace(
+        "function stopStatusPolling() { clearInterval(agentPollId);",
+        "function stopStatusPolling() { return; clearInterval(agentPollId);",
+    )
+    visibility_marker_bad = polling_good.replace(
+        "scheduleStatusRefresh(); startStatusPolling();",
+        'const marker = "scheduleStatusRefresh() startStatusPolling()";',
+    )
+    require(not has_refresh_polling_rearm(polling_no_rearm_bad), "self-test: polling without status-change re-arm accepted")
+    require(not has_running_polling(polling_dead_start_bad), "self-test: unreachable start polling targets accepted")
+    require(not has_running_polling(polling_dead_stop_bad), "self-test: unreachable stop polling targets accepted")
+    require(not has_visibility_polling_wiring(visibility_marker_bad), "self-test: visibility string markers accepted")
 
     lifecycle_bad = """
     void onResume() { dispatchShellLifecycleEvent(); }
@@ -1128,21 +1566,37 @@ def run_contract_helper_self_tests() -> None:
     void dispatchShellLifecycleEvent() { if (false) { if (webView != null && isShellUrl(webView.getUrl())) { webView.post(() -> { if (webView != null && isShellUrl(webView.getUrl())) { webView.evaluateJavascript("window.dispatchEvent(new Event('smartisax:resume'))", null); } }); } } }
     """
     require(not has_lifecycle_dispatch(lifecycle_dead_wrapper_bad), "self-test: dead wrapped lifecycle dispatch accepted")
+    lifecycle_true_guard_bad = lifecycle_good.replace(
+        "webView != null && isShellUrl(webView.getUrl())",
+        "webView != null && isShellUrl(webView.getUrl()) || true",
+    )
+    lifecycle_dead_resume_bad = lifecycle_good.replace(
+        "void onResume() { dispatchShellLifecycleEvent(); }",
+        "void onResume() { return; dispatchShellLifecycleEvent(); }",
+    )
+    require(not has_lifecycle_dispatch(lifecycle_true_guard_bad), "self-test: constant-true lifecycle guard accepted")
+    require(not has_lifecycle_dispatch(lifecycle_dead_resume_bad), "self-test: unreachable onResume dispatch accepted")
 
     raf_bad = """
     function scheduleDragUpdate(clientY) { pendingDragClientY = clientY; requestAnimationFrame(() => { dragAnimationFrame = null; updateDrag(pendingDragClientY); }); }
     function cancelPendingDragFrame() { if (dragAnimationFrame !== null) { cancelAnimationFrame(dragAnimationFrame); dragAnimationFrame = null; } }
     function finishDrag() { cancelPendingDragFrame(); }
-    function finish() { finishDrag(); }
-    function touchFinish() { finishDrag(); }
+    function move(event) { if (!dragging) return; scheduleDragUpdate(event.clientY); }
+    function touchMove(event) { const touch = changedTouch(event); if (!touch) return; scheduleDragUpdate(touch.clientY); }
+    function finish(event) { finishDrag(); }
+    function touchFinish(event) { finishDrag(); }
+    window.addEventListener("pointermove", move); window.addEventListener("touchmove", touchMove);
     window.addEventListener("pointercancel", finish); window.addEventListener("touchcancel", touchFinish);
     """
     raf_good = """
     function scheduleDragUpdate(clientY) { pendingDragClientY = clientY; if (dragAnimationFrame !== null) { return; } dragAnimationFrame = requestAnimationFrame(() => { dragAnimationFrame = null; updateDrag(pendingDragClientY); }); }
     function cancelPendingDragFrame() { if (dragAnimationFrame !== null) { cancelAnimationFrame(dragAnimationFrame); dragAnimationFrame = null; } }
     function finishDrag() { cancelPendingDragFrame(); }
-    function finish() { finishDrag(); }
-    function touchFinish() { finishDrag(); }
+    function move(event) { if (!dragging) return; scheduleDragUpdate(event.clientY); }
+    function touchMove(event) { const touch = changedTouch(event); if (!touch) return; scheduleDragUpdate(touch.clientY); }
+    function finish(event) { finishDrag(); }
+    function touchFinish(event) { finishDrag(); }
+    window.addEventListener("pointermove", move); window.addEventListener("touchmove", touchMove);
     window.addEventListener("pointercancel", finish); window.addEventListener("touchcancel", touchFinish);
     """
     require(not has_raf_drag_batching(raf_bad), "self-test: unassigned RAF handle accepted")
@@ -1174,6 +1628,16 @@ def run_contract_helper_self_tests() -> None:
     """
     require(not has_raf_drag_batching(raf_unreachable_update_bad), "self-test: unreachable RAF update accepted")
     require(has_raf_drag_batching(raf_good), "self-test: RAF completion cancellation rejected")
+    raf_move_direct_bad = raf_good.replace(
+        "scheduleDragUpdate(event.clientY);",
+        "scheduleDragUpdate(event.clientY); updateDrag(event.clientY);",
+    )
+    raf_dead_finish_bad = raf_good.replace(
+        "function finishDrag() { cancelPendingDragFrame(); }",
+        "function finishDrag() { return; cancelPendingDragFrame(); }",
+    )
+    require(not has_raf_drag_batching(raf_move_direct_bad), "self-test: move helper plus direct updateDrag accepted")
+    require(not has_raf_drag_batching(raf_dead_finish_bad), "self-test: unreachable drag cancellation accepted")
 
     css_bad = """
 .map-home.is-dragging .tool-dock { transition: none; }
@@ -1185,12 +1649,23 @@ def run_contract_helper_self_tests() -> None:
     css_good = """
 .map-home.is-dragging .tool-dock { backdrop-filter: none; }
 .map-home[data-dock-snap="expanded"] .tool-dock { backdrop-filter: none; }
+:root[data-theme="light"] .map-home.is-dragging .tool-dock,
+:root[data-theme="light"] .map-home[data-dock-snap="expanded"] .tool-dock { background-color: #f7f7f7; }
+:root[data-theme="dark"] .map-home.is-dragging .tool-dock,
+:root[data-theme="dark"] .map-home[data-dock-snap="expanded"] .tool-dock { background-color: #171a19; }
 .quick-brightness { grid-template-columns: max-content minmax(96px, 1fr) max-content; }
-.quick-brightness-label { white-space: normal; }
-@media (max-width: 360px) { .quick-brightness { grid-template-columns: minmax(0, 1fr) max-content; } }
+.quick-brightness-label, .quick-brightness-mode { white-space: nowrap; min-width: 0; }
+@media (max-width: 360px) {
+  .quick-brightness { grid-template-columns: minmax(0, 1fr) max-content; }
+  .quick-brightness-label { grid-column: 1 / -1; }
+}
 """
     require(not (has_dock_css_contract(css_bad) and has_brightness_css_contract(css_bad)), "self-test: global CSS markers accepted")
     require(has_dock_css_contract(css_good) and has_brightness_css_contract(css_good), "self-test: scoped CSS contract rejected")
+    css_alpha_bad = css_good.replace("#f7f7f7", "rgba(247, 247, 247, 0.8)")
+    css_overflow_bad = css_good.replace("white-space: nowrap; min-width: 0;", "white-space: nowrap; min-width: 500px; overflow: hidden; text-overflow: ellipsis;")
+    require(not has_dock_css_contract(css_alpha_bad), "self-test: translucent themed Dock background accepted")
+    require(not has_brightness_css_contract(css_overflow_bad), "self-test: deterministic width overflow contract accepted")
 
     torch_bad = """
     CameraManager.TorchCallback callback = new CameraManager.TorchCallback() {
@@ -1207,16 +1682,45 @@ void update() { readSmartisanSetting("torch_state"); }
 """
     require(not has_camera_truth_only(torch_bad), "self-test: alternate torch_state write accepted")
     require(has_camera_truth_only(torch_good), "self-test: Camera callback truth rejected")
+    torch_dead_callback_bad = torch_good.replace(
+        "void onTorchModeChanged(String id, boolean enabled) { torchEnabled = enabled; }",
+        "void onTorchModeChanged(String id, boolean enabled) { return; torchEnabled = enabled; }",
+    )
+    require(not has_camera_truth_only(torch_dead_callback_bad), "self-test: unreachable Camera callback assignment accepted")
 
     transcript_bad = """
     const markers = "status.transcript formatResult renderReadout";
     function renderAgent(status) { if (false) { renderReadout(agentReadout, status.transcript.map(formatResult)); } renderReadout(agentReadout, []); }
     """
     transcript_good = """
-    function renderAgent(status) { const transcriptRows = (status.transcript || []).map((entry) => formatResult(entry)); renderReadout(agentReadout, [{ key: "Transcript", value: transcriptRows.join("\\n") }]); }
+    const agentTranscript = byId<HTMLOListElement>("agentTranscript");
+    function formatResult(result) { if (result.postActionCheck) { return `post-check: ${result.postActionCheck.reason || "ok"}`; } return result.type || "result"; }
+    function renderAgent(status) {
+      const items = (status.transcript || []).slice(-5).map((entry) => {
+        const li = document.createElement("li");
+        if (entry.result) {
+          const resultLine = document.createElement("div");
+          resultLine.textContent = formatResult(entry.result);
+          li.append(resultLine);
+        }
+        return li;
+      });
+      agentTranscript.replaceChildren(...items);
+    }
     """
-    require(not has_visible_agent_transcript(transcript_bad), "self-test: marker/dead transcript accepted")
-    require(has_visible_agent_transcript(transcript_good), "self-test: rendered transcript rejected")
+    transcript_html = '<ol id="agentTranscript" class="transcript"></ol>'
+    transcript_no_flow_bad = transcript_good.replace(
+        "resultLine.textContent = formatResult(entry.result);",
+        "formatResult(entry.result); resultLine.textContent = 'marker';",
+    )
+    transcript_post_marker_bad = transcript_good.replace(
+        'if (result.postActionCheck) { return `post-check: ${result.postActionCheck.reason || "ok"}`; }',
+        'if (result.postActionCheck) { const marker = "post-check:"; return result.type; }',
+    )
+    require(not has_visible_agent_transcript(transcript_bad, transcript_html), "self-test: marker/dead transcript accepted")
+    require(has_visible_agent_transcript(transcript_good, transcript_html), "self-test: rendered transcript rejected")
+    require(not has_visible_agent_transcript(transcript_no_flow_bad, transcript_html), "self-test: unused transcript formatter accepted")
+    require(not has_visible_agent_transcript(transcript_post_marker_bad, transcript_html), "self-test: post-check marker-only formatter accepted")
     print("PASS_TASK2_CONTRACT_HELPER_SELF_TESTS")
 
 
@@ -1281,6 +1785,7 @@ def main() -> None:
     shell_activity = (SRC / "ShellActivity.java").read_text(encoding="utf-8")
     shell_bridge = (SRC / "ShellBridge.java").read_text(encoding="utf-8")
     shell_ts = (ROOT / "apps" / "SmartisaxShell" / "assets-src" / "shell.ts").read_text(encoding="utf-8")
+    shell_html = (ROOT / "apps" / "SmartisaxShell" / "assets" / "shell" / "index.html").read_text(encoding="utf-8")
     shell_css = (ROOT / "apps" / "SmartisaxShell" / "assets" / "shell" / "shell.css").read_text(encoding="utf-8")
 
     require("static final int MAX_STEPS = 5" in runtime, "max step cap")
@@ -1363,7 +1868,8 @@ def main() -> None:
     )
     collect_contract_failure(
         "const LIFECYCLE_REFRESH_DEBOUNCE_MS = 250" in shell_ts
-        and debounce_scheduler,
+        and debounce_scheduler
+        and has_lifecycle_refresh_wiring(shell_ts),
         "250ms lifecycle refresh debounce",
         contract_failures,
     )
@@ -1380,7 +1886,8 @@ def main() -> None:
     collect_contract_failure(
         "const AGENT_POLL_INTERVAL_MS = 1_000" in shell_ts
         and "const PORTAL_POLL_INTERVAL_MS = 2_000" in shell_ts
-        and has_running_polling(shell_ts),
+        and has_running_polling(shell_ts)
+        and has_refresh_polling_rearm(shell_ts),
         "running-only Agent and Portal polling",
         contract_failures,
     )
@@ -1410,7 +1917,7 @@ def main() -> None:
         contract_failures,
     )
     collect_contract_failure(
-        has_visible_agent_transcript(shell_ts),
+        has_visible_agent_transcript(shell_ts, shell_html),
         "visible Agent step result transcript",
         contract_failures,
     )
