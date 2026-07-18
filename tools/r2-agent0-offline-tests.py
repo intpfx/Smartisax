@@ -16,6 +16,27 @@ def require(condition: bool, message: str) -> None:
         raise SystemExit(f"error: {message}")
 
 
+def collect_contract_failure(condition: bool, message: str, failures: list[str]) -> None:
+    if not condition:
+        failures.append(message)
+
+
+def require_contracts(failures: list[str]) -> None:
+    if failures:
+        raise SystemExit(
+            "error: v0.agent0.16 Shell regression contracts missing:\n"
+            + "\n".join(f"- {failure}" for failure in failures)
+        )
+
+
+def css_rule(css: str, selector: str) -> str:
+    start = css.find(selector)
+    if start < 0:
+        return ""
+    end = css.find("}", start)
+    return css[start : end + 1] if end >= 0 else css[start:]
+
+
 def extract_json_object(text: str) -> str:
     start = text.find("{")
     require(start >= 0, "missing json object")
@@ -74,7 +95,10 @@ def main() -> None:
     one_step = (SRC / "SmartisaxOneStepController.java").read_text(encoding="utf-8")
     accessibility = (SRC / "SmartisaxAccessibilityService.java").read_text(encoding="utf-8")
     input_controller = (SRC / "SmartisaxInputController.java").read_text(encoding="utf-8")
+    shell_activity = (SRC / "ShellActivity.java").read_text(encoding="utf-8")
+    shell_bridge = (SRC / "ShellBridge.java").read_text(encoding="utf-8")
     shell_ts = (ROOT / "apps" / "SmartisaxShell" / "assets-src" / "shell.ts").read_text(encoding="utf-8")
+    shell_css = (ROOT / "apps" / "SmartisaxShell" / "assets" / "shell" / "shell.css").read_text(encoding="utf-8")
 
     require("static final int MAX_STEPS = 5" in runtime, "max step cap")
     require("uploadsScreenOnlyAfterManualStart" in runtime, "manual screenshot policy marker")
@@ -145,7 +169,105 @@ def main() -> None:
     require("paused_provider_error" in runtime, "provider error transcript pause")
     require("provider_network_guard" in runtime, "provider network guard marker")
     require("providerRequestGuard" in runtime, "provider request guard policy marker")
-    require("formatResult" in shell_ts and "post-check:" in shell_ts, "visible Agent step result transcript")
+
+    contract_failures: list[str] = []
+    collect_contract_failure(
+        "protected void onResume()" in shell_activity
+        and "protected void onWindowFocusChanged(boolean hasFocus)" in shell_activity
+        and shell_activity.count("dispatchShellLifecycleEvent();") >= 2
+        and "if (hasFocus)" in shell_activity
+        and '"smartisax:resume"' in shell_activity
+        and "isShellUrl(webView.getUrl())" in shell_activity,
+        "Shell lifecycle resume event dispatch from Activity resume/window focus",
+        contract_failures,
+    )
+    collect_contract_failure(
+        "const LIFECYCLE_REFRESH_DEBOUNCE_MS = 250" in shell_ts
+        and "function scheduleStatusRefresh" in shell_ts
+        and "pendingStatusRefresh" in shell_ts,
+        "250ms lifecycle refresh debounce",
+        contract_failures,
+    )
+    collect_contract_failure(
+        "pendingStatusRefresh" in shell_ts
+        and "isBusy || isDockDragging()" in shell_ts
+        and "flushPendingStatusRefresh" in shell_ts,
+        "pending status refresh while busy or dragging",
+        contract_failures,
+    )
+    collect_contract_failure(
+        all(
+            marker in shell_ts
+            for marker in (
+                "function refreshThemeStatus",
+                "function refreshQuickToggleStatus",
+                "function refreshPortalStatus",
+                "function refreshAgentStatus",
+                "function refreshWirelessStatus",
+                "function statusChanged",
+            )
+        ),
+        "scoped structural-equality status rendering",
+        contract_failures,
+    )
+    collect_contract_failure(
+        "const AGENT_POLL_INTERVAL_MS = 1_000" in shell_ts
+        and "const PORTAL_POLL_INTERVAL_MS = 2_000" in shell_ts
+        and "agentStatus.running" in shell_ts
+        and "portalStatus.running" in shell_ts
+        and "startStatusPolling" in shell_ts,
+        "running-only Agent and Portal polling",
+        contract_failures,
+    )
+    collect_contract_failure(
+        'document.addEventListener("visibilitychange"' in shell_ts
+        and "document.hidden" in shell_ts
+        and "stopStatusPolling" in shell_ts
+        and "startStatusPolling" in shell_ts,
+        "hidden-page status timer suspension",
+        contract_failures,
+    )
+    collect_contract_failure(
+        "requestAnimationFrame" in shell_ts
+        and "cancelAnimationFrame" in shell_ts
+        and "dragAnimationFrame" in shell_ts
+        and "function scheduleDragUpdate" in shell_ts,
+        "RAF-batched Dock drag updates with cancellation",
+        contract_failures,
+    )
+    collect_contract_failure(
+        ".map-home.is-dragging .tool-dock" in shell_css
+        and '.map-home[data-dock-snap="expanded"] .tool-dock' in shell_css
+        and shell_css.count("backdrop-filter: none") >= 2,
+        "non-blurred Dock drag and expanded surfaces",
+        contract_failures,
+    )
+    brightness_label_rule = css_rule(shell_css, ".quick-brightness-label")
+    collect_contract_failure(
+        "grid-template-columns: max-content minmax(96px, 1fr) max-content" in shell_css
+        and "text-overflow" not in brightness_label_rule
+        and "overflow: hidden" not in brightness_label_rule
+        and "@media (max-width: 360px)" in shell_css
+        and "grid-template-columns: minmax(0, 1fr) max-content" in shell_css,
+        "unclipped brightness labels with narrow-width fallback",
+        contract_failures,
+    )
+    collect_contract_failure(
+        'putSettingBoth("torch_state"' not in shell_bridge
+        and "CameraManager.TorchCallback" in shell_bridge
+        and "onTorchModeChanged" in shell_bridge,
+        "Camera callback is the sole Smartisax flashlight state truth",
+        contract_failures,
+    )
+    collect_contract_failure(
+        "formatResult" in shell_ts
+        and "status.transcript" in shell_ts
+        and "post-check:" in shell_ts,
+        "visible Agent step result transcript",
+        contract_failures,
+    )
+    require_contracts(contract_failures)
+
     require("one_step(" in shell_ts and "one-step:" in shell_ts, "visible One Step transcript")
     require("click_node(" in shell_ts and "A11y" in shell_ts, "visible accessibility transcript/status")
     require("roots /" in shell_ts and "windows" in shell_ts, "visible accessibility window/root status")
