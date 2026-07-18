@@ -1,0 +1,55 @@
+# Smartisax Staged Bug Fix Implementation Plan
+
+**Goal:** Repair the live-proven Smartisax Shell status/UI defects, then gate a Keyguard null-guard patch and an optional zero-regression media extractor fallback as separately flashable candidates.
+
+**Baseline:** `v0.agent0.15-lock-screen-restore`, commit `cb958f9`, sparse SHA-256 `5c4500fb5c95092887b5621a451f0f6277902b64ad416d1474f6f5106f349649`.
+
+**Safety:** Never flash, reboot, erase `misc`, mutate `/data`, quarantine/restore the MOV, or run destructive cleanup without the exact confirmation phrase for that step. Every candidate must pass offline verification and `r2-live-flash-preflight.sh` before asking for confirmation.
+
+## Task 1: Preserve and document the exact live baseline
+
+- Keep the exact v0.13-v0.15 source/scripts/docs checkpoint in `cb958f9`.
+- Record the inherited baseline failure: `tools/r2-agent0-offline-tests.py` expects visible Agent transcript formatting removed by the earlier map-dock source. Do not misreport the baseline as fully green; repair it in Task 2.
+- Keep v0.15 and v0.4 rollback images local and hash-verified.
+- Use branch `codex/smartisax-bugfix-staged` in the isolated worktree.
+
+## Task 2: Add failing Shell regression tests
+
+- Extend the offline test suite before production edits.
+- Assert lifecycle event dispatch from `onResume()` and `onWindowFocusChanged(true)`, 250ms debouncing, pending refresh while busy/dragging, scoped change-only rendering, running-only Agent/Portal polling, hidden-page timer suspension, RAF drag batching/cancellation, non-blurred drag/expanded surfaces, unclipped brightness labels, removed Smartisax `torch_state` writes, and restored Agent transcript rendering.
+- Run the focused tests and capture the expected RED output against the baseline.
+
+## Task 3: Implement `v0.agent0.16-dock-status-stability`
+
+- Bump SmartisaxShell to `0.7.17` / versionCode `68`.
+- Dispatch internal `smartisax:resume` only for the local Shell URL from Activity resume/window-focus callbacks.
+- Split status refresh/render by theme, quick toggles, Portal, Agent, and Wireless ADB. Use structural equality to skip unchanged renders. Debounce lifecycle refresh by 250ms; defer during busy/drag and flush afterward.
+- Poll Agent every 1s only while running and Portal every 2s only while running; stop polling while hidden.
+- Restore visible Agent transcript rows, including step action/result/post-check evidence.
+- Use one `requestAnimationFrame` per drag frame and cancel it on finish/cancel. Disable backdrop blur during drag and expanded mode. Do not render statuses while dragging.
+- Use `max-content minmax(96px, 1fr) max-content` brightness columns with no label ellipsis and a narrow-width fallback that does not overflow.
+- Remove manual writes to `Settings.System/Global torch_state`; keep `CameraManager.TorchCallback` as Smartisax state truth.
+- Build APK, add agent0.16 build/verify/flash helpers from the v0.15 exact-current pattern, run offline verification and preflight, and stop before flash pending `确认刷入 v0.agent0.16-dock-status-stability B 槽`.
+
+## Task 4: Gate and implement the Keyguard patch
+
+- Start only after agent0.16 is flashed and live-accepted.
+- Build `v0.kg2-keyguard-noop-on-agent016` from the accepted `system_b`. The source Keyguard APK must hash to `a6d0763133926055d3703f4e9fcb7a2a0b7e73c88486e53e5f564bf906d7e051`.
+- Repack the original-cert shell with byte-identical ZIP entry contents, use shared-block held-inode replacement, fsck twice, and verify package/manifest/shared UID/cert/path/mode/owner/SELinux invariants.
+- Stop before no-op flash pending `确认刷入 v0.kg2-keyguard-noop-on-agent016 B 槽`.
+- Only after the no-op live gate passes, patch `KeyguardViewManager$4.onChange()` in `classes2.dex` with `if-eqz v1` before `setTorchState()`. No other entry may change.
+- Stop before behavior flash pending `确认刷入 v0.kg2-torch-observer-null-guard B 槽`; live acceptance includes locked/unlocked torch cycles, lock/unlock cycles, configured unlock methods, and crash-window inspection.
+
+## Task 5: Quarantine and optionally harden media extraction
+
+- Do not mutate the phone until `确认隔离 IMG_1107.MOV 到 Smartisax 回滚备份目录` is received.
+- Verify `/sdcard/Download/QuarkDownloads/IMG_1107.MOV` is exactly 4,918,342 bytes with SHA-256 `26668edca701334403dc19f377d811e8b2e4e4e1d375e8275635de8f6a667f7d`; copy to `/data/system/smartisax-media-quarantine/`, verify again, then remove it from the MediaStore-visible source path without deleting the backup.
+- After Keyguard acceptance, build `v0.media1-qcom-extractor-fallback`: retain the 32/64-bit QCOM plugin inodes/hashes as `libmmparserextractor.no`, remove public `libmmparserextractor.so` names, and leave `libmmparser_lite.so` untouched. Abort on link-space, extent, inode, fsck, manifest, or sparse-slice mismatch.
+- Stop before flash for a new exact confirmation. Restore the culprit for probing only after `确认临时恢复 IMG_1107.MOV 进行媒体解析测试`.
+- Ship the media candidate only if the fixed format corpus has zero regressions and no mediaserver PID reset/tombstone; otherwise roll back to the accepted Keyguard image and keep the file quarantined.
+
+## Task 6: Verification, documentation, and branch finish
+
+- For each candidate: build, semantic verification, fsck, hashes/manifests/lpdump, preflight, exact-confirmation flash, boot/root/slot/SELinux/package verification, feature tests, and rollback evidence.
+- Append every successful or failed experiment to `docs/hard-rom-ota-trust.md`; update current-state/index/README only after live acceptance.
+- Run full Shell tests/build, candidate verifier, `git diff --check`, whole-branch code review, and `superpowers:finishing-a-development-branch` before presenting branch integration options.

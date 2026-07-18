@@ -11,7 +11,7 @@
 *.p12
 *.keystore
 *.jks
-hard-rom/keys/
+hard-rom/keys
 hard-rom/build/trust-anchor/
 
 # Python/runtime caches
@@ -41,10 +41,10 @@ dist/
 apps/*/build/
 backups/
 data/
-hard-rom/build/
+hard-rom/build
 hard-rom/extracted/
 hard-rom/tools/
-hard-rom/work/
+hard-rom/work
 hard-rom/preflight/
 hard-rom/verify/live-after-flash/
 reports/
@@ -52,7 +52,7 @@ stock-ota/
 updates/*/payload/
 
 # Keep text evidence out of Git unless intentionally promoted into docs/research.
-hard-rom/inspect/
+hard-rom/inspect
 hard-rom/live-ota-logs/
 docs/session-handoff-*.md
 
