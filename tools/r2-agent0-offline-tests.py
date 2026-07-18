@@ -81,6 +81,156 @@ def extract_block_after(text: str, start: int) -> str:
     return text[opening + 1 : matching_brace(text, opening)]
 
 
+def matching_parenthesis(text: str, opening: int) -> int:
+    """Return the matching parenthesis while ignoring strings and comments."""
+    require(opening >= 0 and text[opening] == "(", "missing opening parenthesis")
+    depth = 0
+    quote = ""
+    escaped = False
+    line_comment = False
+    block_comment = False
+    index = opening
+    while index < len(text):
+        char = text[index]
+        following = text[index + 1] if index + 1 < len(text) else ""
+        if line_comment:
+            if char == "\n":
+                line_comment = False
+        elif block_comment:
+            if char == "*" and following == "/":
+                block_comment = False
+                index += 1
+        elif quote:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == quote:
+                quote = ""
+        elif char in {"'", '"', "`"}:
+            quote = char
+        elif char == "/" and following == "/":
+            line_comment = True
+            index += 1
+        elif char == "/" and following == "*":
+            block_comment = True
+            index += 1
+        elif char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+            if depth == 0:
+                return index
+        index += 1
+    raise SystemExit("error: unclosed source call")
+
+
+def call_arguments(text: str, call_name: str) -> list[tuple[int, str]]:
+    calls: list[tuple[int, str]] = []
+    for match in re.finditer(rf"\b{re.escape(call_name)}\s*\(", text):
+        opening = text.find("(", match.start())
+        closing = matching_parenthesis(text, opening)
+        calls.append((match.start(), text[opening + 1 : closing]))
+    return calls
+
+
+def split_call_arguments(arguments: str) -> list[str]:
+    """Split call arguments at top-level commas."""
+    parts: list[str] = []
+    start = 0
+    round_depth = 0
+    square_depth = 0
+    curly_depth = 0
+    quote = ""
+    escaped = False
+    index = 0
+    while index < len(arguments):
+        char = arguments[index]
+        if quote:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == quote:
+                quote = ""
+        elif char in {"'", '"', "`"}:
+            quote = char
+        elif char == "(":
+            round_depth += 1
+        elif char == ")":
+            round_depth -= 1
+        elif char == "[":
+            square_depth += 1
+        elif char == "]":
+            square_depth -= 1
+        elif char == "{":
+            curly_depth += 1
+        elif char == "}":
+            curly_depth -= 1
+        elif char == "," and round_depth == square_depth == curly_depth == 0:
+            parts.append(arguments[start:index].strip())
+            start = index + 1
+        index += 1
+    parts.append(arguments[start:].strip())
+    return parts
+
+
+def source_depth_at(text: str, position: int) -> int:
+    """Return curly-brace nesting depth at a source position."""
+    depth = 0
+    quote = ""
+    escaped = False
+    line_comment = False
+    block_comment = False
+    index = 0
+    while index < min(position, len(text)):
+        char = text[index]
+        following = text[index + 1] if index + 1 < len(text) else ""
+        if line_comment:
+            if char == "\n":
+                line_comment = False
+        elif block_comment:
+            if char == "*" and following == "/":
+                block_comment = False
+                index += 1
+        elif quote:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == quote:
+                quote = ""
+        elif char in {"'", '"', "`"}:
+            quote = char
+        elif char == "/" and following == "/":
+            line_comment = True
+            index += 1
+        elif char == "/" and following == "*":
+            block_comment = True
+            index += 1
+        elif char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+        index += 1
+    return depth
+
+
+def braced_if_blocks(text: str) -> list[tuple[str, str, int]]:
+    """Return (condition, body, start) for braced if statements."""
+    blocks: list[tuple[str, str, int]] = []
+    for match in re.finditer(r"\bif\s*\(", text):
+        condition_open = text.find("(", match.start())
+        condition_close = matching_parenthesis(text, condition_open)
+        block_open = condition_close + 1
+        while block_open < len(text) and text[block_open].isspace():
+            block_open += 1
+        if block_open < len(text) and text[block_open] == "{":
+            block_close = matching_brace(text, block_open)
+            blocks.append((text[condition_open + 1 : condition_close], text[block_open + 1 : block_close], match.start()))
+    return blocks
+
+
 def function_body(text: str, name: str) -> str:
     match = re.search(rf"\bfunction\s+{re.escape(name)}\s*\(", text)
     return extract_block_after(text, match.start()) if match else ""
@@ -91,12 +241,14 @@ def method_body(text: str, name: str) -> str:
     return extract_block_after(text, match.start()) if match else ""
 
 
-def event_listener_body(text: str, event_name: str) -> str:
-    match = re.search(
-        rf"(?:document|window)\.addEventListener\(\s*['\"]{re.escape(event_name)}['\"]",
-        text,
-    )
-    return extract_block_after(text, match.start()) if match else ""
+def event_listener_bodies(text: str, event_name: str) -> list[str]:
+    return [
+        extract_block_after(text, match.start())
+        for match in re.finditer(
+            rf"(?:document|window)\.addEventListener\(\s*['\"]{re.escape(event_name)}['\"]",
+            text,
+        )
+    ]
 
 
 def css_rules(css: str, selector: str) -> list[str]:
@@ -129,63 +281,189 @@ def css_media_blocks(css: str, query: str) -> list[str]:
         position = opening + 1
 
 
-def has_change_gate(body: str, render_name: str) -> bool:
-    """A status refresh must return before its renderer when equality holds."""
-    gate = re.search(r"if\s*\(\s*!\s*statusChanged\s*\([\s\S]*?\)\s*\)\s*\{?\s*return\s*;", body)
-    render = body.find(f"{render_name}(")
-    return bool(gate and render >= 0 and gate.start() < render)
+def has_change_gate(body: str, current_name: str, render_name: str) -> bool:
+    """Require a live, top-level next/gate/assign/render sequence."""
+    next_matches = [
+        match
+        for match in re.finditer(r"\b(?:const|let)\s+(next[A-Za-z_$\d]*)\s*=\s*[^;]*\([^;]*;", body)
+        if source_depth_at(body, match.start()) == 0
+    ]
+    renderer_calls = re.findall(r"\b(render[A-Za-z_$\d]*)\s*\(", body)
+    if renderer_calls != [render_name]:
+        return False
+    for next_match in next_matches:
+        next_name = next_match.group(1)
+        gate_pattern = re.compile(
+            rf"if\s*\(\s*!\s*statusChanged\s*\(\s*{re.escape(current_name)}\s*,\s*{re.escape(next_name)}\s*\)\s*\)"
+            r"\s*(?:\{\s*return\s*;\s*\}|return\s*;)"
+        )
+        assignment_pattern = re.compile(rf"\b{re.escape(current_name)}\s*=\s*{re.escape(next_name)}\s*;")
+        render_pattern = re.compile(rf"\b{re.escape(render_name)}\s*\(")
+        gates = [match for match in gate_pattern.finditer(body) if source_depth_at(body, match.start()) == 0]
+        assignments = [match for match in assignment_pattern.finditer(body) if source_depth_at(body, match.start()) == 0]
+        renders = [match for match in render_pattern.finditer(body) if source_depth_at(body, match.start()) == 0]
+        if any(
+            next_match.end() <= gate.start() < assignment.start() < render.start()
+            for gate in gates
+            for assignment in assignments
+            for render in renders
+        ):
+            return True
+    return False
 
 
 def has_scoped_change_only_rendering(shell_ts: str) -> bool:
     scopes = (
-        ("refreshThemeStatus", "renderThemeStatus"),
-        ("refreshQuickToggleStatus", "renderQuickToggleStatus"),
-        ("refreshPortalStatus", "renderPortal"),
-        ("refreshAgentStatus", "renderAgent"),
-        ("refreshWirelessStatus", "renderWirelessStatus"),
+        ("refreshThemeStatus", "themeMode", "renderThemeStatus"),
+        ("refreshQuickToggleStatus", "quickToggleStatus", "renderQuickToggleStatus"),
+        ("refreshPortalStatus", "portalStatus", "renderPortal"),
+        ("refreshAgentStatus", "agentStatus", "renderAgent"),
+        ("refreshWirelessStatus", "wirelessStatus", "renderWirelessStatus"),
     )
-    return all(has_change_gate(function_body(shell_ts, refresh), render) for refresh, render in scopes)
+    return all(has_change_gate(function_body(shell_ts, refresh), current, render) for refresh, current, render in scopes)
+
+
+def has_debounce_scheduler(shell_ts: str) -> bool:
+    scheduler = function_body(shell_ts, "scheduleStatusRefresh")
+    busy_branches = [
+        block
+        for condition, block, _ in braced_if_blocks(scheduler)
+        if "isBusy" in condition and "isDockDragging()" in condition
+    ]
+    busy_defer = any("pendingStatusRefresh = true" in block and "return;" in block for block in busy_branches)
+    timeout_assignments = list(
+        re.finditer(r"\b([A-Za-z_$][\w$]*)\s*=\s*(?:window\.)?setTimeout\s*\(", scheduler)
+    )
+    if not busy_defer or not timeout_assignments:
+        return False
+    for assignment in timeout_assignments:
+        opening = scheduler.find("(", assignment.start())
+        closing = matching_parenthesis(scheduler, opening)
+        arguments = scheduler[opening + 1 : closing]
+        parts = split_call_arguments(arguments)
+        if len(parts) != 2 or parts[1] != "LIFECYCLE_REFRESH_DEBOUNCE_MS":
+            continue
+        if "flushPendingStatusRefresh" not in parts[0]:
+            continue
+        remainder = scheduler[: assignment.start()] + scheduler[closing + 1 :]
+        if "flushPendingStatusRefresh" in remainder:
+            continue
+        return True
+    return False
+
+
+def has_deferred_refresh_completion(shell_ts: str) -> bool:
+    action = function_body(shell_ts, "runAction")
+    finish_drag = function_body(shell_ts, "finishDrag")
+    action_not_busy = action.find("isBusy = false")
+    action_controls = action.find("setBusy(false)")
+    action_flush = action.find("flushPendingStatusRefresh()")
+    drag_removed = finish_drag.find('classList.remove("is-dragging")')
+    drag_flush = finish_drag.find("flushPendingStatusRefresh()")
+    return (
+        0 <= action_not_busy < action_controls < action_flush
+        and 0 <= drag_removed < drag_flush
+    )
 
 
 def has_deferred_refresh_flow(shell_ts: str) -> bool:
-    scheduler = function_body(shell_ts, "scheduleStatusRefresh")
-    action = function_body(shell_ts, "runAction")
-    finish_drag = function_body(shell_ts, "finishDrag")
-    scheduled = (
-        "pendingStatusRefresh = true" in scheduler
-        and "setTimeout" in scheduler
-        and "LIFECYCLE_REFRESH_DEBOUNCE_MS" in scheduler
-    )
-    deferred = "isBusy || isDockDragging()" in scheduler and "flushPendingStatusRefresh" in scheduler
-    action_flush = action.find("flushPendingStatusRefresh()") > action.find("setBusy(false)") >= 0
-    drag_flush = finish_drag.find("flushPendingStatusRefresh()") > finish_drag.find("is-dragging\")") >= 0
-    return scheduled and deferred and action_flush and drag_flush
+    return has_debounce_scheduler(shell_ts) and has_deferred_refresh_completion(shell_ts)
 
 
 def has_running_polling(shell_ts: str) -> bool:
     start = function_body(shell_ts, "startStatusPolling")
     stop = function_body(shell_ts, "stopStatusPolling")
-    agent_guard = re.search(r"if\s*\(\s*agentStatus\.running\s*\)[\s\S]{0,240}?setInterval", start)
-    portal_guard = re.search(r"if\s*\(\s*portalStatus\.running\s*\)[\s\S]{0,240}?setInterval", start)
+    guarded_blocks = braced_if_blocks(start)
+
+    def guarded_interval(status_name: str, handle_name: str, interval_name: str) -> bool:
+        for condition, block, _ in guarded_blocks:
+            if f"{status_name}.running" not in condition:
+                continue
+            assignments = call_arguments(block, "setInterval") + call_arguments(block, "window.setInterval")
+            for call_start, arguments in assignments:
+                prefix = block[max(0, call_start - 80) : call_start]
+                parts = split_call_arguments(arguments)
+                exact_interval = len(parts) == 2 and parts[1] == interval_name
+                if re.search(rf"\b{re.escape(handle_name)}\s*=\s*(?:window\.)?$", prefix) and exact_interval:
+                    return True
+        return False
+
+    agent_guard = guarded_interval("agentStatus", "agentPollId", "AGENT_POLL_INTERVAL_MS")
+    portal_guard = guarded_interval("portalStatus", "portalPollId", "PORTAL_POLL_INTERVAL_MS")
     teardown = all(token in stop for token in ("clearInterval(agentPollId)", "clearInterval(portalPollId)"))
-    return bool(agent_guard and portal_guard and teardown)
+    return agent_guard and portal_guard and teardown
 
 
 def has_visibility_polling_wiring(shell_ts: str) -> bool:
-    visibility = event_listener_body(shell_ts, "visibilitychange")
-    hidden_stop = re.search(r"if\s*\(\s*document\.hidden\s*\)[\s\S]*?stopStatusPolling\s*\(", visibility)
-    visible_start = "startStatusPolling()" in visibility and "document.hidden" in visibility
-    return bool(hidden_stop and visible_start)
+    for visibility in event_listener_bodies(shell_ts, "visibilitychange"):
+        hidden_branches = [
+            block
+            for condition, block, _ in braced_if_blocks(visibility)
+            if re.fullmatch(r"\s*document\.hidden\s*", condition)
+        ]
+        if not hidden_branches:
+            continue
+        hidden = hidden_branches[0]
+        hidden_stops_and_returns = (
+            "stopStatusPolling()" in hidden
+            and "return;" in hidden
+            and "startStatusPolling()" not in hidden
+        )
+        branch_start = visibility.find(hidden)
+        branch_end = branch_start + len(hidden)
+        visible_starts = [
+            match
+            for match in re.finditer(r"\bstartStatusPolling\s*\(\s*\)", visibility)
+            if match.start() >= branch_end and source_depth_at(visibility, match.start()) == 0
+        ]
+        if hidden_stops_and_returns and visible_starts:
+            return True
+    return False
 
 
 def has_lifecycle_dispatch(shell_activity: str) -> bool:
     resume = method_body(shell_activity, "onResume")
     focus = method_body(shell_activity, "onWindowFocusChanged")
     dispatch = method_body(shell_activity, "dispatchShellLifecycleEvent")
-    focus_gate = re.search(r"if\s*\([^)]*hasFocus[^)]*\)[\s\S]*?dispatchShellLifecycleEvent\s*\(", focus)
-    dispatches_resume = "dispatchShellLifecycleEvent()" in resume
-    shell_only = '"smartisax:resume"' in dispatch and "isShellUrl(webView.getUrl())" in dispatch
-    return bool(dispatches_resume and focus_gate and shell_only)
+    resume_dispatches = [
+        match
+        for match in re.finditer(r"\bdispatchShellLifecycleEvent\s*\(\s*\)", resume)
+        if source_depth_at(resume, match.start()) == 0
+    ]
+    dispatches_resume = bool(resume_dispatches)
+    focus_branches = [
+        block
+        for condition, block, _ in braced_if_blocks(focus)
+        if re.fullmatch(r"\s*hasFocus\s*", condition)
+    ]
+    focus_dispatches = sum(
+        1
+        for block in focus_branches
+        for match in re.finditer(r"\bdispatchShellLifecycleEvent\s*\(\s*\)", block)
+        if source_depth_at(block, match.start()) == 0
+    )
+    focus_only = focus_dispatches > 0 and len(
+        re.findall(r"\bdispatchShellLifecycleEvent\s*\(\s*\)", focus)
+    ) == focus_dispatches
+
+    shell_guard_blocks = [
+        block
+        for condition, block, _ in braced_if_blocks(dispatch)
+        if "isShellUrl(webView.getUrl())" in re.sub(r"\s+", "", condition)
+        and "!isShellUrl" not in re.sub(r"\s+", "", condition)
+    ]
+    actual_js = "window.dispatchEvent(new Event('smartisax:resume'))"
+    guarded_post = False
+    for block in shell_guard_blocks:
+        for post_start, post_arguments in call_arguments(block, "webView.post"):
+            if (
+                source_depth_at(block, post_start) == 0
+                and "webView.evaluateJavascript" in post_arguments
+                and actual_js in post_arguments
+            ):
+                guarded_post = True
+                break
+    return dispatches_resume and focus_only and guarded_post
 
 
 def has_raf_drag_batching(shell_ts: str) -> bool:
@@ -194,8 +472,56 @@ def has_raf_drag_batching(shell_ts: str) -> bool:
     finish_drag = function_body(shell_ts, "finishDrag")
     pointer_finish = function_body(shell_ts, "finish")
     touch_finish = function_body(shell_ts, "touchFinish")
-    scheduled_update = "requestAnimationFrame" in scheduler and "updateDrag(" in scheduler
-    cancellation = "cancelAnimationFrame" in cancel and "dragAnimationFrame" in cancel
+    assignment = re.search(r"\bdragAnimationFrame\s*=\s*(?:window\.)?requestAnimationFrame\s*\(", scheduler)
+    scheduled_update = False
+    if assignment:
+        opening = scheduler.find("(", assignment.start())
+        closing = matching_parenthesis(scheduler, opening)
+        callback = scheduler[opening + 1 : closing]
+        cleared = callback.find("dragAnimationFrame = null")
+        update = re.search(r"\bupdateDrag\s*\(\s*([A-Za-z_$][\w$]*)\s*\)", callback)
+        pending_assignment = re.search(
+            r"\b(pendingDrag(?:ClientY|Coordinate))\s*=\s*[A-Za-z_$][\w$]*\s*;",
+            scheduler[: assignment.start()],
+        )
+        latest_coordinate = False
+        if pending_assignment and update:
+            pending_name = pending_assignment.group(1)
+            update_name = update.group(1)
+            latest_coordinate = update_name == pending_name or bool(
+                re.search(
+                    rf"\b(?:const|let)\s+{re.escape(update_name)}\s*=\s*{re.escape(pending_name)}\s*;",
+                    callback[: update.start()],
+                )
+            )
+        scheduled_update = bool(update and latest_coordinate and 0 <= cleared < update.start())
+    cancellation = False
+    for condition, block, _ in braced_if_blocks(cancel):
+        compact_condition = re.sub(r"\s+", "", condition)
+        handle_is_live = compact_condition in {
+            "dragAnimationFrame",
+            "dragAnimationFrame!==null",
+            "dragAnimationFrame!=null",
+        }
+        if not handle_is_live:
+            continue
+        cancel_call = block.find("cancelAnimationFrame(dragAnimationFrame)")
+        clear = block.find("dragAnimationFrame = null")
+        if 0 <= cancel_call < clear:
+            cancellation = True
+            break
+    if not cancellation:
+        null_return = any(
+            re.sub(r"\s+", "", condition) in {
+                "dragAnimationFrame===null",
+                "dragAnimationFrame==null",
+            }
+            and "return;" in block
+            for condition, block, _ in braced_if_blocks(cancel)
+        )
+        cancel_call = cancel.find("cancelAnimationFrame(dragAnimationFrame)")
+        clear = cancel.find("dragAnimationFrame = null")
+        cancellation = null_return and 0 <= cancel_call < clear
     completion = (
         "cancelPendingDragFrame()" in finish_drag
         and "finishDrag()" in pointer_finish
@@ -235,7 +561,6 @@ def has_camera_truth_only(shell_bridge: str) -> bool:
             source,
             flags=re.IGNORECASE,
         )
-        if "torch" in match.group(1).lower()
     )
     write_call = re.compile(r"\b(?:put|write|set|insert|update|save|store)[A-Za-z_$\d]*\s*\(", re.IGNORECASE)
     torch_write = False
@@ -254,76 +579,140 @@ def has_camera_truth_only(shell_bridge: str) -> bool:
     return not torch_write and callback_truth
 
 
+def has_visible_agent_transcript(shell_ts: str) -> bool:
+    body = function_body(shell_ts, "renderAgent")
+    if not body:
+        return False
+    readout_calls = [
+        arguments
+        for start, arguments in call_arguments(body, "renderReadout")
+        if source_depth_at(body, start) == 0 and "agentReadout" in arguments
+    ]
+    if not readout_calls:
+        return False
+    for arguments in readout_calls:
+        if "status.transcript" in arguments and ".map(" in arguments and "formatResult(" in arguments:
+            return True
+    transcript_aliases: list[str] = []
+    for match in re.finditer(r"\b(?:const|let)\s+([A-Za-z_$][\w$]*)\s*=\s*([^;]+);", body):
+        if source_depth_at(body, match.start()) != 0:
+            continue
+        value = match.group(2)
+        if "status.transcript" in value and ".map(" in value and "formatResult(" in value:
+            transcript_aliases.append(match.group(1))
+    return any(
+        re.search(rf"\b{re.escape(alias)}\b", arguments)
+        for alias in transcript_aliases
+        for arguments in readout_calls
+    )
+
+
 def run_contract_helper_self_tests() -> None:
-    scoped_bad = "".join(f"function {name}() {{ statusChanged(a, b); {render}(); }}" for name, render in (
-        ("refreshThemeStatus", "renderThemeStatus"), ("refreshQuickToggleStatus", "renderQuickToggleStatus"),
-        ("refreshPortalStatus", "renderPortal"), ("refreshAgentStatus", "renderAgent"),
-        ("refreshWirelessStatus", "renderWirelessStatus"),
-    ))
-    scoped_good = "".join(f"function {name}() {{ if (!statusChanged(a, b)) return; {render}(); }}" for name, render in (
-        ("refreshThemeStatus", "renderThemeStatus"), ("refreshQuickToggleStatus", "renderQuickToggleStatus"),
-        ("refreshPortalStatus", "renderPortal"), ("refreshAgentStatus", "renderAgent"),
-        ("refreshWirelessStatus", "renderWirelessStatus"),
-    ))
-    require(not has_scoped_change_only_rendering(scoped_bad), "self-test: marker-only scoped render accepted")
-    require(has_scoped_change_only_rendering(scoped_good), "self-test: gated scoped render rejected")
+    scopes = (
+        ("refreshThemeStatus", "themeMode", "renderThemeStatus"),
+        ("refreshQuickToggleStatus", "quickToggleStatus", "renderQuickToggleStatus"),
+        ("refreshPortalStatus", "portalStatus", "renderPortal"),
+        ("refreshAgentStatus", "agentStatus", "renderAgent"),
+        ("refreshWirelessStatus", "wirelessStatus", "renderWirelessStatus"),
+    )
+    scoped_bad = "".join(
+        f"function {name}() {{ const nextStatus = readStatus(); if (false) {{ if (!statusChanged({current}, nextStatus)) return; {current} = nextStatus; {render}(); }} }}"
+        for name, current, render in scopes
+    )
+    scoped_good = "".join(
+        f"function {name}() {{ const nextStatus = readStatus(); if (!statusChanged({current}, nextStatus)) return; {current} = nextStatus; {render}(); }}"
+        for name, current, render in scopes
+    )
+    require(not has_scoped_change_only_rendering(scoped_bad), "self-test: if(false) scoped render accepted")
+    require(has_scoped_change_only_rendering(scoped_good), "self-test: straight-line scoped render rejected")
 
     deferred_bad = """
-function scheduleStatusRefresh() { pendingStatusRefresh = true; }
-function runAction() { setBusy(false); }
-function finishDrag() { root.classList.remove("is-dragging"); }
-"""
+    const marker = "LIFECYCLE_REFRESH_DEBOUNCE_MS flushPendingStatusRefresh";
+    function scheduleStatusRefresh() { if (isBusy || isDockDragging()) { pendingStatusRefresh = true; return; } lifecycleRefreshTimer = setTimeout(() => {}, LIFECYCLE_REFRESH_DEBOUNCE_MS); flushPendingStatusRefresh(); }
+    function runAction() { isBusy = false; setBusy(false); flushPendingStatusRefresh(); }
+    function finishDrag() { root.classList.remove("is-dragging"); }
+    """
     deferred_good = """
-function scheduleStatusRefresh() { pendingStatusRefresh = true; if (isBusy || isDockDragging()) { return; } setTimeout(flushPendingStatusRefresh, LIFECYCLE_REFRESH_DEBOUNCE_MS); flushPendingStatusRefresh(); }
-function runAction() { setBusy(false); flushPendingStatusRefresh(); }
-function finishDrag() { root.classList.remove("is-dragging"); flushPendingStatusRefresh(); }
-"""
-    require(not has_deferred_refresh_flow(deferred_bad), "self-test: dead debounce markers accepted")
+    function scheduleStatusRefresh() { if (isBusy || isDockDragging()) { pendingStatusRefresh = true; return; } lifecycleRefreshTimer = setTimeout(() => { lifecycleRefreshTimer = null; flushPendingStatusRefresh(); }, LIFECYCLE_REFRESH_DEBOUNCE_MS); }
+    function runAction() { isBusy = false; setBusy(false); flushPendingStatusRefresh(); }
+    function finishDrag() { root.classList.remove("is-dragging"); flushPendingStatusRefresh(); }
+    """
+    require(not has_deferred_refresh_flow(deferred_bad), "self-test: empty timeout/immediate flush accepted")
     require(has_deferred_refresh_flow(deferred_good), "self-test: deferred refresh flow rejected")
 
+    deferred_order_bad = """
+    function scheduleStatusRefresh() { if (isBusy || isDockDragging()) { pendingStatusRefresh = true; return; } lifecycleRefreshTimer = setTimeout(flushPendingStatusRefresh, LIFECYCLE_REFRESH_DEBOUNCE_MS); }
+    function runAction() { flushPendingStatusRefresh(); isBusy = false; setBusy(false); }
+    function finishDrag() { flushPendingStatusRefresh(); root.classList.remove("is-dragging"); }
+    """
+    require(not has_deferred_refresh_flow(deferred_order_bad), "self-test: premature completion flush accepted")
+
+    deferred_busy_bad = """
+    function scheduleStatusRefresh() { if (isBusy || isDockDragging()) { return; } lifecycleRefreshTimer = setTimeout(flushPendingStatusRefresh, LIFECYCLE_REFRESH_DEBOUNCE_MS); }
+    function runAction() { isBusy = false; setBusy(false); flushPendingStatusRefresh(); }
+    function finishDrag() { root.classList.remove("is-dragging"); flushPendingStatusRefresh(); }
+    """
+    require(not has_deferred_refresh_flow(deferred_busy_bad), "self-test: busy/drag branch without pending state accepted")
+
+    deferred_unassigned_bad = """
+    function scheduleStatusRefresh() { if (isBusy || isDockDragging()) { pendingStatusRefresh = true; return; } setTimeout(flushPendingStatusRefresh, LIFECYCLE_REFRESH_DEBOUNCE_MS); }
+    function runAction() { isBusy = false; setBusy(false); flushPendingStatusRefresh(); }
+    function finishDrag() { root.classList.remove("is-dragging"); flushPendingStatusRefresh(); }
+    """
+    require(not has_deferred_refresh_flow(deferred_unassigned_bad), "self-test: unassigned debounce timer accepted")
+
     polling_bad = """
-function startStatusPolling() { agentStatus.running; portalStatus.running; setInterval(poll, 1000); }
-function stopStatusPolling() { clearInterval(agentPollId); }
-document.addEventListener("visibilitychange", () => { startStatusPolling(); });
-"""
+    function startStatusPolling() { if (agentStatus.running) { agentPollId = setInterval(pollAgent, 7); } if (portalStatus.running) { portalPollId = setInterval(pollPortal, 9); } }
+    function stopStatusPolling() { clearInterval(agentPollId); clearInterval(portalPollId); }
+    document.addEventListener("visibilitychange", () => { if (document.hidden) { stopStatusPolling(); startStatusPolling(); return; } startStatusPolling(); });
+    """
     polling_good = """
-function startStatusPolling() { if (agentStatus.running) { agentPollId = setInterval(pollAgent, 1000); } if (portalStatus.running) { portalPollId = setInterval(pollPortal, 2000); } }
-function stopStatusPolling() { clearInterval(agentPollId); clearInterval(portalPollId); }
-document.addEventListener("visibilitychange", () => { if (document.hidden) { stopStatusPolling(); } else { startStatusPolling(); } });
-"""
-    require(not (has_running_polling(polling_bad) and has_visibility_polling_wiring(polling_bad)), "self-test: unguarded polling accepted")
+    function startStatusPolling() { if (agentStatus.running) { agentPollId = setInterval(pollAgent, AGENT_POLL_INTERVAL_MS); } if (portalStatus.running) { portalPollId = setInterval(pollPortal, PORTAL_POLL_INTERVAL_MS); } }
+    function stopStatusPolling() { clearInterval(agentPollId); clearInterval(portalPollId); }
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) { pollHeading(); } });
+    document.addEventListener("visibilitychange", () => { if (document.hidden) { stopStatusPolling(); return; } startStatusPolling(); });
+    """
+    require(not has_running_polling(polling_bad), "self-test: 7ms/9ms polling accepted")
+    require(not has_visibility_polling_wiring(polling_bad), "self-test: hidden stop-then-start accepted")
     require(has_running_polling(polling_good) and has_visibility_polling_wiring(polling_good), "self-test: guarded polling rejected")
 
     lifecycle_bad = """
-void onResume() { dispatchShellLifecycleEvent(); }
-void onWindowFocusChanged(boolean hasFocus) { dispatchShellLifecycleEvent(); }
-void dispatchShellLifecycleEvent() { String marker = "smartisax:resume"; }
-"""
+    void onResume() { dispatchShellLifecycleEvent(); }
+    void onWindowFocusChanged(boolean hasFocus) { if (hasFocus) { dispatchShellLifecycleEvent(); } }
+    void dispatchShellLifecycleEvent() { if (isShellUrl(webView.getUrl())) { webView.post(() -> {}); String marker = "window.dispatchEvent(new Event('smartisax:resume')) evaluateJavascript"; } }
+    """
     lifecycle_good = """
-void onResume() { dispatchShellLifecycleEvent(); }
-void onWindowFocusChanged(boolean hasFocus) { if (hasFocus) { dispatchShellLifecycleEvent(); } }
-void dispatchShellLifecycleEvent() { if (isShellUrl(webView.getUrl())) { webView.evaluateJavascript("smartisax:resume", null); } }
-"""
-    require(not has_lifecycle_dispatch(lifecycle_bad), "self-test: unfocused lifecycle dispatch accepted")
-    require(has_lifecycle_dispatch(lifecycle_good), "self-test: focused lifecycle dispatch rejected")
+    void onResume() { dispatchShellLifecycleEvent(); }
+    void onWindowFocusChanged(boolean hasFocus) { if (hasFocus) { dispatchShellLifecycleEvent(); } }
+    void dispatchShellLifecycleEvent() { if (webView != null && isShellUrl(webView.getUrl())) { webView.post(() -> webView.evaluateJavascript("window.dispatchEvent(new Event('smartisax:resume'))", null)); } }
+    """
+    require(not has_lifecycle_dispatch(lifecycle_bad), "self-test: empty lifecycle post/string markers accepted")
+    require(has_lifecycle_dispatch(lifecycle_good), "self-test: runnable lifecycle dispatch rejected")
+
+    lifecycle_unfocused_bad = """
+    void onResume() { dispatchShellLifecycleEvent(); }
+    void onWindowFocusChanged(boolean hasFocus) { if (hasFocus) { recordFocus(); } dispatchShellLifecycleEvent(); }
+    void dispatchShellLifecycleEvent() { if (webView != null && isShellUrl(webView.getUrl())) { webView.post(() -> webView.evaluateJavascript("window.dispatchEvent(new Event('smartisax:resume'))", null)); } }
+    """
+    require(not has_lifecycle_dispatch(lifecycle_unfocused_bad), "self-test: unfocused lifecycle dispatch accepted")
 
     raf_bad = """
-function scheduleDragUpdate() { requestAnimationFrame(() => {}); }
-function cancelPendingDragFrame() { cancelAnimationFrame(dragAnimationFrame); }
-function finishDrag() {}
-function finish() { finishDrag(); }
-function touchFinish() { finishDrag(); }
-window.addEventListener("pointercancel", finish); window.addEventListener("touchcancel", touchFinish);
-"""
+    function scheduleDragUpdate(clientY) { pendingDragClientY = clientY; requestAnimationFrame(() => { dragAnimationFrame = null; updateDrag(pendingDragClientY); }); }
+    function cancelPendingDragFrame() { if (dragAnimationFrame !== null) { cancelAnimationFrame(dragAnimationFrame); dragAnimationFrame = null; } }
+    function finishDrag() { cancelPendingDragFrame(); }
+    function finish() { finishDrag(); }
+    function touchFinish() { finishDrag(); }
+    window.addEventListener("pointercancel", finish); window.addEventListener("touchcancel", touchFinish);
+    """
     raf_good = """
-function scheduleDragUpdate() { requestAnimationFrame(() => updateDrag(42)); }
-function cancelPendingDragFrame() { cancelAnimationFrame(dragAnimationFrame); }
-function finishDrag() { cancelPendingDragFrame(); }
-function finish() { finishDrag(); }
-function touchFinish() { finishDrag(); }
-window.addEventListener("pointercancel", finish); window.addEventListener("touchcancel", touchFinish);
-"""
-    require(not has_raf_drag_batching(raf_bad), "self-test: unused RAF callback accepted")
+    function scheduleDragUpdate(clientY) { pendingDragClientY = clientY; dragAnimationFrame = requestAnimationFrame(() => { dragAnimationFrame = null; updateDrag(pendingDragClientY); }); }
+    function cancelPendingDragFrame() { if (dragAnimationFrame !== null) { cancelAnimationFrame(dragAnimationFrame); dragAnimationFrame = null; } }
+    function finishDrag() { cancelPendingDragFrame(); }
+    function finish() { finishDrag(); }
+    function touchFinish() { finishDrag(); }
+    window.addEventListener("pointercancel", finish); window.addEventListener("touchcancel", touchFinish);
+    """
+    require(not has_raf_drag_batching(raf_bad), "self-test: unassigned RAF handle accepted")
     require(has_raf_drag_batching(raf_good), "self-test: RAF completion cancellation rejected")
 
     css_bad = """
@@ -344,11 +733,11 @@ window.addEventListener("pointercancel", finish); window.addEventListener("touch
     require(has_dock_css_contract(css_good) and has_brightness_css_contract(css_good), "self-test: scoped CSS contract rejected")
 
     torch_bad = """
-CameraManager.TorchCallback callback = new CameraManager.TorchCallback() {
-  void onTorchModeChanged(String id, boolean enabled) { torchEnabled = enabled; }
-};
-String TORCH_STATE_KEY = "torch_state";
-void update() { Settings.System.putInt(resolver, TORCH_STATE_KEY, 1); }
+    CameraManager.TorchCallback callback = new CameraManager.TorchCallback() {
+      void onTorchModeChanged(String id, boolean enabled) { torchEnabled = enabled; }
+    };
+    String key = "torch_state";
+    void update() { Settings.System.putInt(resolver, key, 1); }
 """
     torch_good = """
 CameraManager.TorchCallback callback = new CameraManager.TorchCallback() {
@@ -358,6 +747,16 @@ void update() { readSmartisanSetting("torch_state"); }
 """
     require(not has_camera_truth_only(torch_bad), "self-test: alternate torch_state write accepted")
     require(has_camera_truth_only(torch_good), "self-test: Camera callback truth rejected")
+
+    transcript_bad = """
+    const markers = "status.transcript formatResult renderReadout";
+    function renderAgent(status) { if (false) { renderReadout(agentReadout, status.transcript.map(formatResult)); } renderReadout(agentReadout, []); }
+    """
+    transcript_good = """
+    function renderAgent(status) { const transcriptRows = (status.transcript || []).map((entry) => formatResult(entry)); renderReadout(agentReadout, [{ key: "Transcript", value: transcriptRows.join("\\n") }]); }
+    """
+    require(not has_visible_agent_transcript(transcript_bad), "self-test: marker/dead transcript accepted")
+    require(has_visible_agent_transcript(transcript_good), "self-test: rendered transcript rejected")
     print("PASS_TASK2_CONTRACT_HELPER_SELF_TESTS")
 
 
@@ -494,6 +893,8 @@ def main() -> None:
     require("provider_network_guard" in runtime, "provider network guard marker")
     require("providerRequestGuard" in runtime, "provider request guard policy marker")
 
+    debounce_scheduler = has_debounce_scheduler(shell_ts)
+    deferred_completion = has_deferred_refresh_completion(shell_ts)
     contract_failures: list[str] = []
     collect_contract_failure(
         has_lifecycle_dispatch(shell_activity),
@@ -502,12 +903,12 @@ def main() -> None:
     )
     collect_contract_failure(
         "const LIFECYCLE_REFRESH_DEBOUNCE_MS = 250" in shell_ts
-        and has_deferred_refresh_flow(shell_ts),
+        and debounce_scheduler,
         "250ms lifecycle refresh debounce",
         contract_failures,
     )
     collect_contract_failure(
-        has_deferred_refresh_flow(shell_ts),
+        debounce_scheduler and deferred_completion,
         "pending status refresh while busy or dragging",
         contract_failures,
     )
@@ -549,9 +950,7 @@ def main() -> None:
         contract_failures,
     )
     collect_contract_failure(
-        "formatResult" in shell_ts
-        and "status.transcript" in shell_ts
-        and "post-check:" in shell_ts,
+        has_visible_agent_transcript(shell_ts),
         "visible Agent step result transcript",
         contract_failures,
     )
