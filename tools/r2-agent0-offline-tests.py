@@ -355,28 +355,11 @@ def callback_body(text: str, callback: str) -> str:
 
 
 def event_listener_callbacks(text: str, event_name: str) -> list[str]:
-    """Return live callback arguments for exact window/document listeners."""
-    def live_registration(position: int) -> bool:
-        masked = code_mask(text)
-        containing: list[tuple[int, int, int]] = []
-        for declaration in re.finditer(r"\bfunction\s+[A-Za-z_$][\w$]*\s*\(", masked):
-            opening = masked.find("{", declaration.start())
-            if opening < 0:
-                continue
-            closing = matching_brace(text, opening)
-            if opening < position < closing:
-                containing.append((closing - opening, opening, closing))
-        if not containing:
-            return source_depth_at(text, position) == 0 and not has_top_level_return_before(text, position)
-        _, opening, _ = min(containing)
-        body = text[opening + 1 :]
-        relative = position - opening - 1
-        return source_depth_at(body, relative) == 0 and not has_top_level_return_before(body, relative)
-
+    """Return callback arguments only for registrations executed at module load."""
     callbacks: list[str] = []
     for target in ("window.addEventListener", "document.addEventListener"):
         for start, arguments in call_arguments(text, target):
-            if not live_registration(start):
+            if source_depth_at(text, start) != 0 or has_top_level_return_before(text, start):
                 continue
             parts = split_call_arguments(arguments)
             if len(parts) >= 2 and parts[0].strip("'\"") == event_name:
@@ -408,6 +391,45 @@ def is_live_guard(condition: str) -> bool:
         marker in compact
         for marker in ("||true", "true||", "&&false", "false&&")
     ) and compact not in {"true", "false", "!false", "!!true"}
+
+
+def is_exact_busy_drag_condition(condition: str) -> bool:
+    """Accept only the intended busy-or-dragging predicate, with no escape hatch."""
+    return compact_code(condition) in {
+        "isBusy||isDockDragging()",
+        "isDockDragging()||isBusy",
+    }
+
+
+def has_leading_busy_drag_defer_guard(body: str) -> bool:
+    """Require each refresh entry point to defer before it reads or renders."""
+    for condition, branch, start in braced_if_blocks(body):
+        if (
+            source_depth_at(body, start) != 0
+            or compact_code(body[:start])
+            or not is_exact_busy_drag_condition(condition)
+            or has_top_level_return_before(body, start)
+        ):
+            continue
+        branch_masked = code_mask(branch)
+        pending = [
+            match
+            for match in re.finditer(r"\bpendingStatusRefresh\s*=\s*true\s*;", branch_masked)
+            if source_depth_at(branch, match.start()) == 0
+        ]
+        returns = [
+            match
+            for match in re.finditer(r"\breturn\s*;", branch_masked)
+            if source_depth_at(branch, match.start()) == 0
+        ]
+        if any(
+            pending_match.end() <= returned.start()
+            and not has_top_level_return_before(branch, pending_match.start())
+            for pending_match in pending
+            for returned in returns
+        ):
+            return True
+    return False
 
 
 def css_rules(css: str, selector: str) -> list[str]:
@@ -463,14 +485,48 @@ def effective_css(css: str, selector: str, width: int) -> dict[str, str]:
 
 
 def is_solid_css_color(value: str) -> bool:
-    compact = re.sub(r"\s+", "", value.lower())
-    if any(token in compact for token in ("rgba(", "hsla(", "transparent", "var(")):
+    normalized = re.sub(r"\s+", " ", value.strip().lower())
+    compact = normalized.replace(" ", "")
+    if compact in {"none", "transparent", "inherit", "initial", "unset", "revert", "revert-layer"}:
         return False
-    return bool(
-        re.fullmatch(r"#[0-9a-f]{3}(?:[0-9a-f]{3})?", compact)
-        or re.fullmatch(r"(?:rgb|hsl)\([^/]+\)", compact)
-        or re.fullmatch(r"[a-z]+", compact)
-    )
+    hexadecimal = re.fullmatch(r"#([0-9a-f]{3,8})", compact)
+    if hexadecimal:
+        digits = hexadecimal.group(1)
+        if len(digits) in {3, 6}:
+            return True
+        if len(digits) == 4:
+            return digits[-1] == "f"
+        if len(digits) == 8:
+            return digits[-2:] == "ff"
+        return False
+    functional = re.fullmatch(r"(rgba?|hsla?)\((.*)\)", normalized)
+    if functional:
+        name, arguments = functional.groups()
+        alpha: str | None = None
+        if "/" in arguments:
+            arguments, alpha = (part.strip() for part in arguments.rsplit("/", 1))
+        comma_separated = "," in arguments
+        components = [part.strip() for part in arguments.split("," if comma_separated else " ") if part.strip()]
+        if name in {"rgba", "hsla"} and alpha is None and comma_separated:
+            if len(components) != 4:
+                return False
+            alpha = components.pop()
+        if name in {"rgba", "hsla"} and alpha is None:
+            return False
+        if len(components) != 3:
+            return False
+        number = r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)"
+        if name.startswith("rgb"):
+            components_valid = all(re.fullmatch(rf"{number}%?", component) for component in components)
+        else:
+            components_valid = bool(
+                re.fullmatch(rf"{number}(?:deg|grad|rad|turn)?", components[0])
+                and re.fullmatch(rf"{number}%", components[1])
+                and re.fullmatch(rf"{number}%", components[2])
+            )
+        opaque_alpha = alpha is None or bool(re.fullmatch(r"(?:1(?:\.0*)?|100(?:\.0*)?%)", alpha))
+        return components_valid and opaque_alpha
+    return bool(re.fullmatch(r"var\(--[a-z0-9_-]*solid[a-z0-9_-]*(?:,[^)]+)?\)", compact))
 
 
 def has_change_gate(body: str, current_name: str, render_name: str) -> bool:
@@ -535,10 +591,13 @@ def has_scoped_change_only_rendering(shell_ts: str) -> bool:
         ("refreshAgentStatus", "agentStatus", "renderAgent"),
         ("refreshWirelessStatus", "wirelessStatus", "renderWirelessStatus"),
     )
-    return has_structural_status_changed(shell_ts) and all(
-        has_change_gate(function_body(shell_ts, refresh), current, render)
-        for refresh, current, render in scopes
-    )
+    if not has_structural_status_changed(shell_ts):
+        return False
+    for refresh, current, render in scopes:
+        body = function_body(shell_ts, refresh)
+        if not has_leading_busy_drag_defer_guard(body) or not has_change_gate(body, current, render):
+            return False
+    return True
 
 
 def has_debounce_scheduler(shell_ts: str) -> bool:
@@ -553,9 +612,8 @@ def has_debounce_scheduler(shell_ts: str) -> bool:
     busy_branches = [
         (block, start)
         for condition, block, start in braced_if_blocks(scheduler)
-        if "isBusy" in condition and "isDockDragging()" in condition
+        if is_exact_busy_drag_condition(condition)
         and source_depth_at(scheduler, start) == 0
-        and is_live_guard(condition)
         and not has_top_level_return_before(scheduler, start)
     ]
     busy_defer = False
@@ -668,7 +726,8 @@ def has_flush_pending_status_refresh(shell_ts: str) -> bool:
         or has_top_level_return_before(body, reset.start())
     ):
         return False
-    guarded = False
+    pending_guarded = False
+    busy_drag_guarded = False
     for condition, branch, branch_start in braced_if_blocks(body):
         compact_condition = compact_code(condition)
         branch_returns = [
@@ -681,14 +740,18 @@ def has_flush_pending_status_refresh(shell_ts: str) -> bool:
             and is_live_guard(condition)
             and "pendingStatusRefresh" in compact_condition
             and ("!pendingStatusRefresh" in compact_condition or "pendingStatusRefresh===false" in compact_condition)
-            and "isBusy" in compact_condition
-            and "isDockDragging()" in compact_condition
             and branch_returns
             and branch_start < reset.start()
         ):
-            guarded = True
-            break
-    if not guarded:
+            pending_guarded = True
+        if (
+            source_depth_at(body, branch_start) == 0
+            and is_exact_busy_drag_condition(condition)
+            and branch_returns
+            and branch_start < reset.start()
+        ):
+            busy_drag_guarded = True
+    if not pending_guarded or not busy_drag_guarded:
         return False
     calls: list[int] = []
     expected = (
@@ -1091,7 +1154,18 @@ def has_raf_drag_batching(shell_ts: str) -> bool:
         cancel_call = cancel.find("cancelAnimationFrame(dragAnimationFrame)")
         clear = cancel.find("dragAnimationFrame = null")
         cancellation = null_return and 0 <= cancel_call < clear
-    finish_cancels = len(live_top_level_calls(finish_drag, "cancelPendingDragFrame")) == 1
+    finish_cancel_calls = live_top_level_calls(finish_drag, "cancelPendingDragFrame")
+    finish_cancels = len(finish_cancel_calls) == 1
+    cancel_position = finish_cancel_calls[0][0] if finish_cancels else -1
+    finish_masked = code_mask(finish_drag)
+    read_or_snap_before_cancel = bool(
+        cancel_position >= 0
+        and re.search(
+            r"\bpendingDrag(?:ClientY|Coordinate)\b|\b(?:updateDrag|snap[A-Za-z_$\d]*)\s*\(",
+            finish_masked[:cancel_position],
+        )
+    )
+    finish_cancels_before_read_or_snap = finish_cancels and not read_or_snap_before_cancel
     pointer_finishes = len(live_top_level_calls(pointer_finish, "finishDrag")) == 1
     touch_finishes = len(live_top_level_calls(touch_finish, "finishDrag")) == 1
 
@@ -1145,8 +1219,15 @@ def has_raf_drag_batching(shell_ts: str) -> bool:
         listener_uses("pointermove")
         and listener_uses("touchmove")
     )
+    normal_wiring = listener_uses("pointerup", "finish") and listener_uses("touchend", "touchFinish")
     cancel_wiring = listener_uses("pointercancel", "finish") and listener_uses("touchcancel", "touchFinish")
-    completion = finish_cancels and pointer_finishes and touch_finishes and cancel_wiring
+    completion = (
+        finish_cancels_before_read_or_snap
+        and pointer_finishes
+        and touch_finishes
+        and normal_wiring
+        and cancel_wiring
+    )
     return single_frame_guard and pending_before_guard and scheduled_update and cancellation and moves and completion
 
 
@@ -1352,24 +1433,42 @@ def run_contract_helper_self_tests() -> None:
         "return JSON.stringify(left) !== JSON.stringify(right); }"
     )
     scoped_functions = "".join(
-        f"function {name}() {{ const nextStatus = readStatus(); if (!statusChanged({current}, nextStatus)) return; {current} = nextStatus; {render}(); }}"
+        f"function {name}() {{ if (isBusy || isDockDragging()) {{ pendingStatusRefresh = true; return; }} "
+        f"const nextStatus = readStatus(); if (!statusChanged({current}, nextStatus)) return; "
+        f"{current} = nextStatus; {render}(); }}"
         for name, current, render in scopes
     )
     scoped_bad = structural_status_changed + "".join(
-        f"function {name}() {{ const nextStatus = readStatus(); if (false) {{ if (!statusChanged({current}, nextStatus)) return; {current} = nextStatus; {render}(); }} }}"
+        f"function {name}() {{ if (isBusy || isDockDragging()) {{ pendingStatusRefresh = true; return; }} "
+        f"const nextStatus = readStatus(); if (false) {{ if (!statusChanged({current}, nextStatus)) return; {current} = nextStatus; {render}(); }} }}"
         for name, current, render in scopes
     )
     scoped_good = structural_status_changed + scoped_functions
     scoped_marker_bad = structural_status_changed + "".join(
-        f'function {name}() {{ const nextStatus = readStatus(); if (!statusChanged({current}, nextStatus)) return; {current} = nextStatus; const marker = "{render}()"; }}'
+        f'function {name}() {{ if (isBusy || isDockDragging()) {{ pendingStatusRefresh = true; return; }} '
+        f'const nextStatus = readStatus(); if (!statusChanged({current}, nextStatus)) return; {current} = nextStatus; const marker = "{render}()"; }}'
         for name, current, render in scopes
     )
     scoped_constant_true_bad = "function statusChanged(left, right) { return true; }" + scoped_functions
     scoped_constant_false_bad = "function statusChanged(left, right) { return false; }" + scoped_functions
     scoped_mutating_bad = "function statusChanged(left, right) { left = normalize(left); return JSON.stringify(left) !== JSON.stringify(right); }" + scoped_functions
     scoped_unreachable_bad = structural_status_changed + "".join(
-        f"function {name}() {{ const nextStatus = readStatus(); if (!statusChanged({current}, nextStatus)) return; {current} = nextStatus; return; {render}(); }}"
+        f"function {name}() {{ if (isBusy || isDockDragging()) {{ pendingStatusRefresh = true; return; }} "
+        f"const nextStatus = readStatus(); if (!statusChanged({current}, nextStatus)) return; {current} = nextStatus; return; {render}(); }}"
         for name, current, render in scopes
+    )
+    scoped_no_entry_guard_bad = structural_status_changed + "".join(
+        f"function {name}() {{ const nextStatus = readStatus(); if (!statusChanged({current}, nextStatus)) return; "
+        f"{current} = nextStatus; {render}(); }}"
+        for name, current, render in scopes
+    )
+    scoped_and_guard_bad = scoped_good.replace(
+        "if (isBusy || isDockDragging())",
+        "if (isBusy && isDockDragging())",
+    )
+    scoped_constant_guard_bad = scoped_good.replace(
+        "if (isBusy || isDockDragging())",
+        "if (isBusy || isDockDragging() || true)",
     )
     require(not has_scoped_change_only_rendering(scoped_bad), "self-test: if(false) scoped render accepted")
     require(not has_scoped_change_only_rendering(scoped_marker_bad), "self-test: renderer string marker accepted")
@@ -1377,6 +1476,9 @@ def run_contract_helper_self_tests() -> None:
     require(not has_scoped_change_only_rendering(scoped_constant_false_bad), "self-test: constant-false statusChanged accepted")
     require(not has_scoped_change_only_rendering(scoped_mutating_bad), "self-test: mutating statusChanged accepted")
     require(not has_scoped_change_only_rendering(scoped_unreachable_bad), "self-test: unreachable scoped renderer accepted")
+    require(not has_scoped_change_only_rendering(scoped_no_entry_guard_bad), "self-test: refresh entry without busy/drag defer guard accepted")
+    require(not has_scoped_change_only_rendering(scoped_and_guard_bad), "self-test: refresh entry busy-and-dragging guard accepted")
+    require(not has_scoped_change_only_rendering(scoped_constant_guard_bad), "self-test: refresh entry constant-true guard accepted")
     require(has_scoped_change_only_rendering(scoped_good), "self-test: straight-line scoped render rejected")
 
     deferred_bad = """
@@ -1387,7 +1489,7 @@ def run_contract_helper_self_tests() -> None:
     """
     deferred_good = """
     function scheduleStatusRefresh() { pendingStatusRefresh = true; if (isBusy || isDockDragging()) { return; } clearTimeout(lifecycleRefreshTimer); lifecycleRefreshTimer = setTimeout(() => { lifecycleRefreshTimer = null; flushPendingStatusRefresh(); }, LIFECYCLE_REFRESH_DEBOUNCE_MS); }
-    function flushPendingStatusRefresh() { if (!pendingStatusRefresh || isBusy || isDockDragging()) { return; } pendingStatusRefresh = false; refreshThemeStatus(); refreshQuickToggleStatus(); refreshPortalStatus(); refreshAgentStatus(); refreshWirelessStatus(); }
+    function flushPendingStatusRefresh() { if (!pendingStatusRefresh) { return; } if (isBusy || isDockDragging()) { return; } pendingStatusRefresh = false; refreshThemeStatus(); refreshQuickToggleStatus(); refreshPortalStatus(); refreshAgentStatus(); refreshWirelessStatus(); }
     function runAction() { isBusy = false; setBusy(false); flushPendingStatusRefresh(); }
     function finishDrag() { root.classList.remove("is-dragging"); flushPendingStatusRefresh(); }
     window.addEventListener("smartisax:resume", scheduleStatusRefresh);
@@ -1395,6 +1497,32 @@ def run_contract_helper_self_tests() -> None:
     """
     require(not has_deferred_refresh_flow(deferred_bad), "self-test: empty timeout/immediate flush accepted")
     require(has_deferred_refresh_flow(deferred_good), "self-test: deferred refresh flow rejected")
+
+    deferred_and_guard_bad = deferred_good.replace(
+        "if (isBusy || isDockDragging())",
+        "if (isBusy && isDockDragging())",
+    )
+    deferred_constant_guard_bad = deferred_good.replace(
+        "if (isBusy || isDockDragging())",
+        "if (isBusy || isDockDragging() || true)",
+    )
+    deferred_negated_guard_bad = deferred_good.replace(
+        "if (isBusy || isDockDragging())",
+        "if (!isBusy || !isDockDragging())",
+    )
+    deferred_schedule_and_bad = deferred_good.replace(
+        "pendingStatusRefresh = true; if (isBusy || isDockDragging())",
+        "pendingStatusRefresh = true; if (isBusy && isDockDragging())",
+    )
+    deferred_flush_and_bad = deferred_good.replace(
+        "if (!pendingStatusRefresh) { return; } if (isBusy || isDockDragging())",
+        "if (!pendingStatusRefresh) { return; } if (isBusy && isDockDragging())",
+    )
+    require(not has_deferred_refresh_flow(deferred_and_guard_bad), "self-test: busy-and-dragging deferred refresh guard accepted")
+    require(not has_deferred_refresh_flow(deferred_constant_guard_bad), "self-test: constant-true deferred refresh guard accepted")
+    require(not has_deferred_refresh_flow(deferred_negated_guard_bad), "self-test: negated deferred refresh guard accepted")
+    require(not has_deferred_refresh_flow(deferred_schedule_and_bad), "self-test: schedule busy-and-dragging guard accepted")
+    require(not has_deferred_refresh_flow(deferred_flush_and_bad), "self-test: flush busy-and-dragging guard accepted")
 
     deferred_order_bad = """
     function scheduleStatusRefresh() { if (isBusy || isDockDragging()) { pendingStatusRefresh = true; return; } clearTimeout(lifecycleRefreshTimer); lifecycleRefreshTimer = setTimeout(() => { lifecycleRefreshTimer = null; flushPendingStatusRefresh(); }, LIFECYCLE_REFRESH_DEBOUNCE_MS); }
@@ -1460,13 +1588,19 @@ def run_contract_helper_self_tests() -> None:
         'if (!document.hidden) { const marker = "scheduleStatusRefresh()"; }',
     )
     flush_unused_bad = deferred_good.replace(
-        'function flushPendingStatusRefresh() { if (!pendingStatusRefresh || isBusy || isDockDragging()) { return; } pendingStatusRefresh = false; refreshThemeStatus(); refreshQuickToggleStatus(); refreshPortalStatus(); refreshAgentStatus(); refreshWirelessStatus(); }',
+        'function flushPendingStatusRefresh() { if (!pendingStatusRefresh) { return; } if (isBusy || isDockDragging()) { return; } pendingStatusRefresh = false; refreshThemeStatus(); refreshQuickToggleStatus(); refreshPortalStatus(); refreshAgentStatus(); refreshWirelessStatus(); }',
         'function flushPendingStatusRefresh() { pendingStatusRefresh = false; } function unusedRefreshHelper() { refreshThemeStatus(); refreshQuickToggleStatus(); refreshPortalStatus(); refreshAgentStatus(); refreshWirelessStatus(); }',
     )
     flush_reset_bad = deferred_good.replace("pendingStatusRefresh = false;", "pendingStatusRefresh = true;", 1)
+    lifecycle_nested_bad = deferred_good.replace(
+        'window.addEventListener("smartisax:resume", scheduleStatusRefresh);\n    document.addEventListener("visibilitychange", () => { if (!document.hidden) { scheduleStatusRefresh(); } });',
+        'function neverCalled() { window.addEventListener("smartisax:resume", scheduleStatusRefresh); '
+        'document.addEventListener("visibilitychange", () => { if (!document.hidden) { scheduleStatusRefresh(); } }); }',
+    )
     require(has_lifecycle_refresh_wiring(deferred_good), "self-test: lifecycle refresh listener wiring rejected")
     require(not has_lifecycle_refresh_wiring(lifecycle_marker_bad), "self-test: lifecycle listener string marker accepted")
     require(not has_lifecycle_refresh_wiring(lifecycle_visible_bad), "self-test: visibility marker refresh accepted")
+    require(not has_lifecycle_refresh_wiring(lifecycle_nested_bad), "self-test: non-top-level lifecycle listeners accepted")
     require(not has_flush_pending_status_refresh(flush_unused_bad), "self-test: unused five-domain refresh helper accepted")
     require(not has_flush_pending_status_refresh(flush_reset_bad), "self-test: pending refresh reset omitted")
 
@@ -1580,50 +1714,55 @@ def run_contract_helper_self_tests() -> None:
     raf_bad = """
     function scheduleDragUpdate(clientY) { pendingDragClientY = clientY; requestAnimationFrame(() => { dragAnimationFrame = null; updateDrag(pendingDragClientY); }); }
     function cancelPendingDragFrame() { if (dragAnimationFrame !== null) { cancelAnimationFrame(dragAnimationFrame); dragAnimationFrame = null; } }
-    function finishDrag() { cancelPendingDragFrame(); }
+    function finishDrag() { cancelPendingDragFrame(); const finalY = pendingDragClientY; snapDock(finalY); }
     function move(event) { if (!dragging) return; scheduleDragUpdate(event.clientY); }
     function touchMove(event) { const touch = changedTouch(event); if (!touch) return; scheduleDragUpdate(touch.clientY); }
     function finish(event) { finishDrag(); }
     function touchFinish(event) { finishDrag(); }
     window.addEventListener("pointermove", move); window.addEventListener("touchmove", touchMove);
+    window.addEventListener("pointerup", finish); window.addEventListener("touchend", touchFinish);
     window.addEventListener("pointercancel", finish); window.addEventListener("touchcancel", touchFinish);
     """
     raf_good = """
     function scheduleDragUpdate(clientY) { pendingDragClientY = clientY; if (dragAnimationFrame !== null) { return; } dragAnimationFrame = requestAnimationFrame(() => { dragAnimationFrame = null; updateDrag(pendingDragClientY); }); }
     function cancelPendingDragFrame() { if (dragAnimationFrame !== null) { cancelAnimationFrame(dragAnimationFrame); dragAnimationFrame = null; } }
-    function finishDrag() { cancelPendingDragFrame(); }
+    function finishDrag() { cancelPendingDragFrame(); const finalY = pendingDragClientY; snapDock(finalY); }
     function move(event) { if (!dragging) return; scheduleDragUpdate(event.clientY); }
     function touchMove(event) { const touch = changedTouch(event); if (!touch) return; scheduleDragUpdate(touch.clientY); }
     function finish(event) { finishDrag(); }
     function touchFinish(event) { finishDrag(); }
     window.addEventListener("pointermove", move); window.addEventListener("touchmove", touchMove);
+    window.addEventListener("pointerup", finish); window.addEventListener("touchend", touchFinish);
     window.addEventListener("pointercancel", finish); window.addEventListener("touchcancel", touchFinish);
     """
     require(not has_raf_drag_batching(raf_bad), "self-test: unassigned RAF handle accepted")
     raf_each_move_bad = """
     function scheduleDragUpdate(clientY) { pendingDragClientY = clientY; dragAnimationFrame = requestAnimationFrame(() => { dragAnimationFrame = null; updateDrag(pendingDragClientY); }); }
     function cancelPendingDragFrame() { if (dragAnimationFrame !== null) { cancelAnimationFrame(dragAnimationFrame); dragAnimationFrame = null; } }
-    function finishDrag() { cancelPendingDragFrame(); }
+    function finishDrag() { cancelPendingDragFrame(); const finalY = pendingDragClientY; snapDock(finalY); }
     function finish() { finishDrag(); }
     function touchFinish() { finishDrag(); }
+    window.addEventListener("pointerup", finish); window.addEventListener("touchend", touchFinish);
     window.addEventListener("pointercancel", finish); window.addEventListener("touchcancel", touchFinish);
     """
     require(not has_raf_drag_batching(raf_each_move_bad), "self-test: per-move RAF scheduling accepted")
     raf_dead_guard_bad = """
     function scheduleDragUpdate(clientY) { pendingDragClientY = clientY; if (dragAnimationFrame !== null) { if (false) { return; } } dragAnimationFrame = requestAnimationFrame(() => { dragAnimationFrame = null; updateDrag(pendingDragClientY); }); }
     function cancelPendingDragFrame() { if (dragAnimationFrame !== null) { cancelAnimationFrame(dragAnimationFrame); dragAnimationFrame = null; } }
-    function finishDrag() { cancelPendingDragFrame(); }
+    function finishDrag() { cancelPendingDragFrame(); const finalY = pendingDragClientY; snapDock(finalY); }
     function finish() { finishDrag(); }
     function touchFinish() { finishDrag(); }
+    window.addEventListener("pointerup", finish); window.addEventListener("touchend", touchFinish);
     window.addEventListener("pointercancel", finish); window.addEventListener("touchcancel", touchFinish);
     """
     require(not has_raf_drag_batching(raf_dead_guard_bad), "self-test: dead RAF handle guard accepted")
     raf_unreachable_update_bad = """
     function scheduleDragUpdate(clientY) { pendingDragClientY = clientY; if (dragAnimationFrame !== null) { return; } dragAnimationFrame = requestAnimationFrame(() => { dragAnimationFrame = null; return; updateDrag(pendingDragClientY); }); }
     function cancelPendingDragFrame() { if (dragAnimationFrame !== null) { cancelAnimationFrame(dragAnimationFrame); dragAnimationFrame = null; } }
-    function finishDrag() { cancelPendingDragFrame(); }
+    function finishDrag() { cancelPendingDragFrame(); const finalY = pendingDragClientY; snapDock(finalY); }
     function finish() { finishDrag(); }
     function touchFinish() { finishDrag(); }
+    window.addEventListener("pointerup", finish); window.addEventListener("touchend", touchFinish);
     window.addEventListener("pointercancel", finish); window.addEventListener("touchcancel", touchFinish);
     """
     require(not has_raf_drag_batching(raf_unreachable_update_bad), "self-test: unreachable RAF update accepted")
@@ -1633,11 +1772,30 @@ def run_contract_helper_self_tests() -> None:
         "scheduleDragUpdate(event.clientY); updateDrag(event.clientY);",
     )
     raf_dead_finish_bad = raf_good.replace(
-        "function finishDrag() { cancelPendingDragFrame(); }",
-        "function finishDrag() { return; cancelPendingDragFrame(); }",
+        "function finishDrag() { cancelPendingDragFrame(); const finalY = pendingDragClientY; snapDock(finalY); }",
+        "function finishDrag() { return; cancelPendingDragFrame(); const finalY = pendingDragClientY; snapDock(finalY); }",
+    )
+    raf_missing_normal_bad = raf_good.replace(
+        'window.addEventListener("pointerup", finish); window.addEventListener("touchend", touchFinish);',
+        "",
+    )
+    raf_late_cancel_bad = raf_good.replace(
+        "function finishDrag() { cancelPendingDragFrame(); const finalY = pendingDragClientY; snapDock(finalY); }",
+        "function finishDrag() { const finalY = pendingDragClientY; snapDock(finalY); cancelPendingDragFrame(); }",
+    )
+    raf_nested_listeners_bad = raf_good.replace(
+        'window.addEventListener("pointermove", move); window.addEventListener("touchmove", touchMove);\n'
+        '    window.addEventListener("pointerup", finish); window.addEventListener("touchend", touchFinish);\n'
+        '    window.addEventListener("pointercancel", finish); window.addEventListener("touchcancel", touchFinish);',
+        'function neverCalled() { window.addEventListener("pointermove", move); window.addEventListener("touchmove", touchMove); '
+        'window.addEventListener("pointerup", finish); window.addEventListener("touchend", touchFinish); '
+        'window.addEventListener("pointercancel", finish); window.addEventListener("touchcancel", touchFinish); }',
     )
     require(not has_raf_drag_batching(raf_move_direct_bad), "self-test: move helper plus direct updateDrag accepted")
     require(not has_raf_drag_batching(raf_dead_finish_bad), "self-test: unreachable drag cancellation accepted")
+    require(not has_raf_drag_batching(raf_missing_normal_bad), "self-test: drag cancellation without normal completion wiring accepted")
+    require(not has_raf_drag_batching(raf_late_cancel_bad), "self-test: finishDrag reads/snaps before cancelling RAF accepted")
+    require(not has_raf_drag_batching(raf_nested_listeners_bad), "self-test: non-top-level drag listeners accepted")
 
     css_bad = """
 .map-home.is-dragging .tool-dock { transition: none; }
@@ -1666,6 +1824,33 @@ def run_contract_helper_self_tests() -> None:
     css_overflow_bad = css_good.replace("white-space: nowrap; min-width: 0;", "white-space: nowrap; min-width: 500px; overflow: hidden; text-overflow: ellipsis;")
     require(not has_dock_css_contract(css_alpha_bad), "self-test: translucent themed Dock background accepted")
     require(not has_brightness_css_contract(css_overflow_bad), "self-test: deterministic width overflow contract accepted")
+    for solid_color in (
+        "#f7f7f7",
+        "#ffff",
+        "#f7f7f7ff",
+        "rgb(247, 247, 247)",
+        "rgb(247 247 247)",
+        "rgba(247, 247, 247, 1)",
+        "rgba(247 247 247 / 100%)",
+        "hsl(120 10% 90%)",
+        "hsla(120, 10%, 90%, 100%)",
+        "var(--dock-solid-background)",
+    ):
+        require(is_solid_css_color(solid_color), f"self-test: valid solid color rejected: {solid_color}")
+    for non_solid_color in (
+        "none",
+        "transparent",
+        "inherit",
+        "initial",
+        "unset",
+        "revert",
+        "rgba(247, 247, 247, 0.8)",
+        "rgba(247 247 247)",
+        "rgb(not-a-color)",
+        "#f7f7f780",
+        "var(--dock-background)",
+    ):
+        require(not is_solid_css_color(non_solid_color), f"self-test: non-solid color accepted: {non_solid_color}")
 
     torch_bad = """
     CameraManager.TorchCallback callback = new CameraManager.TorchCallback() {
