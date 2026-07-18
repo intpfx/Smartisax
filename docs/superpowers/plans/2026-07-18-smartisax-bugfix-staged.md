@@ -30,6 +30,7 @@
 - Use `max-content minmax(96px, 1fr) max-content` brightness columns with no label ellipsis and a narrow-width fallback that does not overflow.
 - Remove manual writes to `Settings.System/Global torch_state`; keep `CameraManager.TorchCallback` as Smartisax state truth.
 - Build APK, add agent0.16 build/verify/flash helpers from the v0.15 exact-current pattern, run offline verification and preflight, and stop before flash pending `确认刷入 v0.agent0.16-dock-status-stability B 槽`.
+- Live acceptance found that a normal Portal Disable was encoded as `error=stopped` and rendered as Error. Keep the flashed v0.agent0.16 as an unaccepted test build, fix the source classification with a failing regression test, and rebuild `v0.agent0.16.1-portal-stop-status` as SmartisaxShell `0.7.18` / versionCode `69`. Do not reflash without `确认刷入 v0.agent0.16.1-portal-stop-status B 槽`; do not begin Task 4 before this corrective candidate is live-accepted.
 
 ## Task 4: Gate and implement the Keyguard patch
 

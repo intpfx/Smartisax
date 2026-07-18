@@ -46036,3 +46036,162 @@ Evidence:
     `hard-rom/inspect/v0.agent0.16-dock-status-stability/verify-v0.agent0.16-dock-status-stability-offline-image-20260718-184433.txt`
   - Final read-only preflight:
     `hard-rom/inspect/v0.agent0.16-dock-status-stability/preflight-v0.agent0.16-dock-status-stability-20260718-184649.txt`
+
+### 2026-07-18: v0.agent0.16 Confirmed B-Slot Flash and Live Acceptance Failure
+
+Confirmed flash:
+  The exact confirmation
+  `确认刷入 v0.agent0.16-dock-status-stability B 槽` was received. The guarded
+  helper re-ran the final preflight, asserted fastboot `current-slot=b`,
+  `unlocked=yes`, and `is-userspace=no`, wrote all 9 sparse chunks, erased
+  `misc`, rebooted, and returned `PASS_FLASH_V0AGENT016_DOCK_STATUS_STABILITY`.
+  The device booted with `sys.boot_completed=1`, slot `_b`, boot animation
+  stopped, verified boot orange, root uid 0, and SELinux Enforcing. The live
+  `/system/priv-app/SmartisaxShell/SmartisaxShell.apk` matched sha256
+  `97175d9adefccb9322f4834a5b0131767345711565ef14251cf2294d3bf4e1a1`
+  and reported `0.7.17/versionCode 68`.
+
+Live results that passed:
+
+  - At the live 400 dpi override, the WebView width was 432 CSS px and both
+    `Brightness` and `Auto Brightness` were complete without horizontal
+    clipping. The 360/412 CSS px cases remain offline-contract evidence only;
+    changing the live density was not authorized by a separate device-write
+    confirmation.
+  - The exact acceptance run completed 20 total collapsed/half/expanded Dock
+    drags. The only two `slow_issue_draw_command` durations were 243.855 ms and
+    226.335 ms, so the specified `<250 ms` and `<1 s` gates passed. A separate
+    over-spec 20-full-cycle stress run recorded three 250-407 ms events and no
+    event at or above 1 second; that stress run is retained as diagnostic data,
+    not substituted for the exact acceptance gate.
+  - Returning from Android Settings focused the existing ShellActivity and the
+    DOM snapshot was taken 0.850 seconds after Back. The selected Agent config
+    remained Auto, selected provider MiMo Vision, and the lifecycle/status
+    snapshot refreshed without a manual Refresh.
+  - Portal started and became Running within the polling window. The live LAN
+    endpoint `http://device.invalid:37601/` returned HTTP 200 with 1.143633 s
+    connect and 1.172879 s total time.
+  - The Mock Agent visibly entered Running, completed its wait/finish plan, and
+    rendered Complete plus transcript evidence. The persisted provider was
+    restored to Auto after the test.
+  - The final current-device verifier again returned
+    `PASS_READ_ONLY_V0AGENT016_DOCK_STATUS_STABILITY`. The post-test logcat
+    query found no FATAL EXCEPTION, ANR, Keyguard observer NPE, tombstone,
+    Scudo, or `slow_issue_draw_command` record in the final window.
+
+Acceptance failure:
+  A normal Portal Disable stopped `DevicePortalService`, but the service wrote
+  `PortalSnapshot.stopped("stopped")`. Because the snapshot field is named
+  `error`, the Shell rendered the expected stopped terminal state as
+  `STATUS=Error` and `ERROR=stopped`. The result reproduced both after a root
+  stop used to exercise polling and after the real Portal Disable button. The
+  Portal polling transition itself worked, and Auto Start was restored to Off,
+  but the status semantics failed the Stage 1 acceptance contract.
+
+Status:
+  The flashed v0.agent0.16 remains booted and healthy as a test build, but it
+  is not the accepted Stage 1 release. Do not start the Keyguard no-op/signing
+  gate from this image. A separately versioned correction is required and must
+  receive its own exact flash confirmation.
+
+Evidence:
+
+  - Flash:
+    `hard-rom/inspect/v0.agent0.16-dock-status-stability/flash-v0.agent0.16-dock-status-stability-20260718-190948.txt`
+  - Boot wait:
+    `hard-rom/inspect/v0.agent0.16-dock-status-stability/boot-wait-v0.agent0.16-dock-status-stability-20260718-190948.txt`
+  - First post-boot verifier:
+    `hard-rom/inspect/v0.agent0.16-dock-status-stability/verify-v0.agent0.16-dock-status-stability-device-read-only-20260718-191455.txt`
+  - Exact 20-drag log:
+    `hard-rom/inspect/v0.agent0.16-dock-status-stability/live-acceptance-20260718-1915/dock-acceptance-20-logcat.txt`
+  - Exact 20-drag final screenshot:
+    `hard-rom/inspect/v0.agent0.16-dock-status-stability/live-acceptance-20260718-1915/dock-acceptance-20-final-half.png`
+  - Portal live and stopped snapshots:
+    `hard-rom/inspect/v0.agent0.16-dock-status-stability/live-acceptance-20260718-1915/portal-running.xml`
+    and
+    `hard-rom/inspect/v0.agent0.16-dock-status-stability/live-acceptance-20260718-1915/portal-disabled-autoff.xml`
+    plus the restored Auto Start Off state in
+    `hard-rom/inspect/v0.agent0.16-dock-status-stability/live-acceptance-20260718-1915/portal-autoff-restored.xml`
+  - Agent running/completed evidence:
+    `hard-rom/inspect/v0.agent0.16-dock-status-stability/live-acceptance-20260718-1915/agent-running.png`
+    and
+    `hard-rom/inspect/v0.agent0.16-dock-status-stability/live-acceptance-20260718-1915/agent-completed-after-poll.xml`
+  - Resume snapshot and log:
+    `hard-rom/inspect/v0.agent0.16-dock-status-stability/live-acceptance-20260718-1915/resume-after-settings.xml`
+    and
+    `hard-rom/inspect/v0.agent0.16-dock-status-stability/live-acceptance-20260718-1915/resume-after-settings-logcat.txt`
+  - Final current-device verifier:
+    `hard-rom/inspect/v0.agent0.16-dock-status-stability/verify-v0.agent0.16-dock-status-stability-device-read-only-20260718-201019.txt`
+
+### 2026-07-18: v0.agent0.16.1 Portal Normal-Stop Status Correction (Offline/Preflight Only)
+
+Regression and minimal fix:
+  The offline test suite first gained a contract requiring the normal
+  `stopPortal()` path not to publish an error. It failed against v0.agent0.16
+  with `error: normal Portal disable must not publish an error`. The production
+  change is one classification correction:
+  `PortalSnapshot.stopped("stopped")` became `PortalSnapshot.stopped("")`.
+  Startup failures such as `no_wlan_ipv4` and server start errors still retain
+  their error values. The test then passed. A second regression contract now
+  requires the Settings version readout to equal AndroidManifest. It caught an
+  initial `0.7.17/68` stale readout after the manifest bump; the readout was
+  corrected before the final rebuild.
+
+Candidate identity:
+  The corrective candidate is `v0.agent0.16.1-portal-stop-status`, Smartisax
+  `0.7.18/versionCode 69`. It was rebuilt from the last live-accepted
+  `v0.agent0.15-lock-screen-restore` sparse/system_b, not from the failed
+  v0.agent0.16 acceptance image. It includes the complete v0.agent0.16 Shell
+  behavior plus the normal-stop correction.
+
+Final artifacts:
+
+  - SmartisaxShell APK sha256
+    `328ba67a238131bb22fa01521206df589fd86459e976735214b3b3e6ddd488a2`
+  - system_b sha256
+    `177213addb030991a199cc1e1a3e143bc908c842aec8ac3dcfc478bd3ef71902`
+  - sparse super sha256
+    `cd917ecce2f03a453f963d35ddaff03a79497e0e226bae7a736473a8625c4d74`
+  - expanded raw super sha256
+    `05df1cc53e5fc87d4c073dcc0d3dcc0e1dcd095387043314e4370ecd029ccea3`
+  - raw system_b slice sha256
+    `177213addb030991a199cc1e1a3e143bc908c842aec8ac3dcfc478bd3ef71902`
+  - lpdump slot 0 sha256
+    `917f21938a2b4fe642a7b07f454115b72448f02979aeaca94714f02125530cf8`
+  - lpdump slot 1 sha256
+    `7d754c174a148afb79e2593b47ba3e5c3aeae1e03e9b2bc75a93cc45a31f47d7`
+
+Verification:
+  `tools/r2-agent0-offline-tests.py` passes. The final build returned
+  `PASS_BUILD_V0AGENT0161_PORTAL_STOP_STATUS` and
+  `PASS_LAYOUT_V0AGENT0161_PORTAL_STOP_STATUS`. The offline verifier returned
+  `PASS_OFFLINE_IMAGE_V0AGENT0161_PORTAL_STOP_STATUS` after fixed APK/signer,
+  fsck, AVB/FEC, retained payload, sparse slice, raw super, reproducible
+  lpdump, and v0.agent0.16 semantic checks. The first verifier attempt that
+  caught the stale Settings version is retained as a failed experiment; it did
+  not produce a PASS marker. The exact candidate preflight then hash-verified
+  both candidate and v0.4 rollback and observed the live v0.agent0.16 test
+  device on slot B with root and SELinux Enforcing.
+
+Flash boundary:
+  This corrective candidate has not been flashed. The earlier confirmation for
+  v0.agent0.16 does not authorize this different hash/version. The only valid
+  next confirmation is:
+
+  `确认刷入 v0.agent0.16.1-portal-stop-status B 槽`
+
+  Do not begin the Keyguard stage until this candidate is flashed and the full
+  Stage 1 live acceptance is repeated successfully.
+
+Evidence:
+
+  - Final build:
+    `hard-rom/inspect/v0.agent0.16.1-portal-stop-status/build-v0.agent0.16.1-portal-stop-status-20260718-195930.txt`
+  - Final layout:
+    `hard-rom/inspect/v0.agent0.16.1-portal-stop-status/layout-v0.agent0.16.1-portal-stop-status-20260718-200540.txt`
+  - Failed stale-version verifier:
+    `hard-rom/inspect/v0.agent0.16.1-portal-stop-status/verify-v0.agent0.16.1-portal-stop-status-offline-image-20260718-195721.txt`
+  - Final offline verifier:
+    `hard-rom/inspect/v0.agent0.16.1-portal-stop-status/verify-v0.agent0.16.1-portal-stop-status-offline-image-20260718-200711.txt`
+  - Final read-only preflight:
+    `hard-rom/inspect/v0.agent0.16.1-portal-stop-status/preflight-v0.agent0.16.1-portal-stop-status-20260718-201201.txt`
