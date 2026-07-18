@@ -411,3 +411,8 @@ Generated navigation for `docs/hard-rom-ota-trust.md`. The evidence log remains 
     - L45044: 2026-07-01: Local Space Recovery And v0.agent0.10 Finish Target Candidate PASS
     - L45164: 2026-07-02: v0.agent0.10 Finish Target B-slot Live Read-only PASS, Settings Task Blocked By Network
     - L45251: 2026-07-02: v0.agent0.10 Settings Task PASS After Network And Keyguard Normalization
+    - L45327: 2026-07-06: v0.agent0.11 Map Home Native Heading Candidate Prepared
+    - L45410: 2026-07-07: v0.agent0.12 Dock Settings Polish Candidate Prepared
+    - L45494: 2026-07-07: v0.agent0.13 Dock Quick Toggles Candidate Prepared
+    - L45609: 2026-07-07: v0.agent0.14 Dock Quick Toggles Scroll Repair Live PASS
+    - L45708: 2026-07-07: v0.agent0.15 Lock Screen Restore B-slot Live PASS

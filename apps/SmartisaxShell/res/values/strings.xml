@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Smartisax</string>
+    <string name="quick_notification_channel">Smartisax 快捷开关</string>
+    <string name="quick_keep_screen_on_title">屏幕常亮已开启</string>
+    <string name="quick_keep_screen_on_text">在 Dock 中关闭屏幕常亮可恢复自动熄屏。</string>
+    <string name="quick_reading_mode_title">阅读模式已开启</string>
+    <string name="quick_reading_mode_text">在 Dock 中关闭阅读模式可恢复正常显示。</string>
 </resources>

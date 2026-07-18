@@ -567,7 +567,7 @@ public final class DevicePortalService extends Service {
             json.put("webrtcCodecPolicy", "latency-first-modern-fallback");
             json.put("webrtcCodecFallback", "H264");
             json.put("portalFrameBox", "visible-screenbox-stable-phone-aspect");
-            json.put("portalDisplayWakeGuard", "webrtc-session-screen-wake-lock+activity-keep-screen-on");
+            json.put("portalDisplayWakeGuard", "webrtc-session-screen-wake-lock");
             json.put("webrtcDefault", true);
             json.put("webrtcRuntimeTuning", true);
             json.put("webrtcBitratePolicy", "runtime-tuning");
@@ -698,7 +698,7 @@ public final class DevicePortalService extends Service {
             preferred.put("defaultTransport", "WebRTC");
             preferred.put("webCodecs", "optional-secure-context-diagnostic");
             preferred.put("reason", "portal6g_rvfc_media_tail");
-            preferred.put("displayWakeGuard", "webrtc-session-screen-wake-lock+activity-keep-screen-on");
+            preferred.put("displayWakeGuard", "webrtc-session-screen-wake-lock");
             preferred.put("displayWakeGuardReason", "portal6d_display_wake_guard");
             preferred.put("accessControl", "bearer-token-pair-code-rotation");
             json.put("preferred", preferred);

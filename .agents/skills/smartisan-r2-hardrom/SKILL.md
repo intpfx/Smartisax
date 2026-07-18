@@ -43,7 +43,89 @@ rollback local: v0.4 hard debloat
   hard-rom/build/super-otatrust-v0.4-debloat-exact-current.sparse.img
   sha256: 313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5
 
-current live Smartisax dock/settings line: v0.agent0.12-dock-settings-polish
+current live Smartisax lock-screen restore line: v0.agent0.15-lock-screen-restore
+  flashed to B slot after exact confirmation and read-only verified. It updates
+  Smartisax to v0.7.16/versionCode 67 on top of live/read-only v0.agent0.14, removes
+  ShellActivity's unconditional KEEP_SCREEN_ON/TURN_SCREEN_ON/setTurnScreenOn
+  behavior so the Home shell no longer fights normal lock/sleep, narrows Portal
+  display wake reporting to the real WebRTC session wake lock, and schedules
+  Dock `一键锁屏` through the stock Smartisan `PowerManager.goToSleep(..., 8,
+  0)` path with power-key fallback only on native failure. Hashes:
+  Smartisax APK
+  `3ea6ad103e9ac48f38d9305a40e5566d223ed245df5e175943b323041f29c515`,
+  system_b `64e2ffe273caa585e1c8713a4f028f3d9976ce9224b0ed2340797fe7538acfc9`,
+  sparse `5c4500fb5c95092887b5621a451f0f6277902b64ad416d1474f6f5106f349649`.
+  Results: `PASS_BUILD_V0AGENT015_LOCK_SCREEN_RESTORE`,
+  `PASS_OFFLINE_IMAGE_V0AGENT015_LOCK_SCREEN_RESTORE`,
+  `PASS_FLASH_V0AGENT015_LOCK_SCREEN_RESTORE`, and
+  `PASS_READ_ONLY_V0AGENT015_LOCK_SCREEN_RESTORE`. Post-flash display proof:
+  device can enter `mWakefulness=Asleep` / `Display Power: state=OFF` with
+  `mStayOnAlltimeSetting=0`, then wake back to Smartisax Shell with display ON.
+  Evidence:
+  `hard-rom/inspect/v0.agent0.15-lock-screen-restore/build-v0.agent0.15-lock-screen-restore-20260707-155223.txt`
+  `hard-rom/inspect/v0.agent0.15-lock-screen-restore/verify-v0.agent0.15-lock-screen-restore-offline-image-20260707-155838.txt`
+  `hard-rom/inspect/v0.agent0.15-lock-screen-restore/flash-v0.agent0.15-lock-screen-restore-20260707-160558.txt`
+  `hard-rom/inspect/v0.agent0.15-lock-screen-restore/verify-v0.agent0.15-lock-screen-restore-device-read-only-20260707-161109.txt`
+  `hard-rom/inspect/v0.agent0.15-lock-screen-restore/lock-screen-functional-state-20260707-161213.txt`
+  `hard-rom/inspect/v0.agent0.15-lock-screen-restore/post-lock-wakeup-state-20260707-161234.txt`.
+
+previous live Smartisax dock/quick toggles line: v0.agent0.14-dock-quick-toggles-scroll
+  flashed to B slot after exact confirmation and read-only verified. It updates
+  Smartisax to v0.7.15/versionCode 66 on top of flashed/read-only v0.agent0.13
+  and keeps the native Dock "快捷开关" section that mirrors the current Smartisan
+  quick switches plus brightness: Wi-Fi, mobile data, Bluetooth, location, auto
+  brightness, keep screen on, protect eyes, reading mode, hotspot, wireless
+  TNT, auto rotate, DND, power save, vibrate, mute, flashlight, airplane,
+  screen record, screenshot, and lock screen. It repairs the v0.13 reachability
+  issue by increasing half-height Dock space, compacting quick-toggle tiles,
+  adding Android pan-y/momentum scroll CSS, and adding an Android touch fallback
+  for Dock handle expansion. Hashes: Smartisax APK
+  `077fb0319ef45696ad30e9a12c63d4cb13ed7c5571b698ad9f7976fa2efabca4`,
+  system_b `3e95b1ebca9b00a33dfae2dd25f5768a30ce4d36e2b5c0d866a7fa9af7b0a749`,
+  sparse `27873bb6a989371189e76cb73802b599fcf8431c2110565c7157488292f33d2c`.
+  Results: `PASS_BUILD_V0AGENT014_DOCK_QUICK_TOGGLES_SCROLL`,
+  `PASS_OFFLINE_IMAGE_V0AGENT014_DOCK_QUICK_TOGGLES_SCROLL`,
+  `PASS_FLASH_V0AGENT014_DOCK_QUICK_TOGGLES_SCROLL`, and
+  `PASS_READ_ONLY_V0AGENT014_DOCK_QUICK_TOGGLES_SCROLL`. Post-flash proof:
+  boot_completed=1, slot `_b`, bootanim stopped, verified boot orange, root
+  available, SELinux Enforcing, package path
+  `/system/priv-app/SmartisaxShell/SmartisaxShell.apk`, package version
+  `0.7.15`/`66`, device APK hash matches, focus
+  `com.smartisax.browser/.ShellActivity`, display ON, and
+  `isKeyguardShowing=false`. UI screenshots prove the half-height Dock shows
+  the quick switch section and 16 controls, and ADB handle expansion fully
+  exposes all 20 controls, including `飞行模式`, `录屏模式`, `屏幕截图`, and
+  `一键锁屏`, before the following `界面` settings section. Evidence:
+  `hard-rom/inspect/v0.agent0.14-dock-quick-toggles-scroll/flash-v0.agent0.14-dock-quick-toggles-scroll-20260707-145552.txt`,
+  `hard-rom/inspect/v0.agent0.14-dock-quick-toggles-scroll/boot-wait-v0.agent0.14-dock-quick-toggles-scroll-20260707-145552.txt`,
+  `hard-rom/inspect/v0.agent0.14-dock-quick-toggles-scroll/verify-v0.agent0.14-dock-quick-toggles-scroll-device-read-only-20260707-150102.txt`,
+  `hard-rom/inspect/v0.agent0.14-dock-quick-toggles-scroll/post-flash-screen-20260707-150123.png`,
+  and
+  `hard-rom/inspect/v0.agent0.14-dock-quick-toggles-scroll/post-flash-dock-handle-expand-20260707-150154.png`.
+
+previous live Smartisax dock/quick toggles line: v0.agent0.13-dock-quick-toggles
+  flashed to B slot after exact confirmation and read-only verified. It updates
+  Smartisax to v0.7.14/versionCode 65 on top of live/read-only v0.agent0.12 and
+  adds the native Dock quick-switch section and brightness slider. Hashes:
+  Smartisax APK
+  `1f80d9ae03982d7b3cc76207cb2711ed5569955c1ec649965acb995d20c1551f`,
+  system_b `63f4d002432ae8ac568814c2cd9213b9fb2a0f96f9775b0453f4d445a5793ae2`,
+  sparse `7c7e6c8bdedc57174c43fe9078cf242119d50ab85c23cedcf700839777fb2f98`.
+  Results: `PASS_BUILD_V0AGENT013_DOCK_QUICK_TOGGLES`,
+  `PASS_OFFLINE_IMAGE_V0AGENT013_DOCK_QUICK_TOGGLES`,
+  `PASS_FLASH_V0AGENT013_DOCK_QUICK_TOGGLES`, and
+  `PASS_READ_ONLY_V0AGENT013_DOCK_QUICK_TOGGLES`. Its post-flash screenshots
+  prove the Dock quick switch section and first rows are live, but ADB touch
+  verification showed the half-height Dock grid did not reliably scroll/expand
+  to all lower rows. Treat v0.13 as previous live delivery proof, not final
+  accepted UX. Evidence:
+  `hard-rom/inspect/v0.agent0.13-dock-quick-toggles/flash-v0.agent0.13-dock-quick-toggles-20260707-142825.txt`,
+  `hard-rom/inspect/v0.agent0.13-dock-quick-toggles/verify-v0.agent0.13-dock-quick-toggles-device-read-only-20260707-143334.txt`,
+  `hard-rom/inspect/v0.agent0.13-dock-quick-toggles/post-flash-screen-20260707-143403.png`,
+  and
+  `hard-rom/inspect/v0.agent0.13-dock-quick-toggles/current-screen-20260707-144948.png`.
+
+previous live Smartisax dock/settings line: v0.agent0.12-dock-settings-polish
   flashed to B slot after exact confirmation and read-only verified. It updates
   Smartisax to v0.7.13/versionCode 64 on top of live/read-only v0.agent0.11 and
   ships the latest SmartisaxShell with Agent/Portal folded into Settings,
@@ -398,7 +480,7 @@ previous accepted TextBoom/OCR base: v0.43b-textboom-csocr-intsig-delete-manifes
 current WebView baseline: v0.35.2-webview-m150-clean-product-residue
   M150 `com.android.webview` is served from `/system/app/webview`; old product WebView residue is removed.
 
-current Smartisax live branch: v0.agent0.12-dock-settings-polish
+current Smartisax live branch: v0.agent0.15-lock-screen-restore
   `com.smartisax.browser` registers as a privileged WebView-backed browser/Home
   candidate from `/system/priv-app/SmartisaxShell` and has a guarded local
   Smartisax Shell wireless ADB control entry that works through raw Binder
@@ -411,10 +493,14 @@ current Smartisax live branch: v0.agent0.12-dock-settings-polish
   GET /api/webrtc/sessions, POST /api/webrtc/close, and GET /api/rtp/h264.
   HTTP POST /api/input is intentionally absent; remote
   control input now belongs to the WebRTC smartisax-input RTCDataChannel. The
-  v0.agent0.12 Shell UI keeps the MapLibre home/Native heading line, folds
-  Agent and Portal content into Settings, removes separate Agent/Portal dock
-  pages, and repairs the recenter/collapsed/realtime/fullscreen dock behavior.
-  The
+  v0.agent0.15 Shell UI keeps the v0.agent0.12 MapLibre home/Native heading,
+  Settings-folded Agent/Portal, Wireless ADB, and dock polish, keeps the
+  native Dock quick switch section plus brightness slider, repairs the
+  v0.agent0.13 lower-row reachability issue through handle expansion, and
+  removes ShellActivity's unconditional screen-on/keep-awake flags so normal
+  lock-screen transitions can work again. v0.agent0.15 is flashed/read-only
+  PASS and has post-flash proof that the display can enter Asleep/OFF and wake
+  back to Smartisax Shell. The
   live-flashed v0.agent0.10 Shell UI is the current read-only verified Agent MVP
   line on top of v0.agent0.9 and v0.portal6g; it proves the Smartisax
   AccessibilityService is enabled/bound, keeps the real Accessibility tree plus
@@ -502,9 +588,18 @@ current retained Smartisax sparse images:
   Previous live v0.agent0.11 sparse:
   `hard-rom/build/super-otatrust-v0.agent0.11-map-home-native-heading.sparse.img`
   sha256 `3c41951b595adc53e457be2d55eacc512dffaa49aded058362302745ba2083c4`.
-  Current live v0.agent0.12 sparse:
+  Previous live v0.agent0.12 sparse:
   `hard-rom/build/super-otatrust-v0.agent0.12-dock-settings-polish.sparse.img`
   sha256 `d25e67eb19cfc775b0083d315706ad95610d5b1c679a3a20f1fb4b4eb9d59066`.
+  Previous live v0.agent0.13 sparse:
+  `hard-rom/build/super-otatrust-v0.agent0.13-dock-quick-toggles.sparse.img`
+  sha256 `7c7e6c8bdedc57174c43fe9078cf242119d50ab85c23cedcf700839777fb2f98`.
+  Previous live v0.agent0.14 sparse:
+  `hard-rom/build/super-otatrust-v0.agent0.14-dock-quick-toggles-scroll.sparse.img`
+  sha256 `27873bb6a989371189e76cb73802b599fcf8431c2110565c7157488292f33d2c`.
+  Current live v0.agent0.15 lock-screen restore sparse:
+  `hard-rom/build/super-otatrust-v0.agent0.15-lock-screen-restore.sparse.img`
+  sha256 `5c4500fb5c95092887b5621a451f0f6277902b64ad416d1474f6f5106f349649`.
   Retained raw system_b images:
   `hard-rom/build/system-otatrust-v0.agent0.9-worker-a11y-targets.img`
   sha256 `65867365776dbf8d4c73c1ab26a16f8e9d8bf5e47758909b811b698586cf589f`;
@@ -513,7 +608,14 @@ current retained Smartisax sparse images:
   `hard-rom/build/system-otatrust-v0.agent0.11-map-home-native-heading.img`
   sha256 `6d8e1e52522b4cb3f393b0f3d596e8acf4573096ef8e4b1c3127ea134e051873`;
   `hard-rom/build/system-otatrust-v0.agent0.12-dock-settings-polish.img`
-  sha256 `3f276839875ab07eae35d1b0de9af440d33d4db104ad480e094217b37378ae77`.
+  sha256 `3f276839875ab07eae35d1b0de9af440d33d4db104ad480e094217b37378ae77`;
+  `hard-rom/build/system-otatrust-v0.agent0.13-dock-quick-toggles.img`
+  sha256 `63f4d002432ae8ac568814c2cd9213b9fb2a0f96f9775b0453f4d445a5793ae2`;
+  `hard-rom/build/system-otatrust-v0.agent0.14-dock-quick-toggles-scroll.img`
+  sha256 `3e95b1ebca9b00a33dfae2dd25f5768a30ce4d36e2b5c0d866a7fa9af7b0a749`;
+  `hard-rom/build/system-otatrust-v0.agent0.15-lock-screen-restore.img`
+  sha256 `64e2ffe273caa585e1c8713a4f028f3d9976ce9224b0ed2340797fe7538acfc9`;
+  v0.agent0.15 is the current live verifier/debug system_b.
   To recover local free space to about 50 GiB on 2026-07-01, removed
   regenerable `hard-rom/work/*`, superseded Agent sparse images v0.agent0
   through v0.agent0.7, superseded Portal sparse images v0.portal5y through

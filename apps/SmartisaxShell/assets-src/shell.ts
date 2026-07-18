@@ -25,6 +25,9 @@ interface SmartisaxNative {
   getSystemThemeStatus(): string;
   getHeadingStatus(): string;
   setSystemThemeMode(mode: string): string;
+  getQuickToggleStatus(): string;
+  toggleQuickControl(key: string): string;
+  setQuickBrightness(value: string): string;
 }
 
 interface WirelessAdbStatus {
@@ -135,6 +138,33 @@ interface SystemThemeStatus {
   error?: string;
 }
 
+interface QuickBrightnessStatus {
+  level?: number;
+  min?: number;
+  max?: number;
+  auto?: boolean;
+}
+
+interface QuickToggleItem {
+  key?: string;
+  enabled?: boolean;
+  available?: boolean;
+  momentary?: boolean;
+  detail?: string;
+  error?: string;
+}
+
+interface QuickToggleStatus {
+  ok?: boolean;
+  actionKey?: string;
+  backend?: string;
+  actionExit?: number | null;
+  action?: string;
+  error?: string;
+  brightness?: QuickBrightnessStatus;
+  toggles?: QuickToggleItem[];
+}
+
 interface HeadingStatus {
   ok?: boolean;
   available?: boolean;
@@ -185,6 +215,29 @@ const LOCAL_DEV_MAP_HEADING = 28;
 const DEFAULT_MAP_ZOOM = 15.4;
 const MAP_RECENTER_ZOOM_THRESHOLD = 0.65;
 
+const QUICK_TOGGLE_DEFS = [
+  { key: "wifi", labelKey: "quick.wifi", symbol: "Wi" },
+  { key: "mobileData", labelKey: "quick.mobileData", symbol: "4G" },
+  { key: "bluetooth", labelKey: "quick.bluetooth", symbol: "BT" },
+  { key: "location", labelKey: "quick.location", symbol: "GPS" },
+  { key: "autoBrightness", labelKey: "quick.autoBrightness", symbol: "A" },
+  { key: "keepScreenOn", labelKey: "quick.keepScreenOn", symbol: "ON" },
+  { key: "protectEyes", labelKey: "quick.protectEyes", symbol: "NS" },
+  { key: "readingMode", labelKey: "quick.readingMode", symbol: "RD" },
+  { key: "hotspot", labelKey: "quick.hotspot", symbol: "AP" },
+  { key: "wirelessTnt", labelKey: "quick.wirelessTnt", symbol: "TNT" },
+  { key: "autoRotate", labelKey: "quick.autoRotate", symbol: "RT" },
+  { key: "dnd", labelKey: "quick.dnd", symbol: "DND" },
+  { key: "powerSave", labelKey: "quick.powerSave", symbol: "PS" },
+  { key: "vibrate", labelKey: "quick.vibrate", symbol: "VB" },
+  { key: "mute", labelKey: "quick.mute", symbol: "MT" },
+  { key: "flashlight", labelKey: "quick.flashlight", symbol: "FL" },
+  { key: "airplane", labelKey: "quick.airplane", symbol: "AIR" },
+  { key: "recordScreen", labelKey: "quick.recordScreen", symbol: "REC" },
+  { key: "screenshot", labelKey: "quick.screenshot", symbol: "CAP" },
+  { key: "lockScreen", labelKey: "quick.lockScreen", symbol: "LCK" },
+] as const;
+
 const PANEL_TITLE_KEYS: Record<PanelKey, string> = {
   settings: "panel.settings",
 };
@@ -204,10 +257,34 @@ const TRANSLATIONS: Record<Locale, Record<string, string>> = {
     "settings.theme.title": "Mode",
     "settings.theme.light": "Light",
     "settings.theme.dark": "Dark",
+    "settings.section.quick": "Quick Switches",
     "settings.section.interface": "Interface",
     "settings.section.portal": "Device Portal",
     "settings.section.agent": "Smartisax Agent",
     "settings.action.refresh": "Refresh Status",
+    "quick.brightness": "Brightness",
+    "quick.manual": "Manual",
+    "quick.status.momentary": "Tap",
+    "quick.wifi": "Wi-Fi",
+    "quick.mobileData": "Mobile Data",
+    "quick.bluetooth": "Bluetooth",
+    "quick.location": "Location",
+    "quick.autoBrightness": "Auto Brightness",
+    "quick.keepScreenOn": "Keep Screen On",
+    "quick.protectEyes": "Night Shift",
+    "quick.readingMode": "Reading Mode",
+    "quick.hotspot": "Hotspot",
+    "quick.wirelessTnt": "Wireless TNT",
+    "quick.autoRotate": "Auto Rotate",
+    "quick.dnd": "Do Not Disturb",
+    "quick.powerSave": "Power Save",
+    "quick.vibrate": "Vibrate",
+    "quick.mute": "Mute",
+    "quick.flashlight": "Flashlight",
+    "quick.airplane": "Airplane",
+    "quick.recordScreen": "Screen Record",
+    "quick.screenshot": "Screenshot",
+    "quick.lockScreen": "Lock Screen",
     "action.enable": "Enable",
     "action.disable": "Disable",
     "action.autoOn": "Auto On",
@@ -307,10 +384,34 @@ const TRANSLATIONS: Record<Locale, Record<string, string>> = {
     "settings.theme.title": "明暗模式",
     "settings.theme.light": "亮色",
     "settings.theme.dark": "暗色",
+    "settings.section.quick": "快捷开关",
     "settings.section.interface": "界面",
     "settings.section.portal": "设备 Portal",
     "settings.section.agent": "智能体",
     "settings.action.refresh": "刷新状态",
+    "quick.brightness": "亮度",
+    "quick.manual": "手动",
+    "quick.status.momentary": "点击",
+    "quick.wifi": "5R Wi-Fi",
+    "quick.mobileData": "蜂窝移动数据",
+    "quick.bluetooth": "蓝牙",
+    "quick.location": "定位服务",
+    "quick.autoBrightness": "自动亮度",
+    "quick.keepScreenOn": "屏幕常亮",
+    "quick.protectEyes": "夜间护眼",
+    "quick.readingMode": "阅读模式",
+    "quick.hotspot": "个人热点",
+    "quick.wirelessTnt": "无线 TNT",
+    "quick.autoRotate": "自动旋转屏幕",
+    "quick.dnd": "防打扰模式",
+    "quick.powerSave": "省电模式",
+    "quick.vibrate": "振动",
+    "quick.mute": "静音",
+    "quick.flashlight": "手电筒",
+    "quick.airplane": "飞行模式",
+    "quick.recordScreen": "录屏模式",
+    "quick.screenshot": "屏幕截图",
+    "quick.lockScreen": "一键锁屏",
     "action.enable": "启用",
     "action.disable": "停用",
     "action.autoOn": "开机自启",
@@ -414,6 +515,7 @@ const dockSearchHint = byId<HTMLElement>("dockSearchHint");
 const portalReadout = byId<HTMLElement>("portalReadout");
 const agentReadout = byId<HTMLElement>("agentReadout");
 const settingsReadout = byId<HTMLElement>("settingsReadout");
+const quickToggles = byId<HTMLElement>("quickToggles");
 const settingsRefreshButton = byId<HTMLButtonElement>("settingsRefreshButton");
 const mapAttribution = byId<HTMLElement>("mapAttribution");
 const agentProvider = byId<HTMLSelectElement>("agentProvider");
@@ -434,6 +536,7 @@ let headingPollId: number | null = null;
 let portalStatus: PortalStatus = {};
 let wirelessStatus: WirelessAdbStatus = {};
 let agentStatus: AgentStatus = {};
+let quickToggleStatus: QuickToggleStatus = {};
 let lastRefreshAt = 0;
 let isBusy = false;
 let locale: Locale = loadLocale();
@@ -527,6 +630,15 @@ function parseSystemThemeStatus(raw: string): SystemThemeStatus {
   return {
     ...parsed,
     mode: "light",
+  };
+}
+
+function parseQuickToggleStatus(raw: string): QuickToggleStatus {
+  const parsed = parseJson<QuickToggleStatus>(raw, { ok: false, error: "bad quick toggle status" });
+  return {
+    ...parsed,
+    toggles: Array.isArray(parsed.toggles) ? parsed.toggles : [],
+    brightness: parsed.brightness ?? {},
   };
 }
 
@@ -750,17 +862,102 @@ function renderAgent(status: AgentStatus): void {
   ]);
 }
 
+function renderQuickToggles(status: QuickToggleStatus): void {
+  if (!quickToggles) {
+    return;
+  }
+  const brightness = createBrightnessControl(status.brightness ?? {});
+  const grid = document.createElement("div");
+  grid.className = "quick-toggle-grid";
+  QUICK_TOGGLE_DEFS.forEach((definition) => {
+    const item = status.toggles?.find((toggle) => toggle.key === definition.key) ?? { key: definition.key };
+    const button = document.createElement("button");
+    button.className = "quick-toggle-button";
+    button.type = "button";
+    button.dataset.quickToggle = definition.key;
+    button.classList.toggle("is-on", item.enabled === true && item.momentary !== true);
+    button.classList.toggle("is-unavailable", item.available === false);
+    button.classList.toggle("is-momentary", item.momentary === true);
+    button.disabled = isBusy || item.available === false;
+    button.setAttribute("aria-pressed", item.enabled === true ? "true" : "false");
+    button.title = [t(definition.labelKey), item.detail, item.error].filter(Boolean).join(" · ");
+
+    const symbol = document.createElement("span");
+    symbol.className = "quick-toggle-symbol";
+    symbol.textContent = definition.symbol;
+
+    const label = document.createElement("span");
+    label.className = "quick-toggle-label";
+    label.textContent = t(definition.labelKey);
+
+    const state = document.createElement("span");
+    state.className = "quick-toggle-state";
+    state.textContent = quickToggleStateLabel(item);
+
+    button.append(symbol, label, state);
+    button.addEventListener("click", () => runQuickToggleAction(definition.key));
+    grid.append(button);
+  });
+
+  const action = document.createElement("div");
+  action.className = "quick-toggle-action";
+  action.textContent = safeString(status.action || status.error, "");
+  action.hidden = action.textContent.length === 0;
+
+  quickToggles.replaceChildren(brightness, grid, action);
+}
+
+function createBrightnessControl(status: QuickBrightnessStatus): HTMLElement {
+  const wrapper = document.createElement("div");
+  wrapper.className = "quick-brightness";
+
+  const label = document.createElement("div");
+  label.className = "quick-brightness-label";
+  label.textContent = t("quick.brightness");
+
+  const value = clamp(Math.round(status.level ?? 115), status.min ?? 1, status.max ?? 255);
+  const input = document.createElement("input");
+  input.className = "quick-brightness-slider";
+  input.type = "range";
+  input.min = String(status.min ?? 1);
+  input.max = String(status.max ?? 255);
+  input.value = String(value);
+  input.setAttribute("aria-label", t("quick.brightness"));
+  input.addEventListener("change", () => runBrightnessAction(input.value));
+
+  const badge = document.createElement("div");
+  badge.className = "quick-brightness-mode";
+  badge.textContent = status.auto ? t("quick.autoBrightness") : t("quick.manual");
+
+  wrapper.append(label, input, badge);
+  return wrapper;
+}
+
+function quickToggleStateLabel(item: QuickToggleItem): string {
+  if (item.available === false) {
+    return t("state.unavailable");
+  }
+  if (item.momentary) {
+    return t("quick.status.momentary");
+  }
+  if (item.detail) {
+    return item.detail;
+  }
+  return item.enabled ? t("state.on") : t("state.off");
+}
+
 function renderSettings(): void {
   renderReadout(settingsReadout, [
     { key: t("settings.readout.language"), value: createLanguageControl(), control: true },
     { key: t("settings.readout.theme"), value: createThemeControl(), control: true },
     { key: t("readout.adb"), value: createWirelessAdbSettingsBlock(), block: true },
-    { key: t("settings.readout.version"), value: "0.7.13 / 64" },
+    { key: t("settings.readout.version"), value: "0.7.16 / 67" },
   ]);
   updateSettingsControls();
 }
 
 function renderAll(): void {
+  renderQuickToggles(quickToggleStatus);
   renderPortal(portalStatus);
   renderAgent(agentStatus);
   renderSettings();
@@ -784,6 +981,7 @@ function refreshAll(): void {
   portalStatus = callNative(native.getPortalStatus.bind(native), parsePortalStatus, {});
   wirelessStatus = callNative(native.getWirelessAdbStatus.bind(native), parseWirelessStatus, {});
   agentStatus = callNative(native.getAgentStatus.bind(native), parseAgentStatus, {});
+  quickToggleStatus = callNative(native.getQuickToggleStatus.bind(native), parseQuickToggleStatus, {});
   lastRefreshAt = Date.now();
   renderAll();
 }
@@ -884,14 +1082,33 @@ function installDockDrag(): void {
   let startY = 0;
   let startHeight = 0;
   let activePointerId: number | null = null;
+  let activeTouchId: number | null = null;
 
-  handle.addEventListener("pointerdown", (event) => {
-    activePointerId = event.pointerId;
-    startY = event.clientY;
+  function beginDrag(clientY: number): void {
+    startY = clientY;
     startHeight = dock.getBoundingClientRect().height;
     dock.style.height = `${startHeight}px`;
     root.classList.add("is-dragging");
     setDockDragReveal(startHeight);
+  }
+
+  function updateDrag(clientY: number): void {
+    const heights = snapHeights();
+    const nextHeight = clamp(startHeight + startY - clientY, heights.collapsed, heights.expanded);
+    dock.style.height = `${nextHeight}px`;
+    setDockDragReveal(nextHeight);
+  }
+
+  function finishDrag(): void {
+    const height = dock.getBoundingClientRect().height;
+    root.classList.remove("is-dragging");
+    root.classList.remove("is-revealing-dock");
+    setDockSnap(nearestSnap(height));
+  }
+
+  handle.addEventListener("pointerdown", (event) => {
+    activePointerId = event.pointerId;
+    beginDrag(event.clientY);
     try {
       handle.setPointerCapture(event.pointerId);
     } catch (_error) {
@@ -904,10 +1121,7 @@ function installDockDrag(): void {
     if (!root.classList.contains("is-dragging") || event.pointerId !== activePointerId) {
       return;
     }
-    const heights = snapHeights();
-    const nextHeight = clamp(startHeight + startY - event.clientY, heights.collapsed, heights.expanded);
-    dock.style.height = `${nextHeight}px`;
-    setDockDragReveal(nextHeight);
+    updateDrag(event.clientY);
     event.preventDefault();
   }
 
@@ -915,16 +1129,60 @@ function installDockDrag(): void {
     if (!root.classList.contains("is-dragging") || event.pointerId !== activePointerId) {
       return;
     }
-    const height = dock.getBoundingClientRect().height;
     activePointerId = null;
-    root.classList.remove("is-dragging");
-    root.classList.remove("is-revealing-dock");
     try {
       handle.releasePointerCapture(event.pointerId);
     } catch (_error) {
       // The pointer can be released by the browser before this handler runs.
     }
-    setDockSnap(nearestSnap(height));
+    finishDrag();
+  }
+
+  function changedTouch(event: TouchEvent): Touch | null {
+    if (activeTouchId === null) {
+      return null;
+    }
+    for (let index = 0; index < event.changedTouches.length; index += 1) {
+      const touch = event.changedTouches.item(index);
+      if (touch?.identifier === activeTouchId) {
+        return touch;
+      }
+    }
+    return null;
+  }
+
+  handle.addEventListener("touchstart", (event) => {
+    if (activePointerId !== null || event.changedTouches.length === 0) {
+      return;
+    }
+    const touch = event.changedTouches.item(0);
+    if (!touch) {
+      return;
+    }
+    activeTouchId = touch.identifier;
+    beginDrag(touch.clientY);
+    event.preventDefault();
+  }, { passive: false });
+
+  function touchMove(event: TouchEvent): void {
+    if (!root.classList.contains("is-dragging")) {
+      return;
+    }
+    const touch = changedTouch(event);
+    if (!touch) {
+      return;
+    }
+    updateDrag(touch.clientY);
+    event.preventDefault();
+  }
+
+  function touchFinish(event: TouchEvent): void {
+    if (!root.classList.contains("is-dragging") || !changedTouch(event)) {
+      return;
+    }
+    activeTouchId = null;
+    finishDrag();
+    event.preventDefault();
   }
 
   handle.addEventListener("pointermove", move);
@@ -933,6 +1191,9 @@ function installDockDrag(): void {
   window.addEventListener("pointermove", move, { passive: false });
   window.addEventListener("pointerup", finish);
   window.addEventListener("pointercancel", finish);
+  window.addEventListener("touchmove", touchMove, { passive: false });
+  window.addEventListener("touchend", touchFinish, { passive: false });
+  window.addEventListener("touchcancel", touchFinish, { passive: false });
 }
 
 async function initMap(): Promise<void> {
@@ -1396,10 +1657,14 @@ function dockSearchItems(): Array<{
       label: t(PANEL_TITLE_KEYS.settings),
       keywords: [
         "settings", "setting", "config", "preference", "language", "theme", "appearance",
+        "quick", "toggle", "brightness", "bluetooth", "location", "hotspot", "flashlight",
+        "airplane", "screenshot", "lock", "rotate", "vibrate", "mute", "power",
         "adb", "wifi", "wi-fi", "wireless", "debug", "connect",
         "portal", "device", "pair", "pairing", "endpoint", "port",
         "agent", "ai", "goal", "mimo", "deepseek", "model", "provider",
         "设置", "配置", "偏好", "语言", "明暗", "外观", "主题",
+        "快捷", "开关", "亮度", "蓝牙", "定位", "热点", "手电筒", "飞行", "截图",
+        "锁屏", "旋转", "振动", "静音", "护眼", "阅读", "省电",
         "无线", "调试", "连接", "局域网", "设备", "端口", "配对", "入口", "自启",
         "智能体", "代理", "目标", "模型", "服务商", "密钥",
       ],
@@ -1477,6 +1742,18 @@ function runWirelessAction(action: string): void {
     } else {
       wirelessStatus = callNative(native.getWirelessAdbStatus.bind(native), parseWirelessStatus, {});
     }
+  });
+}
+
+function runQuickToggleAction(key: string): void {
+  runAction(() => {
+    quickToggleStatus = callNative(() => native.toggleQuickControl(key), parseQuickToggleStatus, {});
+  });
+}
+
+function runBrightnessAction(value: string): void {
+  runAction(() => {
+    quickToggleStatus = callNative(() => native.setQuickBrightness(value), parseQuickToggleStatus, {});
   });
 }
 
@@ -1663,6 +1940,25 @@ function createMockNative(): SmartisaxNative {
       source: "browser_mock",
       updatedAtMs: Date.now(),
     } as HeadingStatus,
+    quick: {
+      ok: true,
+      backend: "mock",
+      action: "",
+      brightness: {
+        level: 82,
+        min: 1,
+        max: 255,
+        auto: true,
+      },
+      toggles: QUICK_TOGGLE_DEFS.map((definition, index) => ({
+        key: definition.key,
+        enabled: index === 0 || index === 3 || index === 4,
+        available: true,
+        momentary: definition.key === "screenshot" || definition.key === "lockScreen",
+        detail: definition.key === "wifi" ? "5R" : "",
+        error: "",
+      })),
+    } as QuickToggleStatus,
   };
 
   const stringify = (value: unknown) => JSON.stringify(value);
@@ -1765,6 +2061,32 @@ function createMockNative(): SmartisaxNative {
       state.theme.ok = true;
       state.theme.backend = "browser";
       return stringify(state.theme);
+    },
+    getQuickToggleStatus: () => stringify(state.quick),
+    toggleQuickControl: (key: string) => {
+      const item = state.quick.toggles?.find((toggle) => toggle.key === key);
+      if (!item) {
+        state.quick.ok = false;
+        state.quick.action = `unknown_quick_toggle=${key}`;
+        return stringify(state.quick);
+      }
+      state.quick.ok = true;
+      state.quick.actionKey = key;
+      state.quick.action = `${key}=mock`;
+      if (!item.momentary) {
+        item.enabled = !item.enabled;
+      }
+      return stringify(state.quick);
+    },
+    setQuickBrightness: (value: string) => {
+      const parsed = Number(value);
+      state.quick.brightness = {
+        ...state.quick.brightness,
+        level: Number.isFinite(parsed) ? clamp(Math.round(parsed), 1, 255) : state.quick.brightness?.level ?? 82,
+      };
+      state.quick.ok = true;
+      state.quick.action = `brightness=${state.quick.brightness.level}`;
+      return stringify(state.quick);
     },
   };
 }

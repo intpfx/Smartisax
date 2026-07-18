@@ -2,6 +2,12 @@
 <permissions>
     <privapp-permissions package="com.smartisax.browser">
         <permission name="android.permission.MANAGE_DEBUGGING" />
+        <permission name="android.permission.MODIFY_PHONE_STATE" />
+        <permission name="android.permission.TETHER_PRIVILEGED" />
+        <permission name="android.permission.DEVICE_POWER" />
+        <permission name="android.permission.CONTROL_WIFI_DISPLAY" />
+        <permission name="android.permission.CONFIGURE_DISPLAY_BRIGHTNESS" />
+        <permission name="android.permission.WRITE_SETTINGS" />
         <permission name="android.permission.WRITE_SECURE_SETTINGS" />
         <permission name="android.permission.READ_FRAME_BUFFER" />
         <permission name="android.permission.CAPTURE_VIDEO_OUTPUT" />

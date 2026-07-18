@@ -92,7 +92,7 @@ final class SmartisaxWebRtcRuntime {
     private static final String CAPTURE_BACKEND_AUTO = "projection-auto";
     private static final String CAPTURE_BACKEND_PROJECTION = "projection-texture";
     private static final String CAPTURE_BACKEND_BITMAP = "bitmap-i420";
-    private static final String DISPLAY_WAKE_POLICY = "webrtc-session-screen-wake-lock+activity-keep-screen-on";
+    private static final String DISPLAY_WAKE_POLICY = "webrtc-session-screen-wake-lock";
     private static final int PROJECTION_MAX_PENDING_CONTINUITY_FRAMES = 1;
     private static final long PROJECTION_FORCE_FRAME_EARLY_MARGIN_MS = 1L;
     private static final long PROJECTION_INPUT_BOOST_MIN_INTERVAL_DIVISOR = 2L;

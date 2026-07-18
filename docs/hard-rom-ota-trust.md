@@ -45490,3 +45490,357 @@ Evidence:
     `hard-rom/inspect/v0.agent0.12-dock-settings-polish/verify-v0.agent0.12-dock-settings-polish-device-read-only-20260707-131041.txt`
   - Post-flash window/package probe:
     `hard-rom/inspect/v0.agent0.12-dock-settings-polish/post-flash-window-package-20260707-131111.txt`
+
+### 2026-07-07: v0.agent0.13 Dock Quick Toggles Candidate Prepared
+
+Goal:
+  Copy the current Smartisan quick switch surface into the Smartisax Dock as a
+  native system-backed panel, preserving the live quick-switch order and adding
+  a Dock brightness slider without changing the v0.agent0.12 live baseline.
+
+Baseline evidence:
+  Read-only live screenshots confirmed the current Smartisan quick switch
+  surface and ordering before implementation and after the later status check.
+  They are retained at `hard-rom/inspect/live-screen/screen-20260707-132330.png`
+  and `hard-rom/inspect/live-screen/screen-20260707-141248.png`.
+
+Candidate:
+  Variant `v0.agent0.13-dock-quick-toggles` updates SmartisaxShell to
+  `0.7.14/versionCode 65` on top of live/read-only
+  `v0.agent0.12-dock-settings-polish`. The Dock Settings panel now includes a
+  native quick-controls section with brightness plus Wi-Fi, mobile data,
+  Bluetooth, location, auto brightness, keep screen on, protect eyes, reading
+  mode, hotspot, wireless TNT, auto rotate, DND, power save, vibrate, mute,
+  flashlight, airplane, record screen, screenshot, and lock screen controls.
+  The Java bridge exposes `getQuickToggleStatus`, `toggleQuickControl`, and
+  `setQuickBrightness`, keeps Smartisan's `stay_on_alltime` path for screen
+  keep-on, records the `screen_off_timeout_back_up` compatibility marker, uses
+  `RotationPolicy` for auto-rotate, blocks mobile data/hotspot enable while
+  airplane mode is active, mirrors the SystemUI keyguard broadcasts for mobile
+  data and airplane toggles, keeps the screen-recorder external-mode guard, and
+  syncs Dock-triggered keep-screen-on/reading-mode notifications. It preserves
+  MapLibre home, Native heading, Agent/Portal/Wireless ADB, and the Sidebar
+  app-node patch.
+
+Build and hashes:
+  `tools/r2-hardrom-build-v0.agent0.13-dock-quick-toggles.sh` completed
+  locally without touching the device. Final artifacts:
+
+  - APK:
+    `hard-rom/build/apk/SmartisaxShell.apk`
+    sha256 `1f80d9ae03982d7b3cc76207cb2711ed5569955c1ec649965acb995d20c1551f`
+  - system_b:
+    `hard-rom/build/system-otatrust-v0.agent0.13-dock-quick-toggles.img`
+    sha256 `63f4d002432ae8ac568814c2cd9213b9fb2a0f96f9775b0453f4d445a5793ae2`
+  - sparse super:
+    `hard-rom/build/super-otatrust-v0.agent0.13-dock-quick-toggles.sparse.img`
+    sha256 `7c7e6c8bdedc57174c43fe9078cf242119d50ab85c23cedcf700839777fb2f98`
+
+Offline verification:
+  `tools/r2-verify-v0.agent0.13-dock-quick-toggles.sh --offline-image` passed
+  with `PASS_OFFLINE_IMAGE_V0AGENT013_DOCK_QUICK_TOGGLES`. The verifier checked
+  sparse/system_b hashes, system_b slice equivalence, system_b AVB/FEC, required
+  image paths, dumped Smartisax APK hash, package identity
+  `com.smartisax.browser 0.7.14/65`, WebView shell assets, quick-toggle UI
+  assets, quick-toggle Java bridge markers, keep-screen-on timeout backup and
+  notification markers, `RotationPolicy`, airplane-mode state/guard markers,
+  SystemUI keyguard switch broadcasts, screen-recorder external-mode/user-unlock
+  guards, screenshot duplicate guard, expanded system permissions, and retained
+  Sidebar/services.jar artifacts.
+
+Read-only live preflight:
+  `tools/r2-live-flash-preflight.sh v0.agent0.13-dock-quick-toggles` now
+  accepts the variant and passed. It confirmed the candidate sparse hash
+  `7c7e6c8bdedc57174c43fe9078cf242119d50ab85c23cedcf700839777fb2f98`,
+  rollback sparse hash
+  `313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5`,
+  executable verifier, latest offline PASS evidence, and current live read-only
+  device state: `sys.boot_completed=1`, slot `_b`, bootanim `stopped`,
+  verified boot `orange`, root uid 0, SELinux Enforcing. The preflight did not
+  flash, reboot, erase `misc`, or change `/data`; it printed the required exact
+  confirmation phrase `确认刷入 v0.agent0.13-dock-quick-toggles B 槽`.
+
+Live flash and post-flash verification:
+  After exact user confirmation `确认刷入 v0.agent0.13-dock-quick-toggles B 槽`,
+  `tools/r2-live-flash-v0.agent0.13-dock-quick-toggles.sh` re-ran preflight,
+  rebooted to bootloader, flashed sparse `super` in 9 chunks, erased `misc`,
+  rebooted, waited for boot, and ran the read-only verifier. Results:
+  `PASS_FLASH_V0AGENT013_DOCK_QUICK_TOGGLES` and
+  `PASS_READ_ONLY_V0AGENT013_DOCK_QUICK_TOGGLES`. Post-flash proof:
+  `sys.boot_completed=1`, slot `_b`, bootanim `stopped`, verified boot
+  `orange`, root uid 0, SELinux Enforcing, package path
+  `/system/priv-app/SmartisaxShell/SmartisaxShell.apk`, version
+  `0.7.14/65`, device APK hash
+  `1f80d9ae03982d7b3cc76207cb2711ed5569955c1ec649965acb995d20c1551f`,
+  focus `com.smartisax.browser/.ShellActivity`, display ON, and
+  `isKeyguardShowing=false`.
+
+Live UI finding:
+  Post-flash screenshots confirmed the Dock quick-switch section appears with
+  brightness plus the first visible rows of controls. However, ADB touch swipes
+  against the half-height Dock did not scroll the quick-toggle grid or expand
+  the handle, leaving later controls visually cut off by the footer in this
+  verification path. Treat v0.agent0.13 as flashed/read-only PASS for package
+  delivery but not accepted for the full "all switches reachable in Dock"
+  UX requirement. The follow-up repair is v0.agent0.14.
+
+Evidence:
+  - Build:
+    `hard-rom/inspect/v0.agent0.13-dock-quick-toggles/build-v0.agent0.13-dock-quick-toggles-20260707-141541.txt`
+  - Offline verifier:
+    `hard-rom/inspect/v0.agent0.13-dock-quick-toggles/verify-v0.agent0.13-dock-quick-toggles-offline-image-20260707-142206.txt`
+  - Read-only live preflight:
+    `hard-rom/inspect/v0.agent0.13-dock-quick-toggles/preflight-v0.agent0.13-dock-quick-toggles-20260707-142431.txt`
+  - Flash:
+    `hard-rom/inspect/v0.agent0.13-dock-quick-toggles/flash-v0.agent0.13-dock-quick-toggles-20260707-142825.txt`
+  - Boot/read-only verify:
+    `hard-rom/inspect/v0.agent0.13-dock-quick-toggles/boot-wait-v0.agent0.13-dock-quick-toggles-20260707-142825.txt`
+    and
+    `hard-rom/inspect/v0.agent0.13-dock-quick-toggles/verify-v0.agent0.13-dock-quick-toggles-device-read-only-20260707-143334.txt`
+  - Post-flash window/package:
+    `hard-rom/inspect/v0.agent0.13-dock-quick-toggles/post-flash-window-package-20260707-143403.txt`
+  - Post-flash Dock UI screenshots:
+    `hard-rom/inspect/v0.agent0.13-dock-quick-toggles/post-flash-screen-20260707-143403.png`
+    and
+    `hard-rom/inspect/v0.agent0.13-dock-quick-toggles/post-flash-dock-grid-scroll-20260707-143455.png`
+  - Baseline live screenshot:
+    `hard-rom/inspect/live-screen/screen-20260707-141248.png`
+
+### 2026-07-07: v0.agent0.14 Dock Quick Toggles Scroll Repair Live PASS
+
+Goal:
+  Repair the v0.agent0.13 post-flash Dock reachability issue so the copied
+  quick-switch grid remains usable from the half-height Dock and can also be
+  expanded by Android touch/ADB swipe paths.
+
+Candidate:
+  Variant `v0.agent0.14-dock-quick-toggles-scroll` updates SmartisaxShell to
+  `0.7.15/versionCode 66` on top of flashed/read-only
+  `v0.agent0.13-dock-quick-toggles`. It keeps the same native quick-toggle
+  bridge and 20-control order, increases the half snap height, compacts quick
+  toggle tiles, adds explicit `touch-action: pan-y` and
+  `-webkit-overflow-scrolling: touch` for the Dock panel, and adds a
+  `touchstart`/`touchmove` fallback for the Dock handle so Android touch events
+  can expand the panel when PointerEvent capture does not fire.
+
+Build and hashes:
+  `tools/r2-hardrom-build-v0.agent0.14-dock-quick-toggles-scroll.sh` completed
+  locally without touching the device. Final artifacts:
+
+  - APK:
+    `hard-rom/build/apk/SmartisaxShell.apk`
+    sha256 `077fb0319ef45696ad30e9a12c63d4cb13ed7c5571b698ad9f7976fa2efabca4`
+  - system_b:
+    `hard-rom/build/system-otatrust-v0.agent0.14-dock-quick-toggles-scroll.img`
+    sha256 `3e95b1ebca9b00a33dfae2dd25f5768a30ce4d36e2b5c0d866a7fa9af7b0a749`
+  - sparse super:
+    `hard-rom/build/super-otatrust-v0.agent0.14-dock-quick-toggles-scroll.sparse.img`
+    sha256 `27873bb6a989371189e76cb73802b599fcf8431c2110565c7157488292f33d2c`
+
+Offline verification:
+  `tools/r2-verify-v0.agent0.14-dock-quick-toggles-scroll.sh --offline-image`
+  passed with `PASS_OFFLINE_IMAGE_V0AGENT014_DOCK_QUICK_TOGGLES_SCROLL`. The
+  verifier checked sparse/system_b hashes, slice equivalence, AVB/FEC, dumped
+  APK hash, package identity `com.smartisax.browser 0.7.15/66`, native bridge
+  markers, expanded quick-toggle permissions, every quick-toggle key in both
+  the Dock JS bundle and native smali, the 20 Chinese quick-toggle labels,
+  per-switch native action markers for Wi-Fi, mobile data, Bluetooth, location,
+  auto brightness, keep-screen-on, protect eyes, reading mode, hotspot,
+  wireless TNT, auto-rotate, DND, power save, vibrate, mute, flashlight,
+  airplane, screen record, screenshot, and lock screen, plus
+  `touch-action: pan-y`, `-webkit-overflow-scrolling: touch`, and the Dock
+  handle `touchstart` fallback.
+
+Read-only live preflight:
+  `tools/r2-live-flash-preflight.sh v0.agent0.14-dock-quick-toggles-scroll`
+  passed. It confirmed the candidate sparse hash
+  `27873bb6a989371189e76cb73802b599fcf8431c2110565c7157488292f33d2c`,
+  rollback sparse hash
+  `313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5`,
+  executable verifier, latest offline PASS evidence, and current live read-only
+  device state: `sys.boot_completed=1`, slot `_b`, bootanim `stopped`,
+  verified boot `orange`, root uid 0, SELinux Enforcing. The preflight did not
+  flash, reboot, erase `misc`, or change `/data`; it printed the required exact
+  confirmation phrase `确认刷入 v0.agent0.14-dock-quick-toggles-scroll B 槽`.
+
+Live flash and read-only verification:
+  After the exact confirmation phrase
+  `确认刷入 v0.agent0.14-dock-quick-toggles-scroll B 槽`, the live flash script
+  re-ran preflight, entered bootloader fastboot on slot `b`, confirmed
+  `unlocked: yes` and `is-userspace: no`, flashed sparse `super` chunks 1/9
+  through 9/9 successfully, erased `misc`, rebooted, and reached
+  `sys.boot_completed=1` on slot `_b` with bootanim `stopped` and verified boot
+  `orange`. Result: `PASS_FLASH_V0AGENT014_DOCK_QUICK_TOGGLES_SCROLL`.
+
+  Post-boot read-only verifier passed with
+  `PASS_READ_ONLY_V0AGENT014_DOCK_QUICK_TOGGLES_SCROLL`. Live proof:
+  package path `/system/priv-app/SmartisaxShell/SmartisaxShell.apk`, package
+  versionName `0.7.15`, versionCode `66`, device APK hash
+  `077fb0319ef45696ad30e9a12c63d4cb13ed7c5571b698ad9f7976fa2efabca4`, root
+  uid 0, SELinux Enforcing, slot `_b`, and verified boot `orange`.
+
+Post-flash UI verification:
+  Initial screenshot shows the Smartisax map home with Dock opened to
+  `快捷开关`; brightness, the first 16 quick switches, and the start of the
+  final row are visible in the half-height Dock. Dragging the Dock handle up by
+  ADB touch expanded the Dock and fully exposed all 20 copied quick switches,
+  including the final row `飞行模式`, `录屏模式`, `屏幕截图`, and `一键锁屏`, before
+  the following `界面` settings section. This proves the v0.13 reachability
+  issue is repaired through the v0.14 expanded Dock path.
+
+Evidence:
+  - Build:
+    `hard-rom/inspect/v0.agent0.14-dock-quick-toggles-scroll/build-v0.agent0.14-dock-quick-toggles-scroll-20260707-143935.txt`
+  - Offline verifier:
+    `hard-rom/inspect/v0.agent0.14-dock-quick-toggles-scroll/verify-v0.agent0.14-dock-quick-toggles-scroll-offline-image-20260707-145309.txt`
+  - Read-only live preflight:
+    `hard-rom/inspect/v0.agent0.14-dock-quick-toggles-scroll/preflight-v0.agent0.14-dock-quick-toggles-scroll-20260707-145350.txt`
+  - Flash:
+    `hard-rom/inspect/v0.agent0.14-dock-quick-toggles-scroll/flash-v0.agent0.14-dock-quick-toggles-scroll-20260707-145552.txt`
+  - Boot wait:
+    `hard-rom/inspect/v0.agent0.14-dock-quick-toggles-scroll/boot-wait-v0.agent0.14-dock-quick-toggles-scroll-20260707-145552.txt`
+  - Device read-only verifier:
+    `hard-rom/inspect/v0.agent0.14-dock-quick-toggles-scroll/verify-v0.agent0.14-dock-quick-toggles-scroll-device-read-only-20260707-150102.txt`
+  - Post-flash UI screenshots:
+    `hard-rom/inspect/v0.agent0.14-dock-quick-toggles-scroll/post-flash-screen-20260707-150123.png`
+    `hard-rom/inspect/v0.agent0.14-dock-quick-toggles-scroll/post-flash-dock-handle-expand-20260707-150154.png`
+
+### 2026-07-07: v0.agent0.15 Lock Screen Restore B-slot Live PASS
+
+Goal:
+  Restore normal lock-screen behavior after the v0.agent0.14 Dock quick-toggle
+  line. Static source review found that SmartisaxShell's `ShellActivity` was
+  still applying `FLAG_KEEP_SCREEN_ON`, `FLAG_TURN_SCREEN_ON`, and
+  `setTurnScreenOn(true)` unconditionally at Activity startup. As the Home/Shell
+  surface, that can keep the display awake or wake it again around lock/sleep
+  transitions. Stock Smartisan `LockScreenTile` uses
+  `PowerManager.goToSleep(SystemClock.uptimeMillis(), 8, 0)`, so the ROM repair
+  keeps that native path but removes the Shell-level screen-on flags that fight
+  normal locking.
+
+Candidate:
+  Variant `v0.agent0.15-lock-screen-restore` updates SmartisaxShell to
+  `0.7.16/versionCode 67` on top of live/read-only
+  `v0.agent0.14-dock-quick-toggles-scroll`. It removes the unconditional
+  `ShellActivity` keep-screen-on/turn-screen-on defaults, narrows Portal display
+  wake reporting back to the actual WebRTC session wake lock, and changes the
+  Dock `一键锁屏` action to schedule the stock `PowerManager.goToSleep(..., 8,
+  0)` call after the touch event settles. Only if that native call fails does it
+  fall back to a power-key path (`KEYCODE_POWER` injection, then root
+  `input keyevent 26`). The older root fallback `input keyevent 223` is removed.
+  v0.14's Dock quick toggles, scroll repair, MapLibre home, Native heading,
+  Agent/Portal/Wireless ADB, and Sidebar app-node patch are preserved.
+
+Build and hashes:
+  `tools/r2-hardrom-build-v0.agent0.15-lock-screen-restore.sh` completed
+  locally without flashing, rebooting, erasing `misc`, or changing `/data`.
+  Final artifacts:
+
+  - APK:
+    `hard-rom/build/apk/SmartisaxShell.apk`
+    sha256 `3ea6ad103e9ac48f38d9305a40e5566d223ed245df5e175943b323041f29c515`
+  - system_b:
+    `hard-rom/build/system-otatrust-v0.agent0.15-lock-screen-restore.img`
+    sha256 `64e2ffe273caa585e1c8713a4f028f3d9976ce9224b0ed2340797fe7538acfc9`
+  - sparse super:
+    `hard-rom/build/super-otatrust-v0.agent0.15-lock-screen-restore.sparse.img`
+    sha256 `5c4500fb5c95092887b5621a451f0f6277902b64ad416d1474f6f5106f349649`
+
+Offline verification:
+  `tools/r2-verify-v0.agent0.15-lock-screen-restore.sh --offline-image` passed
+  with `PASS_OFFLINE_IMAGE_V0AGENT015_LOCK_SCREEN_RESTORE`. It checked
+  sparse/system_b hashes, sparse slice equivalence, AVB/FEC roots, required
+  image paths, dumped Smartisax APK hash, package identity
+  `com.smartisax.browser 0.7.16/67`, retained quick-toggle bridge/UI markers,
+  retained Portal/Agent markers, `lock_screen_scheduled`,
+  `lock_screen=go_to_sleep`, `goToSleep`, and root fallback `input keyevent 26`.
+  It also fails if `setTurnScreenOn` or the removed
+  `keepShellVisibleDuringPortal` helper reappears in decoded smali. Result
+  marker: `lock_screen_restore_semantics=ok`.
+
+Read-only live preflight:
+  `tools/r2-live-flash-preflight.sh v0.agent0.15-lock-screen-restore` passed.
+  It confirmed candidate sparse hash
+  `5c4500fb5c95092887b5621a451f0f6277902b64ad416d1474f6f5106f349649`,
+  rollback sparse hash
+  `313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5`,
+  executable verifier, latest offline PASS evidence, and current live read-only
+  device state: `sys.boot_completed=1`, slot `_b`, bootanim `stopped`,
+  verified boot `orange`, root uid 0, SELinux Enforcing. The preflight did not
+  flash, reboot, erase `misc`, or change `/data`; it printed the required exact
+  confirmation phrase `确认刷入 v0.agent0.15-lock-screen-restore B 槽`.
+
+Live flash and read-only verification:
+  After the exact confirmation phrase `确认刷入 v0.agent0.15-lock-screen-restore
+  B 槽`, `tools/r2-live-flash-v0.agent0.15-lock-screen-restore.sh --confirm`
+  reran the same preflight, rebooted to bootloader fastboot, confirmed
+  `current-slot: b`, `unlocked: yes`, and `is-userspace: no`, flashed the
+  sparse `super` image in 9/9 chunks, erased `misc`, and rebooted. Flash result:
+  `PASS_FLASH_V0AGENT015_LOCK_SCREEN_RESTORE`.
+
+  Boot/read-only verification then proved:
+
+  - `sys.boot_completed=1`
+  - slot `_b`
+  - bootanim `stopped`
+  - verified boot `orange`
+  - root uid 0 available
+  - SELinux Enforcing
+  - Smartisax package path:
+    `/system/priv-app/SmartisaxShell/SmartisaxShell.apk`
+  - versionName/versionCode: `0.7.16` / `67`
+  - device Smartisax APK hash:
+    `3ea6ad103e9ac48f38d9305a40e5566d223ed245df5e175943b323041f29c515`
+  - `lock_screen_restore_semantics=ok`
+  - `smartisax_apk_semantics=ok`
+
+  Read-only result: `PASS_READ_ONLY_V0AGENT015_LOCK_SCREEN_RESTORE`.
+
+Functional display proof:
+  Post-flash display/window probes recorded the restored lock/sleep behavior.
+  Before the lock/sleep transition, Smartisax Shell was foreground with display
+  ON and `mStayOnAlltimeSetting=0`. After the Dock interaction/settle, the
+  device state was:
+
+  - `mCurrentFocus=... com.smartisax.browser/.ShellActivity`
+  - `mAwake=false`
+  - `mScreenOnEarly=false`
+  - `mScreenOnFully=false`
+  - `mWakefulness=Asleep`
+  - `Display Power: state=OFF`
+  - `mStayOnAlltimeSetting=0`
+
+  A wakeup probe returned the device to `mWakefulness=Awake` and
+  `Display Power: state=ON` with Smartisax Shell still focused. This proves the
+  v0.15 Shell no longer immediately fights normal display sleep. The probe is
+  recorded as a display-policy functional proof; a separate fully scripted tap
+  on the visible `一键锁屏` tile can still be added later if stricter UI-path
+  evidence is needed.
+
+Status:
+  v0.agent0.15-lock-screen-restore is now the current live B-slot Smartisax
+  lock-screen restore line. It passed build, offline verification, live
+  preflight, confirmed flash, post-boot read-only verification, and display
+  sleep/wake proof.
+
+Evidence:
+  - Build:
+    `hard-rom/inspect/v0.agent0.15-lock-screen-restore/build-v0.agent0.15-lock-screen-restore-20260707-155223.txt`
+  - Offline verifier:
+    `hard-rom/inspect/v0.agent0.15-lock-screen-restore/verify-v0.agent0.15-lock-screen-restore-offline-image-20260707-155838.txt`
+  - Flash:
+    `hard-rom/inspect/v0.agent0.15-lock-screen-restore/flash-v0.agent0.15-lock-screen-restore-20260707-160558.txt`
+  - Boot wait:
+    `hard-rom/inspect/v0.agent0.15-lock-screen-restore/boot-wait-v0.agent0.15-lock-screen-restore-20260707-160558.txt`
+  - Device read-only verifier:
+    `hard-rom/inspect/v0.agent0.15-lock-screen-restore/verify-v0.agent0.15-lock-screen-restore-device-read-only-20260707-161109.txt`
+  - Post-flash display/window state:
+    `hard-rom/inspect/v0.agent0.15-lock-screen-restore/post-flash-window-display-20260707-161128.txt`
+  - Post-flash screen:
+    `hard-rom/inspect/v0.agent0.15-lock-screen-restore/post-flash-screen-20260707-161128.png`
+  - Lock/sleep functional state:
+    `hard-rom/inspect/v0.agent0.15-lock-screen-restore/lock-screen-functional-state-20260707-161213.txt`
+  - Post-lock wakeup state:
+    `hard-rom/inspect/v0.agent0.15-lock-screen-restore/post-lock-wakeup-state-20260707-161234.txt`
+  - Post-lock wakeup screen:
+    `hard-rom/inspect/v0.agent0.15-lock-screen-restore/post-lock-wakeup-screen-20260707-161234.png`

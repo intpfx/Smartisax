@@ -20,7 +20,7 @@
   --cyan-soft: #e1f0f3;
   --shadow-strong: 0 22px 62px rgba(0, 0, 0, 0.28);
   --shadow-soft: 0 8px 28px rgba(22, 31, 37, 0.15);
-  --dock-height: min(52dvh, 440px);
+  --dock-height: min(68dvh, 620px);
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -175,7 +175,7 @@ p {
 }
 
 .map-home[data-dock-snap="half"] {
-  --dock-height: min(52dvh, 440px);
+  --dock-height: min(68dvh, 620px);
 }
 
 .map-home[data-dock-snap="expanded"] {
@@ -372,8 +372,10 @@ p {
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 4px 0 12px;
+  padding: 4px 0 16px;
   scrollbar-width: none;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
 }
 
 .dock-panels::-webkit-scrollbar {
@@ -410,6 +412,145 @@ p {
   font-size: 14px;
   font-weight: 850;
   line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quick-toggle-region {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  touch-action: pan-y;
+}
+
+.quick-brightness {
+  display: grid;
+  grid-template-columns: minmax(42px, 0.22fr) minmax(0, 1fr) minmax(54px, 0.24fr);
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.43);
+}
+
+.quick-brightness-label,
+.quick-brightness-mode {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 850;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quick-brightness-mode {
+  color: var(--ink);
+  text-align: right;
+}
+
+.quick-brightness-slider {
+  width: 100%;
+  min-width: 0;
+  accent-color: #2f7de1;
+}
+
+.quick-toggle-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+  min-width: 0;
+  touch-action: pan-y;
+}
+
+.quick-toggle-button {
+  display: grid;
+  grid-template-rows: 26px minmax(26px, auto) 14px;
+  gap: 4px;
+  min-width: 0;
+  min-height: 74px;
+  align-items: center;
+  justify-items: center;
+  padding: 7px 5px 6px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.48);
+  color: var(--ink);
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+.quick-toggle-symbol {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(16, 22, 20, 0.08);
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.quick-toggle-label {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 10.5px;
+  font-weight: 850;
+  line-height: 1.18;
+  text-align: center;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.quick-toggle-state {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--quiet);
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 1.1;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quick-toggle-button.is-on {
+  border-color: rgba(47, 125, 225, 0.44);
+  background: rgba(47, 125, 225, 0.14);
+}
+
+.quick-toggle-button.is-on .quick-toggle-symbol {
+  background: #2f7de1;
+  color: #ffffff;
+}
+
+.quick-toggle-button.is-on .quick-toggle-state {
+  color: #1f6fd1;
+}
+
+.quick-toggle-button.is-momentary .quick-toggle-symbol {
+  background: rgba(45, 143, 99, 0.14);
+  color: var(--green);
+}
+
+.quick-toggle-button.is-unavailable {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.quick-toggle-action {
+  min-height: 14px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 750;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -825,8 +966,22 @@ p {
 }
 
 :root[data-theme="dark"] .readout-list,
-:root[data-theme="dark"] .nested-readout {
+:root[data-theme="dark"] .nested-readout,
+:root[data-theme="dark"] .quick-brightness,
+:root[data-theme="dark"] .quick-toggle-button {
   background: rgba(255, 255, 255, 0.05);
+}
+
+:root[data-theme="dark"] .quick-toggle-symbol {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+:root[data-theme="dark"] .quick-toggle-button.is-on {
+  background: rgba(62, 141, 238, 0.2);
+}
+
+:root[data-theme="dark"] .quick-toggle-button.is-on .quick-toggle-state {
+  color: #8bbcff;
 }
 
 :root[data-theme="dark"] .dock-search {

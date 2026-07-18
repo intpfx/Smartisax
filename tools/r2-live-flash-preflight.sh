@@ -204,6 +204,8 @@ Variants:
   v0.agent0.10-finish-target-verify v0.agent0.9 follow-up allowing Settings-open goals to finish when foreground/accessibility confirms Settings is visible
   v0.agent0.11-map-home-native-heading v0.agent0.10 follow-up shipping the MapLibre WebView map home and Native bridge heading provider
   v0.agent0.12-dock-settings-polish v0.agent0.11 follow-up folding Agent/Portal into Settings and polishing dock recenter/collapsed/drag/fullscreen behavior
+  v0.agent0.13-dock-quick-toggles v0.agent0.12 follow-up adding a native Dock copy of Smartisan quick switches plus brightness control
+  v0.agent0.15-lock-screen-restore v0.agent0.14 follow-up restoring normal lock-screen behavior by removing unconditional ShellActivity screen-on flags
   v0.24-cleaner-apk-only-locale-prune latest eleven APK-only language-prune candidate
   v0.25-settings-noop-on-v0.24  SettingsSmartisan no-op gate rebased on live-verified v0.24
   systemui-certprobe-noop-on-v0.24 SmartisanSystemUI no-op gate rebased on live-verified v0.24
@@ -1446,6 +1448,42 @@ case "$variant" in
     report_required_regex_extra='smartisax_apk_semantics=ok|MapLibre|Native heading|/api/agent/status'
     live_verify="tools/r2-verify-v0.agent0.12-dock-settings-polish.sh --read-only"
     gate_note="Smartisax v0.7.13/versionCode 64 on top of live/read-only v0.agent0.11; folds Agent/Portal into Settings, removes separate Agent/Portal dock pages, adds recenter icon state, and polishes collapsed/realtime/fullscreen dock behavior while preserving MapLibre home, Native heading, Agent/Portal/Wireless ADB, and the Sidebar app-node patch."
+    ;;
+  v0.agent0.13|v0.agent0.13-dock-quick-toggles)
+    variant="v0.agent0.13-dock-quick-toggles"
+    image="${ROOT_DIR}/hard-rom/build/super-otatrust-v0.agent0.13-dock-quick-toggles.sparse.img"
+    image_hash="7c7e6c8bdedc57174c43fe9078cf242119d50ab85c23cedcf700839777fb2f98"
+    verifier="${ROOT_DIR}/tools/r2-verify-v0.agent0.13-dock-quick-toggles.sh"
+    report_dir="${ROOT_DIR}/hard-rom/inspect/v0.agent0.13-dock-quick-toggles"
+    report_pattern="verify-v0.agent0.13-dock-quick-toggles-offline-image-*.txt"
+    report_required_regex='result=PASS_OFFLINE_IMAGE_V0AGENT013_DOCK_QUICK_TOGGLES'
+    report_required_regex_extra='smartisax_apk_semantics=ok|getQuickToggleStatus|toggleQuickControl|setQuickBrightness|screen_off_timeout_back_up'
+    live_verify="tools/r2-verify-v0.agent0.13-dock-quick-toggles.sh --read-only"
+    gate_note="Smartisax v0.7.14/versionCode 65 on top of live/read-only v0.agent0.12; adds a native Dock copy of the current Smartisan quick switches and brightness slider while preserving MapLibre home, Native heading, Agent/Portal/Wireless ADB, and the Sidebar app-node patch."
+    ;;
+  v0.agent0.14|v0.agent0.14-dock-quick-toggles-scroll)
+    variant="v0.agent0.14-dock-quick-toggles-scroll"
+    image="${ROOT_DIR}/hard-rom/build/super-otatrust-v0.agent0.14-dock-quick-toggles-scroll.sparse.img"
+    image_hash="27873bb6a989371189e76cb73802b599fcf8431c2110565c7157488292f33d2c"
+    verifier="${ROOT_DIR}/tools/r2-verify-v0.agent0.14-dock-quick-toggles-scroll.sh"
+    report_dir="${ROOT_DIR}/hard-rom/inspect/v0.agent0.14-dock-quick-toggles-scroll"
+    report_pattern="verify-v0.agent0.14-dock-quick-toggles-scroll-offline-image-*.txt"
+    report_required_regex='result=PASS_OFFLINE_IMAGE_V0AGENT014_DOCK_QUICK_TOGGLES_SCROLL'
+    report_required_regex_extra='smartisax_apk_semantics=ok|touch-action: pan-y|-webkit-overflow-scrolling: touch|touchstart'
+    live_verify="tools/r2-verify-v0.agent0.14-dock-quick-toggles-scroll.sh --read-only"
+    gate_note="Smartisax v0.7.15/versionCode 66 on top of live/read-only v0.agent0.13; keeps the native Dock quick switches and fixes half-height dock reachability with a taller snap, compact quick grid, pan-y scrolling, and Android touch fallback for the dock handle."
+    ;;
+  v0.agent0.15|v0.agent0.15-lock-screen-restore)
+    variant="v0.agent0.15-lock-screen-restore"
+    image="${ROOT_DIR}/hard-rom/build/super-otatrust-v0.agent0.15-lock-screen-restore.sparse.img"
+    image_hash="5c4500fb5c95092887b5621a451f0f6277902b64ad416d1474f6f5106f349649"
+    verifier="${ROOT_DIR}/tools/r2-verify-v0.agent0.15-lock-screen-restore.sh"
+    report_dir="${ROOT_DIR}/hard-rom/inspect/v0.agent0.15-lock-screen-restore"
+    report_pattern="verify-v0.agent0.15-lock-screen-restore-offline-image-*.txt"
+    report_required_regex='result=PASS_OFFLINE_IMAGE_V0AGENT015_LOCK_SCREEN_RESTORE'
+    report_required_regex_extra='smartisax_apk_semantics=ok|lock_screen_restore_semantics=ok'
+    live_verify="tools/r2-verify-v0.agent0.15-lock-screen-restore.sh --read-only"
+    gate_note="Smartisax v0.7.16/versionCode 67 on top of live/read-only v0.agent0.14; restores normal lock-screen behavior by removing ShellActivity KEEP_SCREEN_ON/TURN_SCREEN_ON defaults and scheduling the Dock one-key lock through the stock goToSleep path with power-key fallback."
     ;;
   v0.36|v0.36-smartisax-shell-debloat)
     die "v0.36 is retired: it flashed and booted but Smartisax failed Android 11 target R+ resources.arsc alignment parsing. Use v0.36.1-smartisax-shell-debloat-arsc-align."

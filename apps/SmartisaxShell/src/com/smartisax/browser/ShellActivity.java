@@ -13,7 +13,6 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.view.WindowManager;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
@@ -29,7 +28,6 @@ public final class ShellActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         homeUrl = "file:///android_asset/shell/index.html";
-        keepShellVisibleDuringPortal();
 
         WebView view = new WebView(this);
         webView = view;
@@ -98,14 +96,6 @@ public final class ShellActivity extends Activity {
             bridge.stopHeadingProvider();
         }
         super.onPause();
-    }
-
-    private void keepShellVisibleDuringPortal() {
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
-                | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-            setTurnScreenOn(true);
-        }
     }
 
     @Override
