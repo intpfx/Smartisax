@@ -9,6 +9,7 @@ variant="${1:-v0.12-framework-res-noop}"
 report_required_regex_extra=""
 report_required_regex_extra2=""
 report_required_regex_extra3=""
+report_required_regex_extra4=""
 
 die() {
   echo "error: $*" >&2
@@ -73,6 +74,9 @@ check_report() {
   fi
   if [ -n "${report_required_regex_extra3:-}" ] && ! grep -Eq "$report_required_regex_extra3" "$report"; then
     die "latest offline report is missing third extra required evidence for ${label}: ${report}"
+  fi
+  if [ -n "${report_required_regex_extra4:-}" ] && ! grep -Eq "$report_required_regex_extra4" "$report"; then
+    die "latest offline report is missing fourth extra required evidence for ${label}: ${report}"
   fi
   printf 'OK   %-22s %s\n' "${label} evidence" "$report"
 }
@@ -212,6 +216,7 @@ Variants:
   v0.agent0.15-lock-screen-restore v0.agent0.14 follow-up restoring normal lock-screen behavior by removing unconditional ShellActivity screen-on flags
   v0.agent0.16-dock-status-stability v0.agent0.15 follow-up repairing lifecycle status sync, Dock drag rendering, brightness labels, transcript visibility, and torch state ownership
   v0.agent0.16.1-portal-stop-status v0.agent0.16 correction rendering a normal Portal disable as Stopped instead of Error
+  v0.kg2-keyguard-noop-on-agent016 KeyguardSmartisan original-certificate no-op boundary gate on live-proven agent0.16.1
   v0.24-cleaner-apk-only-locale-prune latest eleven APK-only language-prune candidate
   v0.25-settings-noop-on-v0.24  SettingsSmartisan no-op gate rebased on live-verified v0.24
   systemui-certprobe-noop-on-v0.24 SmartisanSystemUI no-op gate rebased on live-verified v0.24
@@ -1518,6 +1523,21 @@ case "$variant" in
     report_required_regex_extra3='exact_current_layout_semantics=ok'
     live_verify="tools/r2-verify-v0.agent0.16.1-portal-stop-status.sh --read-only"
     gate_note="Smartisax v0.7.18/versionCode 69, rebuilt from the live-proven v0.agent0.15 rollback point with all v0.agent0.16 behavior plus a normal Portal-disable status correction. Candidate is offline/preflight only until the exact B-slot flash confirmation and post-boot acceptance."
+    ;;
+  v0.kg2|v0.kg2-keyguard-noop-on-agent016)
+    variant="v0.kg2-keyguard-noop-on-agent016"
+    image="${ROOT_DIR}/hard-rom/build/super-otatrust-v0.kg2-keyguard-noop-on-agent016.sparse.img"
+    image_hash="23785e8c540f80cf983269d9c3cd81a5584c3d0c59fa0a77644b81b52ffebec8"
+    verifier="${ROOT_DIR}/tools/r2-verify-v0.kg2-keyguard-noop-on-agent016.sh"
+    report_dir="${ROOT_DIR}/hard-rom/inspect/v0.kg2-keyguard-noop-on-agent016"
+    report_pattern="verify-v0.kg2-keyguard-noop-on-agent016-offline-image-*.txt"
+    report_required_regex='result=PASS_OFFLINE_IMAGE_V0KG2_KEYGUARD_NOOP_ON_AGENT016'
+    report_required_regex_extra='shared_blocks_clone_inode=ok'
+    report_required_regex_extra2='package_manifest_shared_uid_certificate=unchanged'
+    report_required_regex_extra3='raw_layout=ok'
+    report_required_regex_extra4='ext4_super_times=normalized epoch=1784379600'
+    live_verify="tools/r2-verify-v0.kg2-keyguard-noop-on-agent016.sh --read-only"
+    gate_note="High-risk KeyguardSmartisan shared-UID no-op signature-boundary gate built only from live-accepted v0.agent0.16.1. The probe keeps every ZIP entry byte-identical and the original Smartisan v1 certificate, retains the stock inode at a hidden non-.apk path, and changes only one APK v2 magic byte. Flash only after the exact Keyguard no-op confirmation; behavior patch remains forbidden until this no-op passes live."
     ;;
   v0.36|v0.36-smartisax-shell-debloat)
     die "v0.36 is retired: it flashed and booted but Smartisax failed Android 11 target R+ resources.arsc alignment parsing. Use v0.36.1-smartisax-shell-debloat-arsc-align."

@@ -46265,3 +46265,136 @@ Evidence:
     `hard-rom/inspect/v0.agent0.16.1-portal-stop-status/verify-v0.agent0.16.1-portal-stop-status-device-read-only-20260718-204511.txt`
   - Functional acceptance summary:
     `hard-rom/inspect/v0.agent0.16.1-portal-stop-status/live-acceptance-summary-20260718-2041.txt`
+
+### 2026-07-18 to 2026-07-19: v0.kg2 Keyguard No-op Offline Build and Preflight PASS
+
+Scope and safety boundary:
+  Stage 1 was already live-accepted before this work began. This round used
+  only the accepted `v0.agent0.16.1-portal-stop-status` `system_b` and sparse
+  artifacts plus read-only preflight checks. The final preflight found ADB
+  offline. This round did not flash, reboot, erase `misc`, modify `/data`, or
+  build the Keyguard behavior patch. The behavior patch is still forbidden
+  until this no-op candidate passes its independent live gate.
+
+Source identity and RED gates:
+
+  - The source system_b hash is
+    `177213addb030991a199cc1e1a3e143bc908c842aec8ac3dcfc478bd3ef71902`.
+  - `KeyguardSmartisan.apk` was extracted from
+    `/system/priv-app/KeyguardSmartisan/KeyguardSmartisan.apk` in that image,
+    not accepted from an old reverse directory. Its SHA-256 is exactly
+    `a6d0763133926055d3703f4e9fcb7a2a0b7e73c88486e53e5f564bf906d7e051`.
+  - Static and decoded identity agree on package
+    `com.smartisanos.keyguard`, versionCode 30, versionName 11, coreApp true,
+    and shared UID `android.uid.system`. The readable certificate SHA-256 is
+    `99:CB:9A:0E:CE:39:C4:30:1E:22:15:0E:5D:72:38:EE:9B:40:73:04:20:54:C6:0B:AA:FD:68:F3:A7:C5:75:74`.
+  - The focused source walk confirms the crash route in
+    `KeyguardViewManager$4.onChange()`: the observer reads the Smartisan torch
+    setting and calls `mKeyguardView.setTorchState()` without a null guard.
+  - The new APK verifier was first run before the probe existed and failed as
+    expected with `missing file: KeyguardSmartisan-noop-on-agent016.apk`.
+
+Shared-blocks capacity experiment:
+  The accepted ext4 advertises `shared_blocks`, has 161 free blocks and 638
+  free inodes, while KeyguardSmartisan.apk uses 9,982 logical blocks. A normal
+  held-inode plus full replacement cannot fit and was rejected. The first
+  clone-inode experiment proved that copying the inode alone still shares the
+  external extent-tree metadata: remapping the magic block also changed the
+  stock inode, so that experiment was rejected. The second experiment cloned
+  the one external extent-tree block before remapping, then allocated only one
+  new data block for the signing-magic difference. Stock and probe mappings
+  remained independent at the changed block, shared unchanged data blocks,
+  and survived `e2fsck -fy` followed by clean `e2fsck -fn` with both hashes
+  intact. One early formal build stopped on an unbound local `label` variable;
+  the helper declaration was corrected and the candidate was rebuilt from the
+  accepted source.
+
+No-op APK boundary:
+
+  - Probe SHA-256:
+    `4344149d3bd89e298336adfcbe0b8d8b4ca978064612eaeae82abd58e12a8803`.
+  - Stock and probe sizes are identical. Exactly one whole-file byte differs
+    at offset 40681456: `APK Sig Block 42` becomes `XPK Sig Block 42`.
+  - The complete 2,092-entry set and every ZIP entry content are byte-identical,
+    including manifest, resources, all DEX files, and all original certificate
+    entries. AAPT package/version/shared-UID output is unchanged. Both keytool
+    and jarsigner read/verify the original Smartisan v1/JAR certificate; no
+    self-signing was used.
+
+Final filesystem replacement:
+
+  - The original stock inode 4374 remains at the hidden non-`.apk` path
+    `/system/priv-app/KeyguardSmartisan/.KeyguardSmartisan.apk.smartisax-kg2-stock-held`.
+  - The public probe uses inode 4267. External extent tree block 631926 was
+    cloned to block 764723; only logical block 9931 was redirected from stock
+    physical block 632036 to probe block 764724. Unchanged logical block 0 is
+    still shared.
+  - Public and held files retain mode 0644, uid/gid 0:0, size 40,885,858, and
+    SELinux context `u:object_r:system_file:s0`. The Keyguard package directory
+    mtime is deliberately bumped to `0x6a5b78d0` (2026-07-18 21:00:00 +0800)
+    so PackageManager cannot reuse
+    the old scan cache during the live boundary test.
+  - A rebuild audit found that exporting `E2FSPROGS_FAKE_TIME=1784379600`
+    alone did not affect the Homebrew e2fsprogs binaries: the ext4 superblock
+    wtime and lastcheck still changed with wall-clock time. The builder now
+    explicitly runs `debugfs set_current_time`, sets both superblock fields to
+    epoch 1784379600, verifies their little-endian values at offsets 1072 and
+    1088, and only then runs the final read-only fsck. This is separate from,
+    but intentionally equal to, the Keyguard package-directory mtime.
+  - `e2fsck -fy` repaired only the two newly referenced block-bitmap entries;
+    the required second `e2fsck -fn` is clean. Post-fsck stock and probe hashes
+    remain exact, and the filesystem has 159 free blocks.
+
+Final image evidence:
+
+  - system_b SHA-256:
+    `aa58b256a3ea7fb5b4921cc51120d1ff1c80d41385980330204c89d6ab435ffc`.
+  - sparse super SHA-256:
+    `23785e8c540f80cf983269d9c3cd81a5584c3d0c59fa0a77644b81b52ffebec8`.
+  - raw super SHA-256:
+    `9ff6a7be61b5ac056c8b5ba607d023c45e2fb1034d8567d4e58c0a6a8edd8718`.
+  - Two complete builds at different wall-clock times reproduce all three
+    hashes exactly:
+    `build-v0.kg2-keyguard-noop-on-agent016-20260719-124754.txt` and
+    `build-v0.kg2-keyguard-noop-on-agent016-20260719-125409.txt`.
+  - Raw system_b slice equals the final system image. Slot 0/1 lpdump hashes
+    are `917f21938a2b4fe642a7b07f454115b72448f02979aeaca94714f02125530cf8`
+    and `7d754c174a148afb79e2593b47ba3e5c3aeae1e03e9b2bc75a93cc45a31f47d7`.
+  - AVB original/image sizes and FEC roots=2 pass. SmartisaxShell, Sidebar,
+    services.jar, Keyguard oat/vdex, and system build.prop remain exact to the
+    accepted source. Sparse logical-slice verification and manifest hash lines
+    pass.
+  - Frozen-hash offline result:
+    `PASS_OFFLINE_IMAGE_V0KG2_KEYGUARD_NOOP_ON_AGENT016`.
+  - The new exact preflight verifies candidate hash
+    `23785e8c540f80cf983269d9c3cd81a5584c3d0c59fa0a77644b81b52ffebec8`,
+    v0.4 rollback hash
+    `313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5`,
+    the frozen-hash verifier, and the latest offline report. ADB was not
+    online, so it records that live state was skipped and does not claim a
+    current device probe. It performed no mutation.
+  - The 20260718-212024 preflight targets superseded pre-normalization hashes
+    and must not authorize a flash.
+
+Evidence:
+
+  - Reproducible build A:
+    `hard-rom/inspect/v0.kg2-keyguard-noop-on-agent016/build-v0.kg2-keyguard-noop-on-agent016-20260719-124754.txt`
+  - Reproducible build B:
+    `hard-rom/inspect/v0.kg2-keyguard-noop-on-agent016/build-v0.kg2-keyguard-noop-on-agent016-20260719-125409.txt`
+  - APK verifier from build B:
+    `hard-rom/inspect/v0.kg2-keyguard-noop-on-agent016/verify-v0.kg2-keyguard-noop-on-agent016-apk-20260719-125504.txt`
+  - Final frozen-hash offline image verifier:
+    `hard-rom/inspect/v0.kg2-keyguard-noop-on-agent016/verify-v0.kg2-keyguard-noop-on-agent016-offline-image-20260719-130309.txt`
+  - Final exact preflight:
+    `hard-rom/inspect/v0.kg2-keyguard-noop-on-agent016/preflight-v0.kg2-keyguard-noop-on-agent016-20260719-130847.txt`
+
+Status:
+  The no-op candidate is reproducibly built, frozen-hash offline verified,
+  exact-preflighted, and not flashed. The preflight could not re-probe live ADB
+  state because the USB device was offline; the last accepted device evidence
+  remains the v0.agent0.16.1 Stage 1 report. The only next authorized live step
+  requires the exact new phrase
+  `确认刷入 v0.kg2-keyguard-noop-on-agent016 B 槽`. No prior Stage 1 confirmation
+  authorizes this Keyguard write, and the behavior patch remains forbidden
+  until this no-op passes its live gate.

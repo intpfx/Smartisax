@@ -41,6 +41,46 @@
 - Only after the no-op live gate passes, patch `KeyguardViewManager$4.onChange()` in `classes2.dex` with `if-eqz v1` before `setTorchState()`. No other entry may change.
 - Stop before behavior flash pending `确认刷入 v0.kg2-torch-observer-null-guard B 槽`; live acceptance includes locked/unlocked torch cycles, lock/unlock cycles, configured unlock methods, and crash-window inspection.
 
+Implementation status on 2026-07-18 to 2026-07-19:
+
+- The no-op APK, `system_b`, and sparse super are built from the accepted
+  agent0.16.1 artifacts. APK verification proves 2,092 ZIP entries and their
+  contents are identical, with exactly one whole-file byte changed at the APK
+  v2 magic; package `com.smartisanos.keyguard`, version 30/11, shared UID
+  `android.uid.system`, and the original Smartisan certificate are unchanged.
+- The accepted filesystem has only 161 free blocks. The final shared-blocks
+  route retains inode 4374 at a hidden non-`.apk` path, clones its single
+  external extent-tree block into one free block, and isolates the one changed
+  data block in a second free block. The probe uses inode 4267; `e2fsck -fy`
+  and `e2fsck -fn` preserve both fixed APK hashes and leave 159 free blocks.
+- An initial rebuild audit found that exported `E2FSPROGS_FAKE_TIME` alone was
+  not honored by the Homebrew e2fsprogs binaries: ext4 superblock wtime and
+  lastcheck still used wall-clock time. The builder now explicitly runs
+  `debugfs set_current_time`, normalizes both fields to epoch 1784379600
+  (2026-07-18 21:00:00 +0800), verifies the raw little-endian fields, and then
+  runs clean read-only fsck. Two complete builds at different wall-clock times
+  reproduce all three final hashes exactly.
+- Final hashes are system_b
+  `aa58b256a3ea7fb5b4921cc51120d1ff1c80d41385980330204c89d6ab435ffc`,
+  sparse
+  `23785e8c540f80cf983269d9c3cd81a5584c3d0c59fa0a77644b81b52ffebec8`,
+  and raw super
+  `9ff6a7be61b5ac056c8b5ba607d023c45e2fb1034d8567d4e58c0a6a8edd8718`.
+  The reproducibility reports are
+  `build-v0.kg2-keyguard-noop-on-agent016-20260719-124754.txt` and
+  `build-v0.kg2-keyguard-noop-on-agent016-20260719-125409.txt`.
+  Sparse-slice, lpdump, AVB/FEC, and retained-payload gates pass in both
+  builds. Frozen-hash offline verification passes in
+  `verify-v0.kg2-keyguard-noop-on-agent016-offline-image-20260719-130309.txt`.
+  The new exact preflight
+  `preflight-v0.kg2-keyguard-noop-on-agent016-20260719-130847.txt` verifies the
+  candidate and v0.4 rollback hashes plus the latest offline evidence; ADB was
+  not online, so it explicitly skipped live state rather than claiming a
+  device check. The older 20260718 preflight remains superseded. The no-op has
+  not been flashed, Task 4 is paused at its exact no-op confirmation gate, and
+  the behavior APK remains forbidden until the independent live no-op gate
+  passes.
+
 ## Task 5: Quarantine and optionally harden media extraction
 
 - Do not mutate the phone until `确认隔离 IMG_1107.MOV 到 Smartisax 回滚备份目录` is received.

@@ -79,6 +79,24 @@ lpdump slot0/slot1
 hash check that the partition slice in raw super equals the source image
 ```
 
+Deterministic ext4 rebuild rule:
+
+```text
+Do not assume exporting E2FSPROGS_FAKE_TIME makes Homebrew e2fsprogs
+deterministic. On the Keyguard no-op gate, debugfs/e2fsck still wrote the
+wall-clock time into ext4 superblock wtime and lastcheck.
+
+For a rebuild whose whole-image hash must reproduce:
+  1. finish all mutating debugfs operations and e2fsck -fy
+  2. in one final writable debugfs session, run set_current_time with the
+     fixed epoch and set superblock lastcheck/wtime to the same epoch
+  3. verify the raw little-endian wtime and lastcheck fields (offsets 1072 and
+     1088 for an ext4 image beginning at byte 0)
+  4. run e2fsck -fn and require a clean result
+  5. only then rebuild AVB/FEC and compare system, sparse, and raw-super hashes
+     across two complete builds at different wall-clock times
+```
+
 Important ext4 shared-block rule:
 
 ```text
