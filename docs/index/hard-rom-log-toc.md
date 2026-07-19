@@ -421,3 +421,4 @@ Generated navigation for `docs/hard-rom-ota-trust.md`. The evidence log remains 
     - L46402: 2026-07-19: v0.kg2 Keyguard No-op B-slot Flash and Live Gate PASS
     - L46497: 2026-07-19: v0.kg2 Torch Observer Null Guard Offline Candidate PASS
     - L46601: 2026-07-19: v0.kg2 Torch Observer Null Guard B-slot Flash and Live Acceptance PASS
+    - L46711: 2026-07-19: IMG_1107.MOV Smartisax Quarantine PASS

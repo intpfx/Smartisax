@@ -148,10 +148,20 @@ Implementation status on 2026-07-18 to 2026-07-19:
 
 ## Task 5: Quarantine and optionally harden media extraction
 
-- Status: not started. Task 4 acceptance does not authorize any Task 5 phone or
-  image mutation; retain the exact media-specific gates below.
-- Do not mutate the phone until `确认隔离 IMG_1107.MOV 到 Smartisax 回滚备份目录` is received.
-- Verify `/sdcard/Download/QuarkDownloads/IMG_1107.MOV` is exactly 4,918,342 bytes with SHA-256 `26668edca701334403dc19f377d811e8b2e4e4e1d375e8275635de8f6a667f7d`; copy to `/data/system/smartisax-media-quarantine/`, verify again, then remove it from the MediaStore-visible source path without deleting the backup.
+- Status: quarantine PASS; offline extractor candidate not started. The exact
+  phrase `确认隔离 IMG_1107.MOV 到 Smartisax 回滚备份目录` authorized only this
+  live file operation.
+- `/sdcard/Download/QuarkDownloads/IMG_1107.MOV` matched exactly 4,918,342 bytes
+  and SHA-256 `26668edca701334403dc19f377d811e8b2e4e4e1d375e8275635de8f6a667f7d`.
+  The guarded helper verified a temporary copy, atomically installed the
+  root:root mode 0600 `system_data_file` backup at
+  `/data/system/smartisax-media-quarantine/IMG_1107.MOV`, reverified it, and
+  only then removed the shared-storage source. Both source aliases and the temp
+  path are absent. Media PIDs stayed stable and the crash-window scan was empty.
+  Result: `PASS_QUARANTINE_IMG1107`; report:
+  `hard-rom/inspect/media-quarantine-img1107/quarantine-img1107-20260719-160032.txt`.
+  Delayed read-only result is `PASS_READ_ONLY_MEDIA_QUARANTINE_IMG1107` in
+  `verify-media-quarantine-img1107-device-read-only-20260719-160430.txt`.
 - After Keyguard acceptance, build `v0.media1-qcom-extractor-fallback`: retain the 32/64-bit QCOM plugin inodes/hashes as `libmmparserextractor.no`, remove public `libmmparserextractor.so` names, and leave `libmmparser_lite.so` untouched. Abort on link-space, extent, inode, fsck, manifest, or sparse-slice mismatch.
 - Stop before flash for a new exact confirmation. Restore the culprit for probing only after `确认临时恢复 IMG_1107.MOV 进行媒体解析测试`.
 - Ship the media candidate only if the fixed format corpus has zero regressions and no mediaserver PID reset/tombstone; otherwise roll back to the accepted Keyguard image and keep the file quarantined.

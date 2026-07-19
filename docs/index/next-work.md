@@ -26,13 +26,19 @@ configured-method unlock is claimed and no credential was created. Normal torch
 paths did not write `torch_state`, so they do not directly exercise the settings
 observer.
 
-Do not start media isolation, restore, or fallback-image work without its own
-gate. The next authorized device mutation requires exactly
-`确认隔离 IMG_1107.MOV 到 Smartisax 回滚备份目录`. Only after verified quarantine may
-the offline `v0.media1-qcom-extractor-fallback` work begin; restoring the culprit
-for probing separately requires exactly
-`确认临时恢复 IMG_1107.MOV 进行媒体解析测试`. Keep accepted Stage 2 and v0.4 images
-local as rollback targets.
+The media-isolation gate now passes as `PASS_QUARANTINE_IMG1107`. The fixed
+4,918,342-byte file with SHA-256
+`26668edca701334403dc19f377d811e8b2e4e4e1d375e8275635de8f6a667f7d`
+is protected at `/data/system/smartisax-media-quarantine/IMG_1107.MOV` as
+root:root mode 0600 with `system_data_file`; both shared-storage aliases and the
+temporary copy path are absent. Media process PIDs remained stable and the
+isolation window contains no matching crash/tombstone marker. The offline
+`v0.media1-qcom-extractor-fallback` work may now begin. Do not restore the
+culprit without exactly `确认临时恢复 IMG_1107.MOV 进行媒体解析测试`, and do not
+flash a later media candidate until it has its own exact candidate-specific
+confirmation. Delayed device verification also passes as
+`PASS_READ_ONLY_MEDIA_QUARANTINE_IMG1107`. Keep accepted Stage 2 and v0.4
+images local as rollback targets.
 
 ## Agent Core Direction
 

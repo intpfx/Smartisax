@@ -46707,3 +46707,66 @@ Status:
   work have not started. The first available media device-mutation gate requires
   exactly:
   `确认隔离 IMG_1107.MOV 到 Smartisax 回滚备份目录`.
+
+### 2026-07-19: IMG_1107.MOV Smartisax Quarantine PASS
+
+Authorization boundary:
+
+  - The user supplied the exact phrase
+    `确认隔离 IMG_1107.MOV 到 Smartisax 回滚备份目录`. It authorized only this
+    file quarantine. It did not authorize a flash, reboot, `misc` erase, media
+    restoration, media ROM build, or media-candidate flash.
+  - The guarded helper is `tools/r2-live-quarantine-img1107.sh`. It rejects any
+    other confirmation, fixed-file mismatch, existing destination or temporary
+    file, incomplete root/slot/boot/SELinux state, or failed post-copy gate.
+
+Live preflight:
+
+  - Device `REDACTED_DEVICE_SERIAL` was online with `sys.boot_completed=1`, slot `_b`,
+    bootanim `stopped`, verified boot `orange`, root uid 0, and SELinux
+    `Enforcing`. No bootloader or reboot action occurred.
+  - Source `/sdcard/Download/QuarkDownloads/IMG_1107.MOV` existed as mode 0660,
+    root:everybody, `u:object_r:fuse:s0`, with preserved mtime
+    `2025-04-08 15:14:14.915207237 +0800`.
+  - It matched the fixed gate exactly: 4,918,342 bytes and SHA-256
+    `26668edca701334403dc19f377d811e8b2e4e4e1d375e8275635de8f6a667f7d`.
+    Final and temporary quarantine paths were absent and `/data` had more than
+    162 GiB available.
+  - Pre-operation PIDs were media.extractor 1205, media.codec 1263,
+    media.swcodec 1294, and mediaserver 9537.
+
+Protected copy and source isolation:
+
+  - The helper created `/data/system/smartisax-media-quarantine` as root:root,
+    mode 0700, `u:object_r:system_data_file:s0`.
+  - It copied first to `.IMG_1107.MOV.copying`, set root:root mode 0600 and the
+    `system_data_file` label, synced, and required the temporary copy to match
+    the fixed size and SHA-256 before moving it atomically to
+    `/data/system/smartisax-media-quarantine/IMG_1107.MOV`.
+  - The final backup again matched the fixed size/hash, ownership, mode, label,
+    and original mtime. Only after that complete verification did the helper
+    remove `/sdcard/Download/QuarkDownloads/IMG_1107.MOV` and sync.
+  - Immediate and delayed read-only checks prove both `/sdcard` and
+    `/storage/emulated/0` source aliases are absent, the temporary path is
+    absent, and the final protected backup still matches exactly.
+
+Media stability evidence:
+
+  - The immediate and delayed PID snapshots remained media.extractor 1205,
+    media.codec 1263, media.swcodec 1294, and mediaserver 9537.
+  - The isolation-window scan contains no matching media extractor/mediaserver,
+    `mmparser`, fatal-signal, tombstone, Scudo, or abort marker.
+  - Result is `PASS_QUARANTINE_IMG1107`. Full report:
+    `hard-rom/inspect/media-quarantine-img1107/quarantine-img1107-20260719-160032.txt`.
+  - Delayed read-only verification re-proved boot/root/slot/SELinux, source and
+    temp absence, backup identity/metadata, unchanged PIDs, and a zero-match
+    crash window. Result is `PASS_READ_ONLY_MEDIA_QUARANTINE_IMG1107` in
+    `hard-rom/inspect/media-quarantine-img1107/verify-media-quarantine-img1107-device-read-only-20260719-160430.txt`.
+
+Status:
+  The suspect MOV is no longer visible at its shared-storage source path and a
+  byte-identical protected rollback copy is retained. The offline
+  `v0.media1-qcom-extractor-fallback` candidate may now be developed, but no
+  such image has been built or flashed yet. Restoring the culprit for a
+  controlled parsing probe remains forbidden until the user supplies exactly:
+  `确认临时恢复 IMG_1107.MOV 进行媒体解析测试`.

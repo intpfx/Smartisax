@@ -63,9 +63,15 @@ current live Keyguard behavior line: v0.kg2-torch-observer-null-guard
   separate /data-write authorization. Normal torch paths do not write
   torch_state and therefore do not directly trigger the patched observer.
   The no-op signature boundary v0.kg2-keyguard-noop-on-agent016 remains the
-  previous accepted rollback stage. Media isolation has not started. The next
-  device mutation requires exactly:
-  确认隔离 IMG_1107.MOV 到 Smartisax 回滚备份目录.
+  previous accepted rollback stage. IMG_1107.MOV media isolation now passes as
+  PASS_QUARANTINE_IMG1107: the protected root:root mode 0600 backup at
+  /data/system/smartisax-media-quarantine/IMG_1107.MOV matches 4,918,342 bytes
+  and sha256 26668edca701334403dc19f377d811e8b2e4e4e1d375e8275635de8f6a667f7d;
+  the shared-storage source and temporary copy are absent, media PIDs remained
+  stable, and no isolation-window crash marker appeared. Delayed result is
+  PASS_READ_ONLY_MEDIA_QUARANTINE_IMG1107. No media ROM was built or flashed.
+  Do not restore the file without exactly:
+  确认临时恢复 IMG_1107.MOV 进行媒体解析测试.
 
 current live Smartisax lock-screen restore line: v0.agent0.15-lock-screen-restore
   flashed to B slot after exact confirmation and read-only verified. It updates
