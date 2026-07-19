@@ -43,28 +43,29 @@ rollback local: v0.4 hard debloat
   hard-rom/build/super-otatrust-v0.4-debloat-exact-current.sparse.img
   sha256: 313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5
 
-current live Keyguard signature-boundary line: v0.kg2-keyguard-noop-on-agent016
-  flashed to B slot after the exact Keyguard no-op confirmation and accepted
-  by the live package/security gate. Sparse sha256 is
-  23785e8c540f80cf983269d9c3cd81a5584c3d0c59fa0a77644b81b52ffebec8.
-  Results: PASS_FLASH_V0KG2_KEYGUARD_NOOP_ON_AGENT016 and
-  PASS_READ_ONLY_V0KG2_KEYGUARD_NOOP_ON_AGENT016. Boot completed on _b with
-  root uid 0, SELinux Enforcing, and Smartisax HOME. Keyguard remains package
-  com.smartisanos.keyguard version 30/11 with android.uid.system/1000; public
-  probe sha256 is 4344149d3bd89e298336adfcbe0b8d8b4ca978064612eaeae82abd58e12a8803
-  and hidden held-stock sha256 is
+current live Keyguard behavior line: v0.kg2-torch-observer-null-guard
+  flashed to B slot after its independent exact confirmation. Sparse sha256 is
+  160ce0055b33517db545e0c653d456b313f92c4449d0d22d9df56ccb50806362.
+  Results: PASS_FLASH_V0KG2_TORCH_OBSERVER_NULL_GUARD,
+  PASS_READ_ONLY_V0KG2_TORCH_OBSERVER_NULL_GUARD, and
+  PASS_FUNCTIONAL_ACCEPTANCE_V0KG2_TORCH_OBSERVER_NULL_GUARD_WITH_NO_CONFIGURED_CREDENTIALS.
+  Boot completed on _b with root uid 0, SELinux Enforcing, and Smartisax HOME.
+  Keyguard remains com.smartisanos.keyguard 30/11 with android.uid.system/1000;
+  public behavior APK sha256 is
+  e149b8b7ea7addad48d6df08484e4aff5fb9dcd5f407824667cb30e2b592d980 and
+  hidden held-stock sha256 is
   a6d0763133926055d3703f4e9fcb7a2a0b7e73c88486e53e5f564bf906d7e051.
-  The R2 face path is OEM-specific: no standard face Binder, but the face HAL
-  and com.smartisan.facerecognition runtime/package must be present. Current
-  user 0 has CredentialType None, fingerprint count 0, and faceid_enable=0;
+  Smartisax Dock and screen-off OEM squeeze torch cycles plus 3/3 sleep/wake
+  pass with stable Keyguard PID and zero target crash/PM failures. Screen-on
+  squeeze is not claimed because current uncredentialed Keyguard policy rejects
+  it. User 0 has CredentialType None, fingerprint count 0, and faceid_enable=0;
   do not claim configured-method unlock coverage or create credentials without
-  separate /data-write authorization. The TDD-built behavior candidate is now
-  v0.kg2-torch-observer-null-guard: only classes2.dex method
-  KeyguardViewManager$4.onChange(Z)V changes, its sparse sha256 is
-  160ce0055b33517db545e0c653d456b313f92c4449d0d22d9df56ccb50806362,
-  and frozen-hash offline verification plus connected exact preflight pass.
-  It is not flashed. Its live flash requires the independent exact phrase:
-  确认刷入 v0.kg2-torch-observer-null-guard B 槽.
+  separate /data-write authorization. Normal torch paths do not write
+  torch_state and therefore do not directly trigger the patched observer.
+  The no-op signature boundary v0.kg2-keyguard-noop-on-agent016 remains the
+  previous accepted rollback stage. Media isolation has not started. The next
+  device mutation requires exactly:
+  确认隔离 IMG_1107.MOV 到 Smartisax 回滚备份目录.
 
 current live Smartisax lock-screen restore line: v0.agent0.15-lock-screen-restore
   flashed to B slot after exact confirmation and read-only verified. It updates

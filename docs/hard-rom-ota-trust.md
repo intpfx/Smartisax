@@ -46597,3 +46597,113 @@ Status:
   but not flashed. Stop here. The only phrase authorizing its B-slot device
   write is exactly:
   `确认刷入 v0.kg2-torch-observer-null-guard B 槽`.
+
+### 2026-07-19: v0.kg2 Torch Observer Null Guard B-slot Flash and Live Acceptance PASS
+
+Authorization and exact preflight:
+
+  - The user supplied the exact independent phrase
+    `确认刷入 v0.kg2-torch-observer-null-guard B 槽`. It authorized this
+    behavior B-slot flash only; it did not authorize media isolation, media
+    restoration, a media fallback image, or credential creation.
+  - Fresh preflight
+    `hard-rom/inspect/v0.kg2-torch-observer-null-guard/preflight-v0.kg2-torch-observer-null-guard-20260719-145649.txt`
+    matched candidate sparse SHA-256
+    `160ce0055b33517db545e0c653d456b313f92c4449d0d22d9df56ccb50806362`,
+    v0.4 rollback SHA-256
+    `313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5`,
+    and frozen offline report
+    `verify-v0.kg2-torch-observer-null-guard-offline-image-20260719-142245.txt`.
+    The connected device was boot-complete on `_b`, bootanim stopped, verified
+    boot orange, root uid 0, and SELinux Enforcing.
+
+Guarded flash and boot:
+
+  - The guarded helper re-ran exact preflight, entered bootloader, and required
+    `current-slot=b`, `unlocked=yes`, and `is-userspace=no` before writing.
+    All nine sparse `super` chunks returned `OKAY`.
+  - `fastboot erase misc` and `fastboot reboot` returned `OKAY`; result is
+    `PASS_FLASH_V0KG2_TORCH_OBSERVER_NULL_GUARD`. Evidence:
+    `hard-rom/inspect/v0.kg2-torch-observer-null-guard/flash-v0.kg2-torch-observer-null-guard-20260719-145802.txt`.
+  - Boot evidence
+    `hard-rom/inspect/v0.kg2-torch-observer-null-guard/boot-wait-v0.kg2-torch-observer-null-guard-20260719-145802.txt`
+    records `_b`, `sys.boot_completed=1`, bootanim `stopped`, and verified boot
+    `orange`.
+
+Final package, root, and security gate:
+
+  - Final result is `PASS_READ_ONLY_V0KG2_TORCH_OBSERVER_NULL_GUARD` in
+    `hard-rom/inspect/v0.kg2-torch-observer-null-guard/verify-v0.kg2-torch-observer-null-guard-device-read-only-20260719-152247.txt`.
+  - Root remains uid 0, SELinux remains `Enforcing`, and Smartisax resolves and
+    focuses as HOME. PackageManager accepts `com.smartisanos.keyguard` from
+    `/system/priv-app/KeyguardSmartisan`, versionCode 30/versionName 11, userId
+    1000, and shared user `android.uid.system/1000`.
+  - The device behavior APK hashes to
+    `e149b8b7ea7addad48d6df08484e4aff5fb9dcd5f407824667cb30e2b592d980`.
+    The hidden held-stock file remains root:root, mode 0644,
+    `u:object_r:system_file:s0`, and hashes to
+    `a6d0763133926055d3703f4e9fcb7a2a0b7e73c88486e53e5f564bf906d7e051`.
+    The original Smartisan certificate and PackageManager signature/shared-UID
+    gates pass.
+
+Functional acceptance and explicit coverage limits:
+
+  - The valid Smartisax Dock torch cycle produced CameraService
+    `AVAILABLE_ON -> AVAILABLE_OFF`. Evidence:
+    `hard-rom/inspect/v0.kg2-torch-observer-null-guard/functional-dock-torch-valid-cycle-20260719-151152.txt`
+    and
+    `hard-rom/inspect/v0.kg2-torch-observer-null-guard/functional-dock-torch-valid-log-window-20260719-151152.txt`.
+  - The screen-off OEM squeeze path kept the display asleep and produced
+    `interceptScreenOffKeyChord ... finally: torch` plus CameraService
+    `AVAILABLE_ON -> AVAILABLE_OFF`. Evidence:
+    `hard-rom/inspect/v0.kg2-torch-observer-null-guard/functional-oem-squeeze-torch-screen-off-20260719-152058.txt`.
+  - The screen-on OEM squeeze path is explicitly `NOT_CLAIMED`. The OEM policy
+    recognized the chord but logged
+    `launchPendingKeychordAction ignore screen on key action` because the
+    current uncredentialed policy reports Keyguard locked while no Keyguard is
+    visibly showing. Evidence:
+    `hard-rom/inspect/v0.kg2-torch-observer-null-guard/functional-oem-squeeze-torch-unlocked-parallel-20260719-152024.txt`.
+  - Smartisax and SystemUI source inspection proves the normal accepted torch
+    paths call `CameraManager.setTorchMode` through their controllers and do not
+    write `torch_state`. The setting remained 1 through the functional window.
+    Therefore these cycles prove live torch stability and absence of the target
+    crash, but are not mislabeled as a direct trigger of the patched Settings
+    observer.
+  - Three deterministic sleep/wake cycles passed, returning from Asleep/OFF to
+    Awake/ON with Smartisax HOME each time. Keyguard PID stayed 2347 before and
+    after. Evidence:
+    `hard-rom/inspect/v0.kg2-torch-observer-null-guard/functional-sleep-wake-cycles-20260719-152224.txt`.
+  - Across the retained functional log window, target
+    `KeyguardViewManager$4` observer NPE count is 0, Keyguard
+    fatal/death/ANR count is 0, and PackageManager Keyguard failure count is 0.
+    Consolidated evidence:
+    `hard-rom/inspect/v0.kg2-torch-observer-null-guard/functional-acceptance-v0.kg2-torch-observer-null-guard-20260719-152330.txt`
+    and
+    `hard-rom/inspect/v0.kg2-torch-observer-null-guard/functional-final-log-window-20260719-152330.txt`.
+  - Current user 0 remains `CredentialType: None`, fingerprint enrollment count
+    0, and `faceid_enable=0`. No PIN, fingerprint, or face unlock is claimed,
+    and no credential was created. Final functional result is
+    `PASS_FUNCTIONAL_ACCEPTANCE_V0KG2_TORCH_OBSERVER_NULL_GUARD_WITH_NO_CONFIGURED_CREDENTIALS`.
+
+Post-acceptance offline revalidation:
+
+  - `bash -n`, `git diff --check`, and `tools/r2-agent0-offline-tests.py` pass;
+    Agent result is `PASS_AGENT0_OFFLINE_TESTS`.
+  - Fresh behavior APK verification passes as
+    `PASS_KEYGUARD_TORCH_NULL_GUARD_APK` in
+    `hard-rom/inspect/v0.kg2-torch-observer-null-guard/verify-v0.kg2-torch-observer-null-guard-apk-20260719-152816.txt`.
+  - A new complete `--offline-image` run re-proves system_b
+    `0efd2006a2569e1ddc4350aa18de162dfdb37d56ba3353557a5edb8b6771fffa`,
+    raw super
+    `98224839358fab946f5f0b31d8704f6895ead7b416044bb5ba12360a31daa912`,
+    both lpdump hashes, AVB/FEC, clean fsck, package/APK isolation, and retained
+    payloads. Result is `PASS_OFFLINE_IMAGE_V0KG2_TORCH_OBSERVER_NULL_GUARD` in
+    `hard-rom/inspect/v0.kg2-torch-observer-null-guard/verify-v0.kg2-torch-observer-null-guard-offline-image-20260719-152821.txt`.
+
+Status:
+  `v0.kg2-torch-observer-null-guard` is now the accepted live B-slot Keyguard
+  behavior line. The accepted no-op remains its previous signature-boundary
+  rollback stage. Media isolation, media restoration, and media fallback image
+  work have not started. The first available media device-mutation gate requires
+  exactly:
+  `确认隔离 IMG_1107.MOV 到 Smartisax 回滚备份目录`.

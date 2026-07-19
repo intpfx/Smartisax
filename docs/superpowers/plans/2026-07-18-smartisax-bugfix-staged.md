@@ -41,7 +41,7 @@
   `确认刷入 v0.kg2-keyguard-noop-on-agent016 B 槽`; the guarded B-slot flash,
   `misc` erase, reboot, and current-device read-only gate now pass.
 - Only after the no-op live gate passes, patch `KeyguardViewManager$4.onChange()` in `classes2.dex` with `if-eqz v1` before `setTorchState()`. No other entry may change.
-- Stop before behavior flash pending `确认刷入 v0.kg2-torch-observer-null-guard B 槽`; live acceptance includes locked/unlocked torch cycles, lock/unlock cycles, configured unlock methods, and crash-window inspection.
+- The behavior confirmation gate was satisfied by the exact phrase `确认刷入 v0.kg2-torch-observer-null-guard B 槽`; guarded flash, read-only verification, available-state functional coverage, and crash-window inspection now pass. Configured unlock methods remain unavailable because user 0 has no credential, enrolled fingerprint, or enabled face ID; do not create them or claim their coverage.
 
 Implementation status on 2026-07-18 to 2026-07-19:
 
@@ -119,11 +119,37 @@ Implementation status on 2026-07-18 to 2026-07-19:
   Connected exact preflight
   `preflight-v0.kg2-torch-observer-null-guard-20260719-142704.txt` matches the
   candidate, v0.4 rollback, and current accepted no-op `_b` live state.
-- The behavior ROM is not flashed and still requires the independent exact phrase
-  `确认刷入 v0.kg2-torch-observer-null-guard B 槽` before any device write.
+- A fresh exact preflight
+  `preflight-v0.kg2-torch-observer-null-guard-20260719-145649.txt` matched the
+  candidate and v0.4 rollback hashes. After the independent exact confirmation,
+  guarded fastboot proved slot b/unlocked/non-userspace, wrote all nine sparse
+  chunks, erased `misc`, rebooted, and returned
+  `PASS_FLASH_V0KG2_TORCH_OBSERVER_NULL_GUARD` in
+  `flash-v0.kg2-torch-observer-null-guard-20260719-145802.txt`.
+- Final read-only report
+  `verify-v0.kg2-torch-observer-null-guard-device-read-only-20260719-152247.txt`
+  passes boot/slot/root/SELinux/HOME, Keyguard 30/11/shared UID, behavior APK,
+  held-stock hash, original certificate, OEM face status, and PM/crash gates.
+- Functional acceptance
+  `functional-acceptance-v0.kg2-torch-observer-null-guard-20260719-152330.txt`
+  records Smartisax Dock torch ON/OFF PASS, screen-off OEM squeeze torch ON/OFF
+  PASS, 3/3 sleep/wake PASS, stable Keyguard PID 2347, zero target observer NPE,
+  zero Keyguard fatal/death/ANR, and zero PM Keyguard failures. Screen-on OEM
+  squeeze is `NOT_CLAIMED`: current uncredentialed Keyguard policy rejected the
+  action. User 0 remains `CredentialType: None`, fingerprint count 0, and
+  `faceid_enable=0`; no configured-method unlock is claimed and no credential
+  was created. Normal torch paths left `torch_state` unchanged, so they do not
+  directly exercise the settings observer. Task 4 is live-accepted within these
+  explicit coverage limits.
+- Post-acceptance repository checks pass: `bash -n`, `git diff --check`,
+  `PASS_AGENT0_OFFLINE_TESTS`, and the APK verifier. A fresh full frozen-image
+  rerun is `PASS_OFFLINE_IMAGE_V0KG2_TORCH_OBSERVER_NULL_GUARD` in
+  `verify-v0.kg2-torch-observer-null-guard-offline-image-20260719-152821.txt`.
 
 ## Task 5: Quarantine and optionally harden media extraction
 
+- Status: not started. Task 4 acceptance does not authorize any Task 5 phone or
+  image mutation; retain the exact media-specific gates below.
 - Do not mutate the phone until `确认隔离 IMG_1107.MOV 到 Smartisax 回滚备份目录` is received.
 - Verify `/sdcard/Download/QuarkDownloads/IMG_1107.MOV` is exactly 4,918,342 bytes with SHA-256 `26668edca701334403dc19f377d811e8b2e4e4e1d375e8275635de8f6a667f7d`; copy to `/data/system/smartisax-media-quarantine/`, verify again, then remove it from the MediaStore-visible source path without deleting the backup.
 - After Keyguard acceptance, build `v0.media1-qcom-extractor-fallback`: retain the 32/64-bit QCOM plugin inodes/hashes as `libmmparserextractor.no`, remove public `libmmparserextractor.so` names, and leave `libmmparser_lite.so` untouched. Abort on link-space, extent, inode, fsck, manifest, or sparse-slice mismatch.

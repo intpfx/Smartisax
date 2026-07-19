@@ -5,17 +5,9 @@ This file was split out of the root `README.md` so active task notes can grow wi
 ## Staged Smartisax Bugfix Line
 
 Stage 1 remains accepted as `v0.agent0.16.1-portal-stop-status` (Smartisax
-0.7.18/versionCode 69), and Stage 2's independent Keyguard signature boundary
-is now live-accepted on B slot as `v0.kg2-keyguard-noop-on-agent016`. The no-op
-flash/read-only results are `PASS_FLASH_V0KG2_KEYGUARD_NOOP_ON_AGENT016` and
-`PASS_READ_ONLY_V0KG2_KEYGUARD_NOOP_ON_AGENT016`; package version/shared UID,
-original certificate, public probe hash, hidden held-stock hash, root, SELinux,
-HOME, and PM/crash-log gates pass. Current user 0 has no configured credential,
-fingerprint, or enabled face ID, so the evidence records those states and does
-not claim an actual configured-method unlock cycle.
-
-The offline TDD candidate `v0.kg2-torch-observer-null-guard` is now ready but
-not flashed. Its APK hash is
+0.7.18/versionCode 69), and Stage 2 is live-accepted on B slot as
+`v0.kg2-torch-observer-null-guard` after its independent exact confirmation.
+Its APK hash is
 `e149b8b7ea7addad48d6df08484e4aff5fb9dcd5f407824667cb30e2b592d980`;
 only `classes2.dex` and decoded
 `KeyguardViewManager$4.onChange(Z)V` change, adding the null guard before
@@ -24,10 +16,23 @@ only `classes2.dex` and decoded
 sparse `160ce0055b33517db545e0c653d456b313f92c4449d0d22d9df56ccb50806362`,
 and raw super
 `98224839358fab946f5f0b31d8704f6895ead7b416044bb5ba12360a31daa912`.
-Full frozen-hash offline verification and the connected exact preflight pass.
-Stop before device write pending the independent exact phrase
-`确认刷入 v0.kg2-torch-observer-null-guard B 槽`. Keep accepted Stage 1 and v0.4
-images local as rollback targets.
+Flash/read-only results are `PASS_FLASH_V0KG2_TORCH_OBSERVER_NULL_GUARD` and
+`PASS_READ_ONLY_V0KG2_TORCH_OBSERVER_NULL_GUARD`. Smartisax Dock and screen-off
+OEM squeeze torch cycles pass; 3/3 sleep/wake cycles pass with stable Keyguard
+PID and zero target NPE/fatal/death/ANR/PM failures. The screen-on squeeze path
+is not claimed because current uncredentialed Keyguard policy rejected it.
+User 0 still has no credential, enrolled fingerprint, or enabled face ID, so no
+configured-method unlock is claimed and no credential was created. Normal torch
+paths did not write `torch_state`, so they do not directly exercise the settings
+observer.
+
+Do not start media isolation, restore, or fallback-image work without its own
+gate. The next authorized device mutation requires exactly
+`确认隔离 IMG_1107.MOV 到 Smartisax 回滚备份目录`. Only after verified quarantine may
+the offline `v0.media1-qcom-extractor-fallback` work begin; restoring the culprit
+for probing separately requires exactly
+`确认临时恢复 IMG_1107.MOV 进行媒体解析测试`. Keep accepted Stage 2 and v0.4 images
+local as rollback targets.
 
 ## Agent Core Direction
 
