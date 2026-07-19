@@ -46770,3 +46770,136 @@ Status:
   such image has been built or flashed yet. Restoring the culprit for a
   controlled parsing probe remains forbidden until the user supplies exactly:
   `确认临时恢复 IMG_1107.MOV 进行媒体解析测试`.
+
+### 2026-07-19: v0.media1 QCOM Extractor Fallback Prepared, Not Flashed
+
+Boundary:
+
+  - This stage is offline-build plus read-only-preflight only. No media-candidate
+    flash, reboot, `misc` erase, or media restoration occurred.
+  - The previously supplied Keyguard flash phrases and the MOV quarantine phrase
+    do not authorize this candidate. Its independent future flash gate is
+    `确认刷入 v0.media1-qcom-extractor-fallback B 槽`.
+  - The protected MOV remains only at
+    `/data/system/smartisax-media-quarantine/IMG_1107.MOV`; both shared-storage
+    aliases and the temporary quarantine path remain absent.
+
+Source-of-truth correction:
+
+  - A discarded discovery attempt used an obsolete generic `vendor_b` extent.
+    Fresh current-image `lpdump` proved the accepted layout instead:
+    `system_b=8306688:6217336`,
+    `system_ext_b=14524416:578352`,
+    `product_b=15104000:334200`,
+    `vendor_b=15439872:1696608`, and
+    `odm_b=17137664:2064`.
+  - The QCOM targets are in `system_ext_b`, not `vendor_b`. The accepted
+    source system_ext partition is 296,116,224 bytes with SHA-256
+    `3f994cb1a7f2e82af007969ce7035e0ded83da90a0bef20f6142ac7e303c4f6a`;
+    its 291,360,768-byte ext4 payload is
+    `a38c3b15b3551274bc2775f0d5389c68ef07a5d04502fee7b7e3e2a8adcdf706`.
+
+Narrow ext4 mutation:
+
+  - `tools/r2-ext4-rename-dirent.py` parses ext4 dirent2 records and validates
+    every requested block, inode, old name, new-name absence, and equal byte
+    length before performing one atomic write phase. Three initial unit tests
+    prove exact two-byte success, whole-operation failure atomicity, and
+    different-length rejection.
+  - Directory blocks 32799 and 65564 have unique owners 578 and 850 and neither
+    directory is hash-indexed. The builder changes only the `s` byte in each
+    `libmmparserextractor.so` entry to `n`, yielding the same-length
+    `libmmparserextractor.no` name.
+  - The pre-fsck ext4 difference is exactly two bytes at offsets 134,344,757 and
+    268,550,197. After deterministic e2fsck with epoch 1784448000 and normalized
+    superblock times, the complete final difference remains exactly nine bytes:
+    `1072 1073 1074 1088 1089 1090 1400 134344757 268550197`.
+  - The 32-bit held file remains inode 579, 75,580 bytes, SHA-256
+    `b088fd9d7af9b1848f1106c12a755eefea2f2d52997e46ea77896a197bf7eaf8`.
+    The 64-bit held file remains inode 851, 121,000 bytes, SHA-256
+    `3e5b83abaadd2a91fb597eef3e03e7610137abb0f9cda5f113cd749e05c473fe`.
+    Their extents, root:root 0644 metadata, and `system_lib_file` labels are
+    unchanged.
+  - `libmmparser_lite.so` remains untouched: inode 627/hash
+    `392508f19d5a00ba0e62738042dd198cf02f95a17b1d150c1ae4377be82558ef`
+    for 32-bit and inode 911/hash
+    `76b36b78dc7673ec14b4c913fc4fb67507cea94bb1f212e49b97f8aa91d2d254`
+    for 64-bit. Free blocks/inodes stay exactly 175/5 and `e2fsck -fn` is clean.
+
+Reproducible image proof:
+
+  - Two complete runs of
+    `tools/r2-hardrom-build-v0.media1-qcom-extractor-fallback.sh` reproduced:
+    ext4
+    `013741e7facb3f5c0241226f3d045f498979189e508d60cf0dca6cf63a9cf19c`,
+    FEC/AVB system_ext
+    `fbf05504cd20ab3c47b4652b8bd4c55adc40cd437b2f36cc08cbbc77780433ff`,
+    sparse super
+    `ba8e92b30ed2176bc397edab9a43ce02c8a64863d66ecf9bc8c9a1288b8e2906`,
+    and full 10 GiB logical raw super
+    `840bc1180f1b877532fd47aed952639e358f5b5cb0fee47c4841641eeeab3d65`.
+  - `tools/r2-sparse-logical-evidence.py` avoids a 10 GiB physical temporary:
+    it streams every logical sparse chunk into the raw hash and writes only the
+    first 4 MiB into a hole-backed raw metadata skeleton for `lpdump`.
+    Its method first reproduced the accepted source raw hash
+    `98224839358fab946f5f0b31d8704f6895ead7b416044bb5ba12360a31daa912`
+    and the fixed lpdump hashes before use on the candidate.
+  - Candidate slot metadata remains
+    `917f21938a2b4fe642a7b07f454115b72448f02979aeaca94714f02125530cf8`
+    and
+    `7d754c174a148afb79e2593b47ba3e5c3aeae1e03e9b2bc75a93cc45a31f47d7`.
+    The retained system_b slice remains
+    `0efd2006a2569e1ddc4350aa18de162dfdb37d56ba3353557a5edb8b6771fffa`.
+  - Build reports:
+    `hard-rom/inspect/v0.media1-qcom-extractor-fallback/build-v0.media1-qcom-extractor-fallback-20260719-163115.txt`
+    and
+    `hard-rom/inspect/v0.media1-qcom-extractor-fallback/build-v0.media1-qcom-extractor-fallback-20260719-164237.txt`.
+
+Verifier, preflight, and storage:
+
+  - Five focused Python tests pass, as do bash syntax, Python compilation,
+    wrong-confirmation rejection, `PASS_AGENT0_OFFLINE_TESTS`, and
+    `git diff --check`.
+  - Independent result
+    `PASS_OFFLINE_IMAGE_V0MEDIA1_QCOM_EXTRACTOR_FALLBACK` re-proves exact
+    hashes, nine-byte ext4 delta, paths/inodes/content, lite-library retention,
+    clean fsck, FEC/AVB, system_ext and retained system_b sparse slices, logical
+    raw hash, lpdump, and manifests. Evidence:
+    `hard-rom/inspect/v0.media1-qcom-extractor-fallback/verify-v0.media1-qcom-extractor-fallback-offline-image-20260719-170550.txt`.
+  - Exact read-only preflight matched candidate
+    `ba8e92b30ed2176bc397edab9a43ce02c8a64863d66ecf9bc8c9a1288b8e2906`,
+    rollback
+    `313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5`,
+    and live boot-complete B-slot/root/SELinux state. Evidence:
+    `hard-rom/inspect/v0.media1-qcom-extractor-fallback/preflight-v0.media1-qcom-extractor-fallback-20260719-170624.txt`.
+  - A user-requested generated-artifact cleanup raised available space to
+    54,119,870,464 bytes (50.403 GiB) before the second build. Superseded,
+    rebuildable sparse/partition images, work intermediates, old large verifier
+    dumps, download/venv caches, benchmarks, and historical large APK copies
+    were removed. The v0.4 rollback, accepted torch sparse/system, media
+    candidate, manifests/reports, and all three Keyguard APKs were retained and
+    hash-rechecked.
+  - The second build and independent verifier regenerated working data. After
+    both completed, the exact media work directory and five historical v0.26
+    offline verifier decompilation trees were removed, initially leaving
+    53,718,769,664 available bytes (50.030 GiB). Because final verification
+    made APFS headroom fluctuate below the threshold, one further historical
+    device APK decompilation tree, historical framework/OCR build outputs,
+    non-Keyguard build APK outputs, and an extracted WebView donor tree were
+    retired. The donor source tarball remains. A later background-space
+    fluctuation again left too little margin above the threshold, so the
+    reinstallable Android SDK NDK 27.2.12479018 was also removed. The final
+    measurement was 56,343,130,112 available bytes (52.474 GiB). Final
+    media/current torch/v0.4 sparse images, current torch system, media
+    system_ext, all three
+    Keyguard APKs, manifests, and text evidence remain local and hash-checked.
+
+Status:
+  The candidate is reproducibly prepared and exact-preflight PASS, but it is
+  not flashed and no media behavior has been tested on it. A future confirmed
+  flash must still pass post-boot Keyguard/Launcher/root/SELinux and live
+  system_ext path/hash gates, media-process presence, and a media-scoped
+  crash/reset/tombstone log scan. The suspect MOV remains quarantined until its
+  separate restore phrase, and the fixed-format zero-regression corpus plus
+  no-media-process-reset/tombstone acceptance remains mandatory before this
+  candidate can be called live accepted.

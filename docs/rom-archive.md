@@ -257,6 +257,66 @@ retained partition extracts and APK dump copies were removed. Superseded local
 sparse images v0.29, v0.31, v0.32, and v0.33 were also removed because free
 space again dropped below the 20 GiB threshold.
 
+## 2026-07-19 Staged Bugfix Cleanup
+
+At the user's request, available space was raised above 50 GiB before the
+second `v0.media1-qcom-extractor-fallback` reproducibility build. The measured
+result was 54,119,870,464 available bytes, or 50.403 GiB.
+
+Retained and hash-rechecked:
+
+```text
+v0.4 rollback sparse
+v0.kg2-torch-observer-null-guard sparse and system_b
+v0.media1-qcom-extractor-fallback sparse and system_ext_b
+KeyguardSmartisan stock, no-op, and torch-null-guard APKs
+all scripts, manifests, lpdump files, and text evidence
+```
+
+Removed as superseded or reproducible:
+
+```text
+super sparse images:
+  v0.agent0.8 through v0.agent0.16
+  v0.portal6g-rvfc-media-tail
+  v0.agent0.16.1-portal-stop-status
+  v0.kg2-keyguard-noop-on-agent016
+
+system_b partition images:
+  v0.agent0.9 through v0.agent0.16
+  v0.agent0.16.1-portal-stop-status
+  v0.kg2-keyguard-noop-on-agent016
+
+generated data:
+  all hard-rom/work contents
+  hard-rom/inspect binary copies larger than 20 MiB
+  five historical v0.26a/v0.26b/v0.26c offline verifier decompilation trees
+  one historical v0.26a.1 device APK decompilation tree
+  third_party/_downloads contents
+  third_party/_venvs contents
+  old TextBoom benchmark build directories
+  historical hard-rom/build framework and OCR runtime outputs
+  all historical hard-rom/build/apk outputs except the three Keyguard APKs
+  extracted WebView donor tree (its source tarball remains local)
+  Android SDK NDK 27.2.12479018 (reinstallable through SDK Manager)
+```
+
+The removed intermediate baselines retain scripts, fixed hashes, manifests, and
+text reports, but must be rebuilt before re-running their image verifiers. The
+current live rollback path does not depend on them: the accepted Keyguard torch
+sparse and v0.4 cold rollback remain local.
+
+The second build and independent offline verification temporarily regenerated
+working data. Removing that exact media work directory plus the historical
+offline decompilation trees first left 53,718,769,664 bytes (50.030 GiB)
+available. The final verifier caused APFS headroom to fluctuate below the
+threshold, so the additional historical generated outputs listed above were
+retired. A subsequent background-space fluctuation again left only a narrow
+margin, so the reinstallable local Android NDK 27.2.12479018 was also removed.
+The final measurement was 56,343,130,112 bytes (52.474 GiB). These
+removals are locally irreversible but reproducible from retained source images,
+scripts, source archives, fixed hashes, manifests, and reports.
+
 ```text
 removed:
   hard-rom/work/v0.35.1-webview-m150-browserchrome-deodex/source-v035-retained-slot1

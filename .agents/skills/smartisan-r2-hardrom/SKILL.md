@@ -63,13 +63,25 @@ current live Keyguard behavior line: v0.kg2-torch-observer-null-guard
   separate /data-write authorization. Normal torch paths do not write
   torch_state and therefore do not directly trigger the patched observer.
   The no-op signature boundary v0.kg2-keyguard-noop-on-agent016 remains the
-  previous accepted rollback stage. IMG_1107.MOV media isolation now passes as
+  previous accepted stage; its large local sparse/system intermediates were
+  retired during the user-requested 50 GiB cleanup, while scripts/manifests and
+  reports remain. IMG_1107.MOV media isolation now passes as
   PASS_QUARANTINE_IMG1107: the protected root:root mode 0600 backup at
   /data/system/smartisax-media-quarantine/IMG_1107.MOV matches 4,918,342 bytes
   and sha256 26668edca701334403dc19f377d811e8b2e4e4e1d375e8275635de8f6a667f7d;
   the shared-storage source and temporary copy are absent, media PIDs remained
   stable, and no isolation-window crash marker appeared. Delayed result is
-  PASS_READ_ONLY_MEDIA_QUARANTINE_IMG1107. No media ROM was built or flashed.
+  PASS_READ_ONLY_MEDIA_QUARANTINE_IMG1107.
+  The optional v0.media1-qcom-extractor-fallback is now reproducibly built and
+  exact-preflight PASS but not flashed. It renames only the two system_ext
+  libmmparserextractor.so directory entries to same-length .no names, retains
+  inodes 579/851 and content hashes, and leaves both libmmparser_lite.so files
+  untouched. Frozen hashes: system_ext
+  fbf05504cd20ab3c47b4652b8bd4c55adc40cd437b2f36cc08cbbc77780433ff,
+  sparse ba8e92b30ed2176bc397edab9a43ce02c8a64863d66ecf9bc8c9a1288b8e2906,
+  logical raw 840bc1180f1b877532fd47aed952639e358f5b5cb0fee47c4841641eeeab3d65.
+  Its independent future flash phrase is exactly:
+  确认刷入 v0.media1-qcom-extractor-fallback B 槽.
   Do not restore the file without exactly:
   确认临时恢复 IMG_1107.MOV 进行媒体解析测试.
 

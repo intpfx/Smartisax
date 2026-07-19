@@ -218,6 +218,7 @@ Variants:
   v0.agent0.16.1-portal-stop-status v0.agent0.16 correction rendering a normal Portal disable as Stopped instead of Error
   v0.kg2-keyguard-noop-on-agent016 KeyguardSmartisan original-certificate no-op boundary gate on live-proven agent0.16.1
   v0.kg2-torch-observer-null-guard KeyguardViewManager torch-observer null guard on live-proven kg2 no-op
+  v0.media1-qcom-extractor-fallback disable public QCOM extractor plugin names while retaining byte-identical .no rollback payloads
   v0.24-cleaner-apk-only-locale-prune latest eleven APK-only language-prune candidate
   v0.25-settings-noop-on-v0.24  SettingsSmartisan no-op gate rebased on live-verified v0.24
   systemui-certprobe-noop-on-v0.24 SmartisanSystemUI no-op gate rebased on live-verified v0.24
@@ -1554,6 +1555,21 @@ case "$variant" in
     report_required_regex_extra4='ext4_super_times=normalized epoch=1784440800'
     live_verify="tools/r2-verify-v0.kg2-torch-observer-null-guard.sh --read-only"
     gate_note="First Keyguard behavior candidate on top of the live-accepted v0.kg2 no-op. It changes only classes2.dex KeyguardViewManager\$4.onChange(Z)V, adding a null guard before setTorchState, while retaining the original Smartisan certificate shell, held stock inode, package/shared-UID identity, and every unrelated payload. Flash only after its independent exact B-slot confirmation."
+    ;;
+  v0.media1|v0.media1-qcom-extractor-fallback)
+    variant="v0.media1-qcom-extractor-fallback"
+    image="${ROOT_DIR}/hard-rom/build/super-otatrust-v0.media1-qcom-extractor-fallback.sparse.img"
+    image_hash="ba8e92b30ed2176bc397edab9a43ce02c8a64863d66ecf9bc8c9a1288b8e2906"
+    verifier="${ROOT_DIR}/tools/r2-verify-v0.media1-qcom-extractor-fallback.sh"
+    report_dir="${ROOT_DIR}/hard-rom/inspect/v0.media1-qcom-extractor-fallback"
+    report_pattern="verify-v0.media1-qcom-extractor-fallback-offline-image-*.txt"
+    report_required_regex='result=PASS_OFFLINE_IMAGE_V0MEDIA1_QCOM_EXTRACTOR_FALLBACK'
+    report_required_regex_extra='qcom_extractors=public_so_absent held_no_inodes_hashes_unchanged'
+    report_required_regex_extra2='lite_libraries=paths_inodes_hashes_unchanged'
+    report_required_regex_extra3='logical_sha256=840bc1180f1b877532fd47aed952639e358f5b5cb0fee47c4841641eeeab3d65'
+    report_required_regex_extra4='quarantined_media_restore=not_performed'
+    live_verify="tools/r2-verify-v0.media1-qcom-extractor-fallback.sh --read-only"
+    gate_note="Optional media extractor fallback on the live-accepted Keyguard torch baseline. Only two same-length system_ext directory-entry bytes change: both QCOM libmmparserextractor.so names become .no while their original inodes, extents, contents, metadata, and both libmmparser_lite.so files remain unchanged. IMG_1107.MOV stays quarantined until its separate exact restore confirmation."
     ;;
   v0.36|v0.36-smartisax-shell-debloat)
     die "v0.36 is retired: it flashed and booted but Smartisax failed Android 11 target R+ resources.arsc alignment parsing. Use v0.36.1-smartisax-shell-debloat-arsc-align."
