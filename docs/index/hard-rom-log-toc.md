@@ -423,3 +423,4 @@ Generated navigation for `docs/hard-rom-ota-trust.md`. The evidence log remains 
     - L46601: 2026-07-19: v0.kg2 Torch Observer Null Guard B-slot Flash and Live Acceptance PASS
     - L46711: 2026-07-19: IMG_1107.MOV Smartisax Quarantine PASS
     - L46774: 2026-07-19: v0.media1 QCOM Extractor Fallback Prepared, Not Flashed
+    - L46907: 2026-07-19: v0.media1 QCOM Extractor Fallback Flash PASS, Fixed-Format Gate FAIL

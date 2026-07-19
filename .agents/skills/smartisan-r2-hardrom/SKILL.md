@@ -43,7 +43,7 @@ rollback local: v0.4 hard debloat
   hard-rom/build/super-otatrust-v0.4-debloat-exact-current.sparse.img
   sha256: 313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5
 
-current live Keyguard behavior line: v0.kg2-torch-observer-null-guard
+accepted Keyguard rollback behavior line: v0.kg2-torch-observer-null-guard
   flashed to B slot after its independent exact confirmation. Sparse sha256 is
   160ce0055b33517db545e0c653d456b313f92c4449d0d22d9df56ccb50806362.
   Results: PASS_FLASH_V0KG2_TORCH_OBSERVER_NULL_GUARD,
@@ -72,16 +72,24 @@ current live Keyguard behavior line: v0.kg2-torch-observer-null-guard
   the shared-storage source and temporary copy are absent, media PIDs remained
   stable, and no isolation-window crash marker appeared. Delayed result is
   PASS_READ_ONLY_MEDIA_QUARANTINE_IMG1107.
-  The optional v0.media1-qcom-extractor-fallback is now reproducibly built and
-  exact-preflight PASS but not flashed. It renames only the two system_ext
+  The optional v0.media1-qcom-extractor-fallback was reproducibly built,
+  exact-preflight PASS, and flashed after its independent exact phrase. It
+  renames only the two system_ext
   libmmparserextractor.so directory entries to same-length .no names, retains
   inodes 579/851 and content hashes, and leaves both libmmparser_lite.so files
   untouched. Frozen hashes: system_ext
   fbf05504cd20ab3c47b4652b8bd4c55adc40cd437b2f36cc08cbbc77780433ff,
   sparse ba8e92b30ed2176bc397edab9a43ce02c8a64863d66ecf9bc8c9a1288b8e2906,
   logical raw 840bc1180f1b877532fd47aed952639e358f5b5cb0fee47c4841641eeeab3d65.
-  Its independent future flash phrase is exactly:
-  确认刷入 v0.media1-qcom-extractor-fallback B 槽.
+  Boot/read-only gates pass, but the mandatory fixed stock-ROM media corpus
+  rejects the candidate: VideoPlayer opened guide_window.mp4, then logged
+  MediaExtractorFactory::Create (null), cannot create extractor, and player
+  error what=1. All four media service PIDs stayed stable and no fatal/tombstone
+  marker appeared, but a format regression is sufficient to fail acceptance.
+  The device is temporarily still running this rejected image. A fresh
+  read-only preflight for the accepted Keyguard rollback passes; do not perform
+  that new flash until the user newly sends exactly:
+  确认刷入 v0.kg2-torch-observer-null-guard B 槽.
   Do not restore the file without exactly:
   确认临时恢复 IMG_1107.MOV 进行媒体解析测试.
 

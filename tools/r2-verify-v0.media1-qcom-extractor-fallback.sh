@@ -181,7 +181,8 @@ read_only() {
     for process in media.extractor media.codec media.swcodec mediaserver; do
       grep -Eq "^$process=[0-9]+$" <<<"$state" || die "media process missing: $process"
     done
-    adb -s "$SERIAL" logcat -d -v threadtime -b main -b system -b crash | tr -d '\r' > "$media_log"
+    adb -s "$SERIAL" logcat -d -v threadtime -b main -b system -b crash \
+      | LC_ALL=C tr -d '\r' > "$media_log"
     local media_process_pattern='media\.extractor|media\.codec|media\.swcodec|mediaserver|mmparser'
     local crash_pattern='FATAL EXCEPTION|Fatal signal|tombstone|Scudo ERROR|abort message|has died|crash|killed'
     if grep -Ei \

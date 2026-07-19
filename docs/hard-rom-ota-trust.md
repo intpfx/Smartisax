@@ -46903,3 +46903,103 @@ Status:
   separate restore phrase, and the fixed-format zero-regression corpus plus
   no-media-process-reset/tombstone acceptance remains mandatory before this
   candidate can be called live accepted.
+
+### 2026-07-19: v0.media1 QCOM Extractor Fallback Flash PASS, Fixed-Format Gate FAIL
+
+Authorization and preflight:
+
+  - The user supplied exactly
+    `确认刷入 v0.media1-qcom-extractor-fallback B 槽`. This authorized the guarded
+    B-slot flash, `misc` erase, reboot, and post-flash validation for this exact
+    image. It did not authorize restoring or opening the quarantined MOV.
+  - The immediately repeated preflight matched candidate sparse
+    `ba8e92b30ed2176bc397edab9a43ce02c8a64863d66ecf9bc8c9a1288b8e2906`,
+    v0.4 rollback
+    `313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5`,
+    current `_b` boot-complete/root/SELinux state, and the frozen offline
+    evidence. Report:
+    `hard-rom/inspect/v0.media1-qcom-extractor-fallback/preflight-v0.media1-qcom-extractor-fallback-20260719-171542.txt`.
+
+Flash and static live gates:
+
+  - The guarded helper confirmed fastboot slot `b`, unlocked `yes`, and
+    non-userspace fastboot, wrote all nine sparse chunks successfully, erased
+    `misc`, rebooted, and returned
+    `PASS_FLASH_V0MEDIA1_QCOM_EXTRACTOR_FALLBACK`. Boot reached
+    `sys.boot_completed=1`, slot `_b`, bootanim `stopped`, and verified boot
+    `orange`. Reports:
+    `hard-rom/inspect/v0.media1-qcom-extractor-fallback/flash-v0.media1-qcom-extractor-fallback-20260719-171649.txt`
+    and
+    `hard-rom/inspect/v0.media1-qcom-extractor-fallback/boot-wait-v0.media1-qcom-extractor-fallback-20260719-171649.txt`.
+  - The first automatic read-only run proved the device gates but the Mac-side
+    log pipeline stopped at `tr: Illegal byte sequence`. This was a verifier
+    locale defect, not device failure. The pipeline now uses `LC_ALL=C tr -d
+    '\r'`; `bash -n` and `git diff --check` pass.
+  - The corrected verifier returns
+    `PASS_READ_ONLY_V0MEDIA1_QCOM_EXTRACTOR_FALLBACK`. It delegates to the
+    accepted Keyguard verifier, then proves both public QCOM `.so` names absent,
+    held `.no` inodes 579/851 and hashes unchanged, both lite-library
+    inodes/hashes unchanged, protected MOV size/hash/mode/owner/SELinux label,
+    both source aliases and temporary path absent, all four media services
+    present, and no matching media crash/reset marker. Evidence:
+    `hard-rom/inspect/v0.media1-qcom-extractor-fallback/verify-v0.media1-qcom-extractor-fallback-device-read-only-20260719-172226.txt`.
+
+Fixed-format corpus design and driver correction:
+
+  - `tools/r2-live-v0.media1-format-corpus.sh` uses five fixed stock-ROM
+    resources and refuses any hash mismatch: H.264/AAC MP4 `guide_window.mp4`
+    `89ad7b03...54b7`, H.264 video-only MP4 `charge_anim_2.mp4`
+    `289625fa...164c`, MP3 `test_cbr.mp3` `a7a1701c...397a`, PCM/WAV
+    `zytest_44100.wav` `71a9ffb5...fc6a`, and Vorbis/OGG `a_19.ogg`
+    `dd84531c...b169`.
+  - The first driver attempt at 17:28 reached the VideoPlayer runtime permission
+    UI and left `am start -W` waiting. It was interrupted without accepting the
+    dialog. The exit trap removed only the five exact staged files and their
+    exact directory. PIDs remained 1329/1336/1352/1331 and the protected MOV
+    stayed unchanged.
+  - The driver was corrected to snapshot VideoPlayer storage permissions,
+    temporarily grant only the two already-requested storage permissions,
+    launch without blocking `-W`, and revoke both permissions on every exit.
+    It also preserves a marker-bounded failure log automatically. The second
+    run reverified all five host and device hashes before opening any sample.
+
+Mandatory live failure:
+
+  - The first sample was enough to reject the zero-regression gate. VideoPlayer
+    resumed as `com.smartisanos.videoplayerproject/.MainActivity` and logged the
+    exact stock path. `mediaserver` opened the corresponding file descriptor,
+    then logged `MediaExtractorFactory::Create (null)`,
+    `GenericSource: initFromDataSource, cannot create extractor!`, and
+    VideoPlayer `onError what: 1 extra: -2147483648`. `dumpsys
+    media.extractor` had no recent extractor entry, so this is not a harness-only
+    activity-start failure.
+  - Evidence is
+    `hard-rom/inspect/v0.media1-qcom-extractor-fallback/verify-v0.media1-qcom-extractor-fallback-format-corpus-20260719-173119.txt`,
+    its per-sample start/extractor dumps, and the bounded 1,146-line log
+    `verify-v0.media1-qcom-extractor-fallback-format-corpus-failure-log-20260719-173119.txt`.
+  - No media daemon reset accompanied the format failure: media.extractor 1329,
+    media.codec 1336, media.swcodec 1352, and mediaserver 1331 remained stable;
+    the post-failure scan has no fatal signal, tombstone, Scudo, or media-daemon
+    death marker. The safe corpus directory is absent and both temporary
+    VideoPlayer permissions are back to `granted=false`.
+  - Final read-only verification still returns
+    `PASS_READ_ONLY_V0MEDIA1_QCOM_EXTRACTOR_FALLBACK` for boot/static/process
+    safety in
+    `hard-rom/inspect/v0.media1-qcom-extractor-fallback/verify-v0.media1-qcom-extractor-fallback-device-read-only-20260719-173229.txt`.
+    That PASS does not override the independent functional FAIL.
+
+Rollback boundary and status:
+
+  - This candidate is rejected and must not be called live accepted. The phone
+    remains temporarily booted on it only because rollback is another device
+    write and the media flash phrase cannot be reused as rollback authority.
+  - A fresh read-only rollback preflight rechecks accepted Keyguard sparse
+    `160ce0055b33517db545e0c653d456b313f92c4449d0d22d9df56ccb50806362`,
+    v0.4 rollback, frozen offline evidence, and current device state. It exits
+    0 in
+    `hard-rom/inspect/v0.kg2-torch-observer-null-guard/preflight-v0.kg2-torch-observer-null-guard-rollback-after-media1-fail-20260719-173628.txt`.
+  - The next device write requires the user to newly send exactly
+    `确认刷入 v0.kg2-torch-observer-null-guard B 槽`. Until then, do not reboot,
+    flash, erase `misc`, restore the suspect MOV, or begin another media image.
+    The MOV remains protected and must not be restored without exactly
+    `确认临时恢复 IMG_1107.MOV 进行媒体解析测试`.

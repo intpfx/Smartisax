@@ -148,11 +148,13 @@ Implementation status on 2026-07-18 to 2026-07-19:
 
 ## Task 5: Quarantine and optionally harden media extraction
 
-- Status: quarantine PASS; the offline extractor candidate is reproducibly
-  built, independently verified, and exact-preflight PASS, but remains
-  unflashed. The exact
-  phrase `确认隔离 IMG_1107.MOV 到 Smartisax 回滚备份目录` authorized only this
-  live file operation.
+- Status: quarantine PASS; the extractor candidate was reproducibly built,
+  independently verified, exact-preflight PASS, and flashed after the exact
+  phrase `确认刷入 v0.media1-qcom-extractor-fallback B 槽`. Boot and read-only
+  gates pass, but the mandatory fixed-format live gate fails, so the candidate
+  is rejected and remains temporarily booted only while a separately confirmed
+  rollback is pending. The earlier phrase
+  `确认隔离 IMG_1107.MOV 到 Smartisax 回滚备份目录` authorized only quarantine.
 - `/sdcard/Download/QuarkDownloads/IMG_1107.MOV` matched exactly 4,918,342 bytes
   and SHA-256 `26668edca701334403dc19f377d811e8b2e4e4e1d375e8275635de8f6a667f7d`.
   The guarded helper verified a temporary copy, atomically installed the
@@ -174,11 +176,22 @@ Implementation status on 2026-07-18 to 2026-07-19:
   `840bc118...3d65`. Offline result is
   `PASS_OFFLINE_IMAGE_V0MEDIA1_QCOM_EXTRACTOR_FALLBACK`; exact preflight is
   `preflight-v0.media1-qcom-extractor-fallback-20260719-170624.txt`.
-- Stop before flash until the user sends exactly
-  `确认刷入 v0.media1-qcom-extractor-fallback B 槽`. Restore the culprit for
-  probing only after `确认临时恢复 IMG_1107.MOV 进行媒体解析测试`; the flash
-  phrase does not authorize restoration.
-- Ship the media candidate only if the fixed format corpus has zero regressions and no mediaserver PID reset/tombstone; otherwise roll back to the accepted Keyguard image and keep the file quarantined.
+- Guarded flashing wrote all nine sparse chunks, erased `misc`, rebooted, and
+  returned `PASS_FLASH_V0MEDIA1_QCOM_EXTRACTOR_FALLBACK`. The corrected
+  read-only verifier passes boot/slot/root/SELinux, Launcher/Keyguard, exact
+  system_ext library paths/inodes/hashes, quarantine identity, four media PIDs,
+  and its crash window.
+- The first fixed stock-ROM H.264/AAC MP4 opened successfully in VideoPlayer,
+  but the media path then logged `MediaExtractorFactory::Create (null)`,
+  `cannot create extractor`, and player error `what: 1`; no recent extractor
+  was recorded. This is a zero-regression corpus failure even though
+  media.extractor/media.codec/media.swcodec/mediaserver PIDs stayed stable and
+  no fatal signal, tombstone, or Scudo marker appeared.
+- The candidate therefore must not be accepted. A fresh read-only preflight for
+  the accepted Keyguard sparse passes and requires the user to send a new exact
+  `确认刷入 v0.kg2-torch-observer-null-guard B 槽` before rollback. Restore the
+  culprit only after `确认临时恢复 IMG_1107.MOV 进行媒体解析测试`; neither flash
+  phrase authorizes restoration.
 
 ## Task 6: Verification, documentation, and branch finish
 

@@ -32,19 +32,25 @@ The media-isolation gate now passes as `PASS_QUARANTINE_IMG1107`. The fixed
 is protected at `/data/system/smartisax-media-quarantine/IMG_1107.MOV` as
 root:root mode 0600 with `system_data_file`; both shared-storage aliases and the
 temporary copy path are absent. Media process PIDs remained stable and the
-isolation window contains no matching crash/tombstone marker. The offline
-`v0.media1-qcom-extractor-fallback` candidate is now reproducibly built and
+isolation window contains no matching crash/tombstone marker. The
+`v0.media1-qcom-extractor-fallback` candidate was reproducibly built and
 independently verified: final ext4/system_ext/sparse/logical-raw hashes are
 `013741e7...19c`, `fbf05504...33ff`, `ba8e92b3...2906`, and
 `840bc118...3d65`; both public QCOM extractor `.so` names become same-length
 `.no` names while original inodes/extents/content remain, and both
-`libmmparser_lite.so` files remain untouched. Exact preflight passes against
-v0.4 rollback, but the candidate is not flashed. Do not flash without exactly
-`确认刷入 v0.media1-qcom-extractor-fallback B 槽`. Do not restore the culprit
-without exactly `确认临时恢复 IMG_1107.MOV 进行媒体解析测试`; these gates are
-independent. Delayed quarantine verification remains
-`PASS_READ_ONLY_MEDIA_QUARANTINE_IMG1107`. Keep accepted Stage 2 and v0.4
-images local as rollback targets.
+`libmmparser_lite.so` files remain untouched. After exact confirmation, all
+nine sparse chunks flashed, `misc` was erased, and boot/read-only gates passed.
+The candidate is nevertheless rejected: the first fixed stock-ROM H.264/AAC
+MP4 reached VideoPlayer and opened its file descriptor, then logged
+`MediaExtractorFactory::Create (null)`, `cannot create extractor`, and player
+error `what: 1`. Media service PIDs stayed 1329/1336/1352/1331 and the
+post-failure crash/tombstone gate stayed clean, but zero media regressions was
+mandatory. The phone currently remains on this rejected image only pending a
+freshly authorized rollback. Read-only rollback preflight passes; the next
+device-write phrase must be a newly supplied
+`确认刷入 v0.kg2-torch-observer-null-guard B 槽`. Do not restore the culprit
+without exactly `确认临时恢复 IMG_1107.MOV 进行媒体解析测试`; these gates remain
+independent. Keep accepted Stage 2 and v0.4 images local as rollback targets.
 
 ## Agent Core Direction
 
