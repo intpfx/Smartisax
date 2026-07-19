@@ -4,20 +4,24 @@ This file was split out of the root `README.md` so active task notes can grow wi
 
 ## Staged Smartisax Bugfix Line
 
-Stage 1 is accepted on the live B slot as
-`v0.agent0.16.1-portal-stop-status` (Smartisax 0.7.18/versionCode 69). The
-flash, repeated read-only verifier, Portal normal-stop correction, Agent mock
-polling, Settings resume, and exact 20-drag Dock gate all pass. Use its sparse
-and system_b images as the next-stage source and immediate rollback point; keep
-v0.4 as the cold rollback.
+Stage 1 remains accepted as `v0.agent0.16.1-portal-stop-status` (Smartisax
+0.7.18/versionCode 69), and Stage 2's independent Keyguard signature boundary
+is now live-accepted on B slot as `v0.kg2-keyguard-noop-on-agent016`. The no-op
+flash/read-only results are `PASS_FLASH_V0KG2_KEYGUARD_NOOP_ON_AGENT016` and
+`PASS_READ_ONLY_V0KG2_KEYGUARD_NOOP_ON_AGENT016`; package version/shared UID,
+original certificate, public probe hash, hidden held-stock hash, root, SELinux,
+HOME, and PM/crash-log gates pass. Current user 0 has no configured credential,
+fingerprint, or enabled face ID, so the evidence records those states and does
+not claim an actual configured-method unlock cycle.
 
-The next work is Stage 2's Keyguard no-op signature-boundary candidate. Extract
-the original `KeyguardSmartisan.apk` only from the accepted v0.agent0.16.1
-system_b, prove its expected stock hash, rebuild through the same ZIP path with
-entry bytes and the original Smartisan certificate unchanged, then complete
-the offline package/fsck/manifest/hash gates. Do not build the behavior patch
-from an unaccepted no-op, and do not flash either Keyguard candidate without
-its own exact confirmation phrase.
+The next work is offline TDD for `v0.kg2-torch-observer-null-guard`. Change
+only `classes2.dex` method `KeyguardViewManager$4.onChange()` by inserting an
+`if-eqz` null guard before `setTorchState()`, then prove every other ZIP entry
+and DEX method remains unchanged, rebuild from the accepted no-op/live line,
+and run full offline verification plus exact preflight. Stop before device
+write pending the independent exact phrase
+`确认刷入 v0.kg2-torch-observer-null-guard B 槽`. Keep accepted Stage 1 and v0.4
+images local as rollback targets.
 
 ## Agent Core Direction
 

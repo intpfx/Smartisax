@@ -46398,3 +46398,98 @@ Status:
   `确认刷入 v0.kg2-keyguard-noop-on-agent016 B 槽`. No prior Stage 1 confirmation
   authorizes this Keyguard write, and the behavior patch remains forbidden
   until this no-op passes its live gate.
+
+### 2026-07-19: v0.kg2 Keyguard No-op B-slot Flash and Live Gate PASS
+
+Authorization and exact preflight:
+
+  - The user supplied the exact required phrase
+    `确认刷入 v0.kg2-keyguard-noop-on-agent016 B 槽` before any live mutation.
+    It authorized this no-op B-slot flash only; it does not authorize the later
+    behavior candidate or any media-stage device write.
+  - A fresh connected-device preflight passed before flashing. It matched the
+    candidate sparse SHA-256
+    `23785e8c540f80cf983269d9c3cd81a5584c3d0c59fa0a77644b81b52ffebec8`,
+    v0.4 rollback SHA-256
+    `313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5`,
+    the frozen verifier, and the final offline image report. Live state was
+    `sys.boot_completed=1`, slot `_b`, bootanim `stopped`, verified boot
+    `orange`, uid 0 root available, and SELinux `Enforcing`.
+
+Flash and boot result:
+
+  - The guarded helper re-ran the same preflight, rebooted to bootloader, and
+    required `current-slot=b`, `unlocked=yes`, and `is-userspace=no` before
+    writing. All 9 sparse `super` chunks returned `OKAY`.
+  - `fastboot erase misc` and `fastboot reboot` both returned `OKAY`.
+    Flash result is `PASS_FLASH_V0KG2_KEYGUARD_NOOP_ON_AGENT016`.
+  - The boot waiter observed `_b` throughout, then
+    `sys.boot_completed=1`, bootanim `stopped`, and verified boot `orange`.
+
+Live package and security gate:
+
+  - Final read-only result is
+    `PASS_READ_ONLY_V0KG2_KEYGUARD_NOOP_ON_AGENT016`.
+  - Root remains uid 0 and SELinux remains `Enforcing`. Smartisax resolves as
+    HOME and is focused from
+    `/system/priv-app/SmartisaxShell/SmartisaxShell.apk` with the accepted
+    Stage 1 APK hash.
+  - PackageManager accepts `com.smartisanos.keyguard` from
+    `/system/priv-app/KeyguardSmartisan`, versionCode 30/versionName 11,
+    userId 1000, and shared user `android.uid.system/1000`.
+  - The public device APK SHA-256 is the probe hash
+    `4344149d3bd89e298336adfcbe0b8d8b4ca978064612eaeae82abd58e12a8803`.
+    The hidden non-APK held stock path remains mode 0644, root:root,
+    `u:object_r:system_file:s0`, and hashes to
+    `a6d0763133926055d3703f4e9fcb7a2a0b7e73c88486e53e5f564bf906d7e051`.
+    The pulled public APK retains the original Smartisan certificate and
+    passes the v1/JAR signature check.
+  - The captured logcat contains no matching PackageManager signature/shared
+    UID failure, Keyguard fatal/ANR/death, or
+    `KeyguardViewManager$4` null-pointer exception.
+
+Lock, PIN, fingerprint, and face state:
+
+  - The first automatic verifier stopped after `dumpsys face` returned
+    `Can't find service: face`. Read-only diagnosis proved this is the stock R2
+    OEM architecture, not a missing face subsystem: `service check face`
+    reports no standard Binder, while
+    `android.hardware.biometrics.face@1.0-service` is running, the
+    `com.smartisan.facerecognition` process and system package are present, and
+    its codePath is `/system/priv-app/FaceRecognition`.
+  - The verifier now requires that OEM evidence chain when the standard face
+    Binder is absent. It also captures `faceid_enable`, lockscreen options, and
+    the Smartisan stay-on-lockscreen policy. The logcat byte cleaner uses
+    `LC_ALL=C` so device non-UTF-8 bytes cannot create a host-only false
+    failure.
+  - Current user-0 state is explicit: lockscreen disabled=false,
+    `CredentialType: None`, fingerprint count 0, and `faceid_enable=0`.
+    Consequently no actual PIN, fingerprint, or face unlock cycle is claimed;
+    creating credentials would mutate `/data` and was not authorized.
+  - Existing-state functional probes prove display sleep/wake remains healthy:
+    Asleep/OFF returns to Awake/ON and Smartisax HOME. Under the current
+    uncredentialed policy, `isKeyguardShowing` remains false after both a
+    2-second power cycle and a 35-second wait exceeding Window policy's
+    30-second lock timeout. This is recorded as the current baseline state,
+    not mislabeled as a configured-unlock-method PASS.
+
+Evidence:
+
+  - Final connected exact preflight:
+    `hard-rom/inspect/v0.kg2-keyguard-noop-on-agent016/preflight-v0.kg2-keyguard-noop-on-agent016-20260719-132148.txt`
+  - Guarded flash:
+    `hard-rom/inspect/v0.kg2-keyguard-noop-on-agent016/flash-v0.kg2-keyguard-noop-on-agent016-20260719-132258.txt`
+  - Boot wait:
+    `hard-rom/inspect/v0.kg2-keyguard-noop-on-agent016/boot-wait-v0.kg2-keyguard-noop-on-agent016-20260719-132258.txt`
+  - Final read-only verification:
+    `hard-rom/inspect/v0.kg2-keyguard-noop-on-agent016/verify-v0.kg2-keyguard-noop-on-agent016-device-read-only-20260719-133118.txt`
+  - Existing-policy timeout probe:
+    `hard-rom/inspect/v0.kg2-keyguard-noop-on-agent016/lockscreen-timeout-probe-v0.kg2-keyguard-noop-on-agent016-20260719-133308.txt`
+
+Status:
+  `v0.kg2-keyguard-noop-on-agent016` is the accepted live B-slot signature
+  boundary on top of accepted Stage 1. The no-op gate permits offline TDD work
+  on the single-method torch observer null guard. It does not authorize that
+  behavior ROM to be flashed. The next Keyguard device-write phrase is exactly
+  `确认刷入 v0.kg2-torch-observer-null-guard B 槽` after its independent build,
+  offline verification, and exact preflight are complete.

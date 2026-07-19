@@ -416,18 +416,58 @@ verify_read_only() {
       > "${WORK_DIR}/device-lock-settings.txt"
     adb -s "$SERIAL" shell dumpsys fingerprint | tr -d '\r' \
       > "${WORK_DIR}/device-fingerprint.txt"
-    adb -s "$SERIAL" shell dumpsys face | tr -d '\r' \
+    adb -s "$SERIAL" shell 'dumpsys face 2>&1' | tr -d '\r' \
       > "${WORK_DIR}/device-face.txt"
+    adb -s "$SERIAL" shell \
+      'service check face; service check fingerprint; service check biometric; service check auth' \
+      | tr -d '\r' > "${WORK_DIR}/device-biometric-services.txt"
+    adb -s "$SERIAL" shell \
+      'echo "init.svc.biometrics_face_service=$(getprop init.svc.biometrics_face_service)"; ps -A -o USER,PID,PPID,NAME | grep -Ei "face|biometric" || true' \
+      | tr -d '\r' > "${WORK_DIR}/device-face-runtime.txt"
+    adb -s "$SERIAL" shell dumpsys package com.smartisan.facerecognition | tr -d '\r' \
+      > "${WORK_DIR}/device-face-package.txt"
+    adb -s "$SERIAL" shell \
+      'echo "faceid_enable=$(settings get global faceid_enable)"; echo "lockscreen.options=$(settings get secure lockscreen.options)"; echo "stay_in_locked_screen_when_face_recognized=$(settings get global stay_in_locked_screen_when_face_recognized)"' \
+      | tr -d '\r' > "${WORK_DIR}/device-face-settings.txt"
     for path in \
       "${WORK_DIR}/device-lockscreen-disabled.txt" \
       "${WORK_DIR}/device-lock-settings.txt" \
-      "${WORK_DIR}/device-fingerprint.txt" \
-      "${WORK_DIR}/device-face.txt"; do
+      "${WORK_DIR}/device-fingerprint.txt"; do
       [ -s "$path" ] || die "lock/PIN/biometric evidence is empty: ${path}"
       if grep -Fq "Can't find service" "$path"; then
         die "lock/PIN/biometric service evidence is unavailable: ${path}"
       fi
     done
+    [ -s "${WORK_DIR}/device-face.txt" ] \
+      || die "face status evidence is empty"
+    if grep -Fq "Can't find service: face" "${WORK_DIR}/device-face.txt"; then
+      if ! grep -qx 'Service face: not found' \
+        "${WORK_DIR}/device-biometric-services.txt"; then
+        die "standard face Binder is registered but dumpsys face is unavailable"
+      fi
+      grep -qx 'init.svc.biometrics_face_service=running' \
+        "${WORK_DIR}/device-face-runtime.txt" \
+        || die "Smartisan face HAL init service is not running"
+      grep -Fq 'android.hardware.biometrics.face@1.0-service' \
+        "${WORK_DIR}/device-face-runtime.txt" \
+        || die "Smartisan face HAL process is missing"
+      grep -Fq 'com.smartisan.facerecognition' \
+        "${WORK_DIR}/device-face-runtime.txt" \
+        || die "Smartisan face recognition process is missing"
+      grep -Fq 'Package [com.smartisan.facerecognition]' \
+        "${WORK_DIR}/device-face-package.txt" \
+        || die "Smartisan face recognition package is missing"
+      grep -Fq 'codePath=/system/priv-app/FaceRecognition' \
+        "${WORK_DIR}/device-face-package.txt" \
+        || die "unexpected Smartisan face recognition package path"
+      grep -Eq '^faceid_enable=(0|1)$' "${WORK_DIR}/device-face-settings.txt" \
+        || die "Smartisan face enablement state is unavailable"
+      face_status_source="smartisan_oem"
+    elif grep -Fq "Can't find service" "${WORK_DIR}/device-face.txt"; then
+      die "unexpected face service failure"
+    else
+      face_status_source="android_standard"
+    fi
     echo "## lock/PIN status evidence"
     cat "${WORK_DIR}/device-lockscreen-disabled.txt"
     rg -n -i 'password|credential|secure|synthetic|user 0|quality|length' \
@@ -436,11 +476,21 @@ verify_read_only() {
     rg -n -i 'fingerprint|enroll|authenticator|user 0|sensor' \
       "${WORK_DIR}/device-fingerprint.txt" | head -80 || true
     echo "## face status evidence"
-    rg -n -i 'face|enroll|authenticator|user 0|sensor' \
-      "${WORK_DIR}/device-face.txt" | head -80 || true
+    echo "face_status_source=${face_status_source}"
+    if [ "$face_status_source" = "smartisan_oem" ]; then
+      cat "${WORK_DIR}/device-biometric-services.txt"
+      cat "${WORK_DIR}/device-face-runtime.txt"
+      rg -n 'Package \[com\.smartisan\.facerecognition\]|codePath=|versionCode=|versionName=|User 0:' \
+        "${WORK_DIR}/device-face-package.txt" | head -80 || true
+      cat "${WORK_DIR}/device-face-settings.txt"
+    else
+      rg -n -i 'face|enroll|authenticator|user 0|sensor' \
+        "${WORK_DIR}/device-face.txt" | head -80 || true
+    fi
     echo "lock_pin_fingerprint_face_status_evidence=present"
 
-    adb -s "$SERIAL" shell logcat -d -v threadtime | tr -d '\r' > "${WORK_DIR}/device-logcat.txt"
+    adb -s "$SERIAL" shell logcat -d -v threadtime \
+      | LC_ALL=C tr -d '\r' > "${WORK_DIR}/device-logcat.txt"
     if rg -i 'PackageManager.*(keyguard|shared user|sharedUser|signature).*(fail|reject|error)|PackageManager.*(fail|reject|error).*(com\.smartisanos\.keyguard|android\.uid\.system)|com\.smartisanos\.keyguard.*(FATAL EXCEPTION|has died|ANR)|KeyguardViewManager\$4.*NullPointerException' \
       "${WORK_DIR}/device-logcat.txt"; then
       die "device log contains Keyguard/PackageManager failure evidence"

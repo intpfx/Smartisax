@@ -43,6 +43,25 @@ rollback local: v0.4 hard debloat
   hard-rom/build/super-otatrust-v0.4-debloat-exact-current.sparse.img
   sha256: 313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5
 
+current live Keyguard signature-boundary line: v0.kg2-keyguard-noop-on-agent016
+  flashed to B slot after the exact Keyguard no-op confirmation and accepted
+  by the live package/security gate. Sparse sha256 is
+  23785e8c540f80cf983269d9c3cd81a5584c3d0c59fa0a77644b81b52ffebec8.
+  Results: PASS_FLASH_V0KG2_KEYGUARD_NOOP_ON_AGENT016 and
+  PASS_READ_ONLY_V0KG2_KEYGUARD_NOOP_ON_AGENT016. Boot completed on _b with
+  root uid 0, SELinux Enforcing, and Smartisax HOME. Keyguard remains package
+  com.smartisanos.keyguard version 30/11 with android.uid.system/1000; public
+  probe sha256 is 4344149d3bd89e298336adfcbe0b8d8b4ca978064612eaeae82abd58e12a8803
+  and hidden held-stock sha256 is
+  a6d0763133926055d3703f4e9fcb7a2a0b7e73c88486e53e5f564bf906d7e051.
+  The R2 face path is OEM-specific: no standard face Binder, but the face HAL
+  and com.smartisan.facerecognition runtime/package must be present. Current
+  user 0 has CredentialType None, fingerprint count 0, and faceid_enable=0;
+  do not claim configured-method unlock coverage or create credentials without
+  separate /data-write authorization. The next allowed work is offline TDD for
+  v0.kg2-torch-observer-null-guard. Its live flash requires the independent
+  exact phrase: 确认刷入 v0.kg2-torch-observer-null-guard B 槽.
+
 current live Smartisax lock-screen restore line: v0.agent0.15-lock-screen-restore
   flashed to B slot after exact confirmation and read-only verified. It updates
   Smartisax to v0.7.16/versionCode 67 on top of live/read-only v0.agent0.14, removes

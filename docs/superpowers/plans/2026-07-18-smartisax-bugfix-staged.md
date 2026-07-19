@@ -37,7 +37,9 @@
 - Start only after agent0.16 is flashed and live-accepted.
 - Build `v0.kg2-keyguard-noop-on-agent016` from the accepted `system_b`. The source Keyguard APK must hash to `a6d0763133926055d3703f4e9fcb7a2a0b7e73c88486e53e5f564bf906d7e051`.
 - Repack the original-cert shell with byte-identical ZIP entry contents, use shared-block held-inode replacement, fsck twice, and verify package/manifest/shared UID/cert/path/mode/owner/SELinux invariants.
-- Stop before no-op flash pending `确认刷入 v0.kg2-keyguard-noop-on-agent016 B 槽`.
+- The no-op confirmation gate was satisfied by the exact phrase
+  `确认刷入 v0.kg2-keyguard-noop-on-agent016 B 槽`; the guarded B-slot flash,
+  `misc` erase, reboot, and current-device read-only gate now pass.
 - Only after the no-op live gate passes, patch `KeyguardViewManager$4.onChange()` in `classes2.dex` with `if-eqz v1` before `setTorchState()`. No other entry may change.
 - Stop before behavior flash pending `确认刷入 v0.kg2-torch-observer-null-guard B 槽`; live acceptance includes locked/unlocked torch cycles, lock/unlock cycles, configured unlock methods, and crash-window inspection.
 
@@ -72,14 +74,31 @@ Implementation status on 2026-07-18 to 2026-07-19:
   Sparse-slice, lpdump, AVB/FEC, and retained-payload gates pass in both
   builds. Frozen-hash offline verification passes in
   `verify-v0.kg2-keyguard-noop-on-agent016-offline-image-20260719-130309.txt`.
-  The new exact preflight
-  `preflight-v0.kg2-keyguard-noop-on-agent016-20260719-130847.txt` verifies the
-  candidate and v0.4 rollback hashes plus the latest offline evidence; ADB was
-  not online, so it explicitly skipped live state rather than claiming a
-  device check. The older 20260718 preflight remains superseded. The no-op has
-  not been flashed, Task 4 is paused at its exact no-op confirmation gate, and
-  the behavior APK remains forbidden until the independent live no-op gate
-  passes.
+  The final pre-flash exact preflight
+  `preflight-v0.kg2-keyguard-noop-on-agent016-20260719-132148.txt` verifies the
+  candidate and v0.4 rollback hashes, the latest offline evidence, and the
+  connected `_b`/boot-complete/root/SELinux state. The guarded flash report
+  `flash-v0.kg2-keyguard-noop-on-agent016-20260719-132258.txt` records all nine
+  sparse chunks, `misc` erase, reboot, and
+  `PASS_FLASH_V0KG2_KEYGUARD_NOOP_ON_AGENT016`.
+- The final read-only report
+  `verify-v0.kg2-keyguard-noop-on-agent016-device-read-only-20260719-133118.txt`
+  passes boot/slot/root/SELinux/HOME, Keyguard path/version/shared UID, live
+  probe hash, held-stock hash, original Smartisan certificate, and
+  PackageManager/Keyguard log gates. The verifier now recognizes the R2 OEM
+  face route: the standard `face` Binder is absent, while the Smartisan face
+  HAL, `com.smartisan.facerecognition` runtime/package, and `faceid_enable`
+  state are required and recorded.
+- Current credential coverage is explicit rather than inferred: lockscreen
+  disabled=false but `CredentialType: None`, fingerprint count is 0, and
+  `faceid_enable=0`. Sleep/wake reaches Asleep/OFF and returns to Awake/ON plus
+  Smartisax HOME under that uncredentialed policy, including after the existing
+  30-second Window policy timeout. No PIN, fingerprint, or face enrollment was
+  created, so this gate does not claim an actual biometric/PIN unlock cycle.
+  The no-op signature boundary is live-accepted. The next offline-only Task 4
+  work may build the single-method null guard with TDD, but its behavior ROM
+  still requires the independent exact phrase
+  `确认刷入 v0.kg2-torch-observer-null-guard B 槽` before any device write.
 
 ## Task 5: Quarantine and optionally harden media extraction
 
