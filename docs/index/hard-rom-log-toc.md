@@ -417,3 +417,6 @@ Generated navigation for `docs/hard-rom-ota-trust.md`. The evidence log remains 
     - L45609: 2026-07-07: v0.agent0.14 Dock Quick Toggles Scroll Repair Live PASS
     - L45708: 2026-07-07: v0.agent0.15 Lock Screen Restore B-slot Live PASS
     - L46199: 2026-07-18: v0.agent0.16.1 B-Slot Flash and Stage 1 Live Acceptance PASS
+    - L46269: 2026-07-18 to 2026-07-19: v0.kg2 Keyguard No-op Offline Build and Preflight PASS
+    - L46402: 2026-07-19: v0.kg2 Keyguard No-op B-slot Flash and Live Gate PASS
+    - L46497: 2026-07-19: v0.kg2 Torch Observer Null Guard Offline Candidate PASS

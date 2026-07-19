@@ -14,12 +14,18 @@ HOME, and PM/crash-log gates pass. Current user 0 has no configured credential,
 fingerprint, or enabled face ID, so the evidence records those states and does
 not claim an actual configured-method unlock cycle.
 
-The next work is offline TDD for `v0.kg2-torch-observer-null-guard`. Change
-only `classes2.dex` method `KeyguardViewManager$4.onChange()` by inserting an
-`if-eqz` null guard before `setTorchState()`, then prove every other ZIP entry
-and DEX method remains unchanged, rebuild from the accepted no-op/live line,
-and run full offline verification plus exact preflight. Stop before device
-write pending the independent exact phrase
+The offline TDD candidate `v0.kg2-torch-observer-null-guard` is now ready but
+not flashed. Its APK hash is
+`e149b8b7ea7addad48d6df08484e4aff5fb9dcd5f407824667cb30e2b592d980`;
+only `classes2.dex` and decoded
+`KeyguardViewManager$4.onChange(Z)V` change, adding the null guard before
+`setTorchState()`. Two complete builds reproduce system_b
+`0efd2006a2569e1ddc4350aa18de162dfdb37d56ba3353557a5edb8b6771fffa`,
+sparse `160ce0055b33517db545e0c653d456b313f92c4449d0d22d9df56ccb50806362`,
+and raw super
+`98224839358fab946f5f0b31d8704f6895ead7b416044bb5ba12360a31daa912`.
+Full frozen-hash offline verification and the connected exact preflight pass.
+Stop before device write pending the independent exact phrase
 `确认刷入 v0.kg2-torch-observer-null-guard B 槽`. Keep accepted Stage 1 and v0.4
 images local as rollback targets.
 

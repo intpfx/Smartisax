@@ -58,9 +58,13 @@ current live Keyguard signature-boundary line: v0.kg2-keyguard-noop-on-agent016
   and com.smartisan.facerecognition runtime/package must be present. Current
   user 0 has CredentialType None, fingerprint count 0, and faceid_enable=0;
   do not claim configured-method unlock coverage or create credentials without
-  separate /data-write authorization. The next allowed work is offline TDD for
-  v0.kg2-torch-observer-null-guard. Its live flash requires the independent
-  exact phrase: 确认刷入 v0.kg2-torch-observer-null-guard B 槽.
+  separate /data-write authorization. The TDD-built behavior candidate is now
+  v0.kg2-torch-observer-null-guard: only classes2.dex method
+  KeyguardViewManager$4.onChange(Z)V changes, its sparse sha256 is
+  160ce0055b33517db545e0c653d456b313f92c4449d0d22d9df56ccb50806362,
+  and frozen-hash offline verification plus connected exact preflight pass.
+  It is not flashed. Its live flash requires the independent exact phrase:
+  确认刷入 v0.kg2-torch-observer-null-guard B 槽.
 
 current live Smartisax lock-screen restore line: v0.agent0.15-lock-screen-restore
   flashed to B slot after exact confirmation and read-only verified. It updates

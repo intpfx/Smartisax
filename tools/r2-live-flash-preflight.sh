@@ -217,6 +217,7 @@ Variants:
   v0.agent0.16-dock-status-stability v0.agent0.15 follow-up repairing lifecycle status sync, Dock drag rendering, brightness labels, transcript visibility, and torch state ownership
   v0.agent0.16.1-portal-stop-status v0.agent0.16 correction rendering a normal Portal disable as Stopped instead of Error
   v0.kg2-keyguard-noop-on-agent016 KeyguardSmartisan original-certificate no-op boundary gate on live-proven agent0.16.1
+  v0.kg2-torch-observer-null-guard KeyguardViewManager torch-observer null guard on live-proven kg2 no-op
   v0.24-cleaner-apk-only-locale-prune latest eleven APK-only language-prune candidate
   v0.25-settings-noop-on-v0.24  SettingsSmartisan no-op gate rebased on live-verified v0.24
   systemui-certprobe-noop-on-v0.24 SmartisanSystemUI no-op gate rebased on live-verified v0.24
@@ -1538,6 +1539,21 @@ case "$variant" in
     report_required_regex_extra4='ext4_super_times=normalized epoch=1784379600'
     live_verify="tools/r2-verify-v0.kg2-keyguard-noop-on-agent016.sh --read-only"
     gate_note="High-risk KeyguardSmartisan shared-UID no-op signature-boundary gate built only from live-accepted v0.agent0.16.1. The probe keeps every ZIP entry byte-identical and the original Smartisan v1 certificate, retains the stock inode at a hidden non-.apk path, and changes only one APK v2 magic byte. Flash only after the exact Keyguard no-op confirmation; behavior patch remains forbidden until this no-op passes live."
+    ;;
+  v0.kg2-torch|null-guard|v0.kg2-torch-observer-null-guard)
+    variant="v0.kg2-torch-observer-null-guard"
+    image="${ROOT_DIR}/hard-rom/build/super-otatrust-v0.kg2-torch-observer-null-guard.sparse.img"
+    image_hash="160ce0055b33517db545e0c653d456b313f92c4449d0d22d9df56ccb50806362"
+    verifier="${ROOT_DIR}/tools/r2-verify-v0.kg2-torch-observer-null-guard.sh"
+    report_dir="${ROOT_DIR}/hard-rom/inspect/v0.kg2-torch-observer-null-guard"
+    report_pattern="verify-v0.kg2-torch-observer-null-guard-offline-image-*.txt"
+    report_required_regex='result=PASS_OFFLINE_IMAGE_V0KG2_TORCH_OBSERVER_NULL_GUARD'
+    report_required_regex_extra='extra_isolated_logical_blocks=469 665 9932'
+    report_required_regex_extra2='package_manifest_shared_uid_certificate=unchanged'
+    report_required_regex_extra3='raw_layout=ok'
+    report_required_regex_extra4='ext4_super_times=normalized epoch=1784440800'
+    live_verify="tools/r2-verify-v0.kg2-torch-observer-null-guard.sh --read-only"
+    gate_note="First Keyguard behavior candidate on top of the live-accepted v0.kg2 no-op. It changes only classes2.dex KeyguardViewManager\$4.onChange(Z)V, adding a null guard before setTorchState, while retaining the original Smartisan certificate shell, held stock inode, package/shared-UID identity, and every unrelated payload. Flash only after its independent exact B-slot confirmation."
     ;;
   v0.36|v0.36-smartisax-shell-debloat)
     die "v0.36 is retired: it flashed and booted but Smartisax failed Android 11 target R+ resources.arsc alignment parsing. Use v0.36.1-smartisax-shell-debloat-arsc-align."

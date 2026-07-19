@@ -46493,3 +46493,107 @@ Status:
   behavior ROM to be flashed. The next Keyguard device-write phrase is exactly
   `确认刷入 v0.kg2-torch-observer-null-guard B 槽` after its independent build,
   offline verification, and exact preflight are complete.
+
+### 2026-07-19: v0.kg2 Torch Observer Null Guard Offline Candidate PASS
+
+Authorization boundary:
+
+  - The accepted live device remains
+    `v0.kg2-keyguard-noop-on-agent016` on slot B. This work used only offline
+    image/APK operations plus a read-only connected preflight.
+  - The earlier exact no-op phrase authorized only the completed no-op flash.
+    It does not authorize this behavior candidate. No behavior flash, reboot,
+    `misc` erase, or `/data` mutation occurred.
+
+TDD and APK scope:
+
+  - The integration verifier was run before the behavior APK existed and
+    failed at the missing-output boundary. RED report:
+    `hard-rom/inspect/v0.kg2-torch-observer-null-guard/tdd-red-v0.kg2-torch-observer-null-guard-20260719-134528.txt`.
+  - The builder decodes the accepted no-op APK, rewrites only
+    `smali_classes2/com/smartisanos/keyguard/KeyguardViewManager$4.smali`,
+    method `onChange(Z)V`, and inserts `if-eqz v1` before
+    `KeyguardHostView.setTorchState(Z)V`.
+  - A full apktool DEX rebuild was rejected because it canonicalized unrelated
+    static fields. The accepted builder instead extracts the rebuilt target
+    code item, transplants only its same-length 33 instruction units into the
+    original `classes2.dex`, recomputes the DEX signature/checksum, and updates
+    only the STORED ZIP payload/local-central CRC fields in the no-op APK shell.
+  - Final APK SHA-256 is
+    `e149b8b7ea7addad48d6df08484e4aff5fb9dcd5f407824667cb30e2b592d980`.
+    Its size remains 40,885,858 bytes. ZIP comparison changes only
+    `classes2.dex`; decoded comparison changes only the target smali/method.
+    Whole-APK 4096-byte changes are exactly logical blocks 469, 665, and 9932.
+  - Package `com.smartisanos.keyguard`, version 30/11, manifest, shared UID
+    `android.uid.system`, all other ZIP payloads, and the original Smartisan
+    `META-INF/CERT.RSA` certificate remain unchanged. APK v2 magic remains
+    absent from the accepted no-op shell; the expected v1/JAR digest failure
+    is limited to the intentionally changed `classes2.dex`.
+
+Shared-block image build:
+
+  - The fixed source is the accepted no-op system_b SHA-256
+    `aa58b256a3ea7fb5b4921cc51120d1ff1c80d41385980330204c89d6ab435ffc`
+    and sparse SHA-256
+    `23785e8c540f80cf983269d9c3cd81a5584c3d0c59fa0a77644b81b52ffebec8`.
+  - The public Keyguard keeps inode 4267 and external extent-tree block 764723.
+    The hidden stock copy keeps inode 4374 and tree block 631926. Before CoW,
+    behavior logical blocks 469/665/9932 still shared stock physical blocks
+    622502/622771/632037. They are redirected only in the public inode to free
+    physical blocks 764725/764726/764727; the held-stock mappings and prior
+    no-op magic block 9931 remain unchanged.
+  - Public and held files retain size, mode 0644, root:root ownership, and
+    `u:object_r:system_file:s0`. The public dump matches the behavior APK and
+    the held dump matches stock SHA-256
+    `a6d0763133926055d3703f4e9fcb7a2a0b7e73c88486e53e5f564bf906d7e051`.
+    `e2fsck -fy` followed by `e2fsck -fn` is clean; free blocks move exactly
+    from 159 to 156.
+  - Keyguard directory mtime is fixed at `0x6a5c67e0`, and ext4 wtime plus
+    lastcheck are normalized to epoch 1784440800
+    (2026-07-19 14:00:00 +0800) so builds are deterministic and
+    PackageManager must rescan the behavior candidate.
+
+Reproducibility and frozen verification:
+
+  - Two complete builds at different wall-clock times reproduce system_b
+    `0efd2006a2569e1ddc4350aa18de162dfdb37d56ba3353557a5edb8b6771fffa`,
+    sparse `160ce0055b33517db545e0c653d456b313f92c4449d0d22d9df56ccb50806362`,
+    and raw super
+    `98224839358fab946f5f0b31d8704f6895ead7b416044bb5ba12360a31daa912`.
+    Reports:
+    `hard-rom/inspect/v0.kg2-torch-observer-null-guard/build-v0.kg2-torch-observer-null-guard-20260719-140615.txt`
+    and
+    `hard-rom/inspect/v0.kg2-torch-observer-null-guard/build-v0.kg2-torch-observer-null-guard-20260719-141110.txt`.
+  - Slot 0/1 lpdump hashes remain
+    `917f21938a2b4fe642a7b07f454115b72448f02979aeaca94714f02125530cf8`
+    and `7d754c174a148afb79e2593b47ba3e5c3aeae1e03e9b2bc75a93cc45a31f47d7`.
+    Raw system_b slice matches the fixed system image; AVB/FEC roots=2,
+    manifests, fsck, retained Smartisax/Sidebar/services.jar/oat/vdex/build.prop,
+    package identity, original certificate, and three-block isolation pass.
+  - Full offline result is
+    `PASS_OFFLINE_IMAGE_V0KG2_TORCH_OBSERVER_NULL_GUARD` in
+    `hard-rom/inspect/v0.kg2-torch-observer-null-guard/verify-v0.kg2-torch-observer-null-guard-offline-image-20260719-142245.txt`.
+    `PASS_AGENT0_OFFLINE_TESTS`, `bash -n`, and `git diff --check` also pass.
+
+Connected exact preflight:
+
+  - Read-only report
+    `hard-rom/inspect/v0.kg2-torch-observer-null-guard/preflight-v0.kg2-torch-observer-null-guard-20260719-142704.txt`
+    matches behavior sparse SHA-256
+    `160ce0055b33517db545e0c653d456b313f92c4449d0d22d9df56ccb50806362`
+    and v0.4 rollback SHA-256
+    `313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5`.
+    The connected accepted no-op device is boot-complete on `_b`, bootanim
+    stopped, verified boot orange, root uid 0, and SELinux Enforcing.
+  - The guarded wrapper has an independent confirmation value and re-runs this
+    exact preflight before requiring bootloader slot b, unlocked=yes, and
+    is-userspace=no. Its post-boot verifier covers boot/slot/root/SELinux,
+    Smartisax HOME, Keyguard path/version/shared UID, device behavior APK and
+    held-stock hashes, original Smartisan certificate, lock/PIN/fingerprint/OEM
+    face status evidence, and PackageManager/Keyguard/NPE log gates.
+
+Status:
+  `v0.kg2-torch-observer-null-guard` is offline-ready and exact-preflighted,
+  but not flashed. Stop here. The only phrase authorizing its B-slot device
+  write is exactly:
+  `确认刷入 v0.kg2-torch-observer-null-guard B 槽`.

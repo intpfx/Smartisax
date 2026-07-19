@@ -96,8 +96,30 @@ Implementation status on 2026-07-18 to 2026-07-19:
   30-second Window policy timeout. No PIN, fingerprint, or face enrollment was
   created, so this gate does not claim an actual biometric/PIN unlock cycle.
   The no-op signature boundary is live-accepted. The next offline-only Task 4
-  work may build the single-method null guard with TDD, but its behavior ROM
-  still requires the independent exact phrase
+  work built the single-method null guard with TDD. RED is recorded in
+  `tdd-red-v0.kg2-torch-observer-null-guard-20260719-134528.txt`; GREEN proves
+  only `classes2.dex` and decoded `KeyguardViewManager$4.onChange(Z)V` change.
+  The behavior APK hash is
+  `e149b8b7ea7addad48d6df08484e4aff5fb9dcd5f407824667cb30e2b592d980`.
+- The behavior image keeps public inode 4267/extent tree 764723 and held stock
+  inode 4374/extent tree 631926. Only logical blocks 469, 665, and 9932 are
+  CoW-isolated; free blocks move from 159 to 156, with clean `e2fsck -fn`.
+  Package-directory mtime and ext4 super times are fixed at `0x6a5c67e0` /
+  epoch 1784440800 (2026-07-19 14:00:00 +0800).
+- Two complete builds reproduce final system_b
+  `0efd2006a2569e1ddc4350aa18de162dfdb37d56ba3353557a5edb8b6771fffa`,
+  sparse `160ce0055b33517db545e0c653d456b313f92c4449d0d22d9df56ccb50806362`,
+  and raw super
+  `98224839358fab946f5f0b31d8704f6895ead7b416044bb5ba12360a31daa912`.
+  Reports are
+  `build-v0.kg2-torch-observer-null-guard-20260719-140615.txt` and
+  `build-v0.kg2-torch-observer-null-guard-20260719-141110.txt`.
+  Frozen-hash offline verification passes in
+  `verify-v0.kg2-torch-observer-null-guard-offline-image-20260719-142245.txt`.
+  Connected exact preflight
+  `preflight-v0.kg2-torch-observer-null-guard-20260719-142704.txt` matches the
+  candidate, v0.4 rollback, and current accepted no-op `_b` live state.
+- The behavior ROM is not flashed and still requires the independent exact phrase
   `确认刷入 v0.kg2-torch-observer-null-guard B 槽` before any device write.
 
 ## Task 5: Quarantine and optionally harden media extraction

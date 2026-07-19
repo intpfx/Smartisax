@@ -11,29 +11,30 @@ SIMG2IMG="${SIMG2IMG:-${ROOT_DIR}/third_party/lpunpack_and_lpmake_cmake/bin/simg
 LPDUMP="${LPDUMP:-${ROOT_DIR}/third_party/lpunpack_and_lpmake_cmake/bin/lpdump}"
 AAPT="${AAPT:-${HOME}/Library/Android/sdk/build-tools/36.0.0/aapt}"
 SIGCHECK="${SIGCHECK:-${ROOT_DIR}/tools/r2-apk-signature-boundary-check.sh}"
+KEYTOOL="${KEYTOOL:-/opt/homebrew/opt/openjdk/bin/keytool}"
 APK_VERIFIER="${APK_VERIFIER:-${ROOT_DIR}/tools/r2-verify-keyguard-noop-apk.sh}"
 ROOT_HELPER="${ROOT_HELPER:-${ROOT_DIR}/tools/r2-root.sh}"
 
-VARIANT="v0.kg2-keyguard-noop-on-agent016"
-SOURCE_VARIANT="v0.agent0.16.1-portal-stop-status"
-SOURCE_SYSTEM_B="${ROOT_DIR}/hard-rom/build/system-otatrust-v0.agent0.16.1-portal-stop-status.img"
-SOURCE_SYSTEM_B_SHA256="177213addb030991a199cc1e1a3e143bc908c842aec8ac3dcfc478bd3ef71902"
-SOURCE_SPARSE="${ROOT_DIR}/hard-rom/build/super-otatrust-v0.agent0.16.1-portal-stop-status.sparse.img"
-SOURCE_SPARSE_SHA256="cd917ecce2f03a453f963d35ddaff03a79497e0e226bae7a736473a8625c4d74"
+VARIANT="${VARIANT:-v0.kg2-keyguard-noop-on-agent016}"
+SOURCE_VARIANT="${SOURCE_VARIANT:-v0.agent0.16.1-portal-stop-status}"
+SOURCE_SYSTEM_B="${SOURCE_SYSTEM_B:-${ROOT_DIR}/hard-rom/build/system-otatrust-v0.agent0.16.1-portal-stop-status.img}"
+SOURCE_SYSTEM_B_SHA256="${SOURCE_SYSTEM_B_SHA256:-177213addb030991a199cc1e1a3e143bc908c842aec8ac3dcfc478bd3ef71902}"
+SOURCE_SPARSE="${SOURCE_SPARSE:-${ROOT_DIR}/hard-rom/build/super-otatrust-v0.agent0.16.1-portal-stop-status.sparse.img}"
+SOURCE_SPARSE_SHA256="${SOURCE_SPARSE_SHA256:-cd917ecce2f03a453f963d35ddaff03a79497e0e226bae7a736473a8625c4d74}"
 SYSTEM_B_IMG="${ROOT_DIR}/hard-rom/build/system-otatrust-${VARIANT}.img"
-SYSTEM_B_SHA256="aa58b256a3ea7fb5b4921cc51120d1ff1c80d41385980330204c89d6ab435ffc"
+SYSTEM_B_SHA256="${SYSTEM_B_SHA256:-aa58b256a3ea7fb5b4921cc51120d1ff1c80d41385980330204c89d6ab435ffc}"
 SUPER_SPARSE="${ROOT_DIR}/hard-rom/build/super-otatrust-${VARIANT}.sparse.img"
-SUPER_SPARSE_SHA256="23785e8c540f80cf983269d9c3cd81a5584c3d0c59fa0a77644b81b52ffebec8"
-RAW_SUPER_SHA256="9ff6a7be61b5ac056c8b5ba607d023c45e2fb1034d8567d4e58c0a6a8edd8718"
+SUPER_SPARSE_SHA256="${SUPER_SPARSE_SHA256:-23785e8c540f80cf983269d9c3cd81a5584c3d0c59fa0a77644b81b52ffebec8}"
+RAW_SUPER_SHA256="${RAW_SUPER_SHA256:-9ff6a7be61b5ac056c8b5ba607d023c45e2fb1034d8567d4e58c0a6a8edd8718}"
 LPDUMP_SLOT0_SHA256="917f21938a2b4fe642a7b07f454115b72448f02979aeaca94714f02125530cf8"
 LPDUMP_SLOT1_SHA256="7d754c174a148afb79e2593b47ba3e5c3aeae1e03e9b2bc75a93cc45a31f47d7"
 SYSTEM_MANIFEST="${ROOT_DIR}/hard-rom/build/system-otatrust-${VARIANT}.SHA256SUMS.txt"
 SUPER_MANIFEST="${ROOT_DIR}/hard-rom/build/super-otatrust-${VARIANT}.SHA256SUMS.txt"
 STOCK_APK="${ROOT_DIR}/hard-rom/build/apk/KeyguardSmartisan-stock-from-agent016.apk"
-PROBE_APK="${ROOT_DIR}/hard-rom/build/apk/KeyguardSmartisan-noop-on-agent016.apk"
+PROBE_APK="${PROBE_APK:-${ROOT_DIR}/hard-rom/build/apk/KeyguardSmartisan-noop-on-agent016.apk}"
 
 EXPECTED_STOCK_APK_SHA256="a6d0763133926055d3703f4e9fcb7a2a0b7e73c88486e53e5f564bf906d7e051"
-EXPECTED_PROBE_APK_SHA256="4344149d3bd89e298336adfcbe0b8d8b4ca978064612eaeae82abd58e12a8803"
+EXPECTED_PROBE_APK_SHA256="${EXPECTED_PROBE_APK_SHA256:-4344149d3bd89e298336adfcbe0b8d8b4ca978064612eaeae82abd58e12a8803}"
 EXPECTED_SMARTISAX_APK_SHA256="328ba67a238131bb22fa01521206df589fd86459e976735214b3b3e6ddd488a2"
 EXPECTED_SIDEBAR_APK_SHA256="2ceb4dca8d6e9b2c709cf19064b064d3376e24a12190592ca3cf969cdf6206af"
 EXPECTED_SERVICES_JAR_SHA256="3c2775dca94a7893901d89e095d2ac1932687e5b92795dc8b4dcb5d72b67f909"
@@ -46,9 +47,19 @@ KEYGUARD_DIR="/system/priv-app/KeyguardSmartisan"
 KEYGUARD_APK_PATH="${KEYGUARD_DIR}/KeyguardSmartisan.apk"
 HELD_APK_PATH="${KEYGUARD_DIR}/.KeyguardSmartisan.apk.smartisax-kg2-stock-held"
 TEMP_APK_PATH="${KEYGUARD_DIR}/.KeyguardSmartisan.apk.smartisax-kg2-probe-tmp"
-PACKAGE_DIR_MTIME_HEX="0x6a5b78d0"
-EXT4_FIXED_TIME_EPOCH=1784379600
+PACKAGE_DIR_MTIME_HEX="${PACKAGE_DIR_MTIME_HEX:-0x6a5b78d0}"
+EXT4_FIXED_TIME_EPOCH="${EXT4_FIXED_TIME_EPOCH:-1784379600}"
 MAGIC_LOGICAL_BLOCK=9931
+KEYGUARD_MANIFEST_HASH_KEY="${KEYGUARD_MANIFEST_HASH_KEY:-keyguard_probe_sha256}"
+EXPECTED_FREE_BLOCKS="${EXPECTED_FREE_BLOCKS:-159}"
+EXPECTED_PUBLIC_INODE="${EXPECTED_PUBLIC_INODE:-}"
+EXPECTED_HELD_INODE="${EXPECTED_HELD_INODE:-}"
+EXPECTED_PUBLIC_ETB="${EXPECTED_PUBLIC_ETB:-}"
+EXPECTED_HELD_ETB="${EXPECTED_HELD_ETB:-}"
+EXTRA_ISOLATED_LOGICAL_BLOCKS="${EXTRA_ISOLATED_LOGICAL_BLOCKS:-}"
+EXPECTED_JAR_SIGNATURE_MODE="${EXPECTED_JAR_SIGNATURE_MODE:-valid}"
+OFFLINE_RESULT="${OFFLINE_RESULT:-PASS_OFFLINE_IMAGE_V0KG2_KEYGUARD_NOOP_ON_AGENT016}"
+READ_ONLY_RESULT="${READ_ONLY_RESULT:-PASS_READ_ONLY_V0KG2_KEYGUARD_NOOP_ON_AGENT016}"
 
 INSPECT_DIR="${ROOT_DIR}/hard-rom/inspect/${VARIANT}"
 WORK_DIR="${ROOT_DIR}/hard-rom/work/${VARIANT}/verify"
@@ -59,12 +70,12 @@ trap 'rm -f "${RAW_SUPER_VERIFY:-}"' EXIT
 usage() {
   cat <<'USAGE'
 Usage:
-  tools/r2-verify-v0.kg2-keyguard-noop-on-agent016.sh --offline-apk
-  tools/r2-verify-v0.kg2-keyguard-noop-on-agent016.sh --offline-image
-  tools/r2-verify-v0.kg2-keyguard-noop-on-agent016.sh --read-only
+  Keyguard verifier wrapper --offline-apk
+  Keyguard verifier wrapper --offline-image
+  Keyguard verifier wrapper --read-only
 
 The two offline modes do not access the phone. --read-only is only for use
-after a separately confirmed no-op flash and does not reboot or modify /data.
+after a separately confirmed flash and does not reboot or modify /data.
 USAGE
 }
 
@@ -165,6 +176,31 @@ verify_avb_fec() {
   echo "system_b_avb_fec=ok"
 }
 
+verify_candidate_signature() {
+  local apk="$1" output="$2"
+  local cert_rsa="${output}.CERT.RSA" cert_text="${output}.cert.txt"
+  need_executable "$KEYTOOL"
+  "$SIGCHECK" "$apk" > "$output"
+  unzip -p "$apk" META-INF/CERT.RSA > "$cert_rsa"
+  "$KEYTOOL" -printcert -file "$cert_rsa" > "$cert_text" 2>&1
+  grep -Fq "$SMARTISAN_CERT_SHA256" "$cert_text" \
+    || die "candidate lost the original Smartisan certificate"
+  case "$EXPECTED_JAR_SIGNATURE_MODE" in
+    valid)
+      grep -q '^jarsigner_status=0$' "$output" \
+        || die "candidate v1/JAR signature verification failed"
+      ;;
+    classes2-digest-invalid)
+      if grep -q '^jarsigner_status=0$' "$output"; then
+        die "behavior APK unexpectedly retained a valid classes2.dex digest"
+      fi
+      grep -q 'digest error for classes2.dex' "$output" \
+        || die "behavior APK signature failure is not limited to classes2.dex"
+      ;;
+    *) die "unsupported EXPECTED_JAR_SIGNATURE_MODE: ${EXPECTED_JAR_SIGNATURE_MODE}" ;;
+  esac
+}
+
 verify_raw_layout() {
   local built_slot0="${SUPER_SPARSE}.lpdump-slot0.txt"
   local built_slot1="${SUPER_SPARSE}.lpdump-slot1.txt"
@@ -245,8 +281,8 @@ verify_offline_image() {
       || die "candidate changes partitions beyond system_b"
     [ "$(manifest_value "$SYSTEM_MANIFEST" held_stock_sha256)" = "$EXPECTED_STOCK_APK_SHA256" ] \
       || die "system manifest held-stock hash mismatch"
-    [ "$(manifest_value "$SYSTEM_MANIFEST" keyguard_probe_sha256)" = "$EXPECTED_PROBE_APK_SHA256" ] \
-      || die "system manifest probe hash mismatch"
+    [ "$(manifest_value "$SYSTEM_MANIFEST" "$KEYGUARD_MANIFEST_HASH_KEY")" = "$EXPECTED_PROBE_APK_SHA256" ] \
+      || die "system manifest Keyguard hash mismatch"
 
     "$APK_VERIFIER"
     "$SPARSE_TOOL" --source-sparse "$SUPER_SPARSE" --extent "$SYSTEM_B_EXTENT" \
@@ -282,14 +318,28 @@ verify_offline_image() {
 
     probe_inode="$(debugfs_inode "$SYSTEM_B_IMG" "$KEYGUARD_APK_PATH")"
     held_inode="$(debugfs_inode "$SYSTEM_B_IMG" "$HELD_APK_PATH")"
+    probe_etb="$(debugfs_etb0 "$SYSTEM_B_IMG" "$KEYGUARD_APK_PATH")"
+    held_etb="$(debugfs_etb0 "$SYSTEM_B_IMG" "$HELD_APK_PATH")"
     [ "$probe_inode" != "$held_inode" ] || die "probe and held stock share one inode"
-    [ "$(debugfs_etb0 "$SYSTEM_B_IMG" "$KEYGUARD_APK_PATH")" != "$(debugfs_etb0 "$SYSTEM_B_IMG" "$HELD_APK_PATH")" ] \
+    [ "$probe_etb" != "$held_etb" ] \
       || die "probe did not clone the external extent tree"
+    [ -z "$EXPECTED_PUBLIC_INODE" ] || [ "$probe_inode" = "$EXPECTED_PUBLIC_INODE" ] \
+      || die "public Keyguard inode mismatch"
+    [ -z "$EXPECTED_HELD_INODE" ] || [ "$held_inode" = "$EXPECTED_HELD_INODE" ] \
+      || die "held Keyguard inode mismatch"
+    [ -z "$EXPECTED_PUBLIC_ETB" ] || [ "$probe_etb" = "$EXPECTED_PUBLIC_ETB" ] \
+      || die "public Keyguard extent-tree block mismatch"
+    [ -z "$EXPECTED_HELD_ETB" ] || [ "$held_etb" = "$EXPECTED_HELD_ETB" ] \
+      || die "held Keyguard extent-tree block mismatch"
     [ "$(debugfs_bmap "$SYSTEM_B_IMG" "$KEYGUARD_APK_PATH" 0)" = "$(debugfs_bmap "$SYSTEM_B_IMG" "$HELD_APK_PATH" 0)" ] \
       || die "unchanged APK block is not shared"
     [ "$(debugfs_bmap "$SYSTEM_B_IMG" "$KEYGUARD_APK_PATH" "$MAGIC_LOGICAL_BLOCK")" != "$(debugfs_bmap "$SYSTEM_B_IMG" "$HELD_APK_PATH" "$MAGIC_LOGICAL_BLOCK")" ] \
       || die "mutated APK block is not isolated"
-    [ "$(debugfs_stat_value "$SYSTEM_B_IMG" 'Free blocks')" = "159" ] \
+    for logical_block in $EXTRA_ISOLATED_LOGICAL_BLOCKS; do
+      [ "$(debugfs_bmap "$SYSTEM_B_IMG" "$KEYGUARD_APK_PATH" "$logical_block")" != "$(debugfs_bmap "$SYSTEM_B_IMG" "$HELD_APK_PATH" "$logical_block")" ] \
+        || die "behavior APK logical block ${logical_block} is not isolated"
+    done
+    [ "$(debugfs_stat_value "$SYSTEM_B_IMG" 'Free blocks')" = "$EXPECTED_FREE_BLOCKS" ] \
       || die "candidate free-block count mismatch"
     grep -qw shared_blocks <<<"$(debugfs_stat_value "$SYSTEM_B_IMG" 'Filesystem features')" \
       || die "candidate lost shared_blocks"
@@ -297,7 +347,10 @@ verify_offline_image() {
       || die "Keyguard directory cache-bump mtime mismatch"
     echo "probe_inode=${probe_inode}"
     echo "held_stock_inode=${held_inode}"
+    echo "probe_extent_tree_block=${probe_etb}"
+    echo "held_stock_extent_tree_block=${held_etb}"
     echo "held_stock_path=${HELD_APK_PATH}"
+    echo "extra_isolated_logical_blocks=${EXTRA_ISOLATED_LOGICAL_BLOCKS:-none}"
     echo "filesystem_mode_owner_selinux=unchanged"
     echo "shared_blocks_clone_inode=ok"
 
@@ -307,11 +360,8 @@ verify_offline_image() {
       "${WORK_DIR}/keyguard-probe.badging.txt" || die "candidate package/version identity mismatch"
     grep -Fq 'android:sharedUserId(0x0101000b)="android.uid.system"' \
       "${WORK_DIR}/keyguard-probe.manifest.txt" || die "candidate shared UID mismatch"
-    "$SIGCHECK" "${WORK_DIR}/keyguard-probe.apk" > "${WORK_DIR}/keyguard-probe.signature.txt"
-    grep -Fq "$SMARTISAN_CERT_SHA256" "${WORK_DIR}/keyguard-probe.signature.txt" \
-      || die "candidate probe lost Smartisan certificate"
-    grep -q '^jarsigner_status=0$' "${WORK_DIR}/keyguard-probe.signature.txt" \
-      || die "candidate probe v1/JAR signature verification failed"
+    verify_candidate_signature "${WORK_DIR}/keyguard-probe.apk" \
+      "${WORK_DIR}/keyguard-probe.signature.txt"
     echo "package_manifest_shared_uid_certificate=unchanged"
 
     verify_image_hash "$SYSTEM_B_IMG" /system/priv-app/SmartisaxShell/SmartisaxShell.apk \
@@ -326,7 +376,7 @@ verify_offline_image() {
     echo "retained_payloads=ok"
 
     verify_raw_layout
-    echo "result=PASS_OFFLINE_IMAGE_V0KG2_KEYGUARD_NOOP_ON_AGENT016"
+    echo "result=${OFFLINE_RESULT}"
   } 2>&1 | tee "$report"
   echo "Offline verify report: ${report}"
 }
@@ -386,9 +436,7 @@ verify_read_only() {
 
     adb -s "$SERIAL" exec-out "cat ${KEYGUARD_APK_PATH}" > "$device_apk"
     require_hash "$device_apk" "$EXPECTED_PROBE_APK_SHA256"
-    "$SIGCHECK" "$device_apk" > "$device_sig"
-    grep -Fq "$SMARTISAN_CERT_SHA256" "$device_sig" || die "device Keyguard certificate mismatch"
-    grep -q '^jarsigner_status=0$' "$device_sig" || die "device Keyguard v1/JAR signature check failed"
+    verify_candidate_signature "$device_apk" "$device_sig"
     "$AAPT" dump badging "$device_apk" > "${WORK_DIR}/device-keyguard.badging.txt"
     grep -Fq "package: name='com.smartisanos.keyguard' versionCode='30' versionName='11'" \
       "${WORK_DIR}/device-keyguard.badging.txt" || die "device Keyguard package identity mismatch"
@@ -498,7 +546,7 @@ verify_read_only() {
     echo "launcher_home_resolution=com.smartisax.browser/.ShellActivity"
     echo "device_apk_sha256=${EXPECTED_PROBE_APK_SHA256}"
     echo "device_held_stock_sha256=${EXPECTED_STOCK_APK_SHA256}"
-    echo "result=PASS_READ_ONLY_V0KG2_KEYGUARD_NOOP_ON_AGENT016"
+    echo "result=${READ_ONLY_RESULT}"
   } 2>&1 | tee "$report"
   echo "Read-only verify report: ${report}"
 }

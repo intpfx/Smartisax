@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+export VARIANT="v0.kg2-torch-observer-null-guard"
+export SOURCE_VARIANT="v0.kg2-keyguard-noop-on-agent016"
+export SOURCE_SYSTEM_B="${ROOT_DIR}/hard-rom/build/system-otatrust-v0.kg2-keyguard-noop-on-agent016.img"
+export SOURCE_SYSTEM_B_SHA256="aa58b256a3ea7fb5b4921cc51120d1ff1c80d41385980330204c89d6ab435ffc"
+export SOURCE_SPARSE="${ROOT_DIR}/hard-rom/build/super-otatrust-v0.kg2-keyguard-noop-on-agent016.sparse.img"
+export SOURCE_SPARSE_SHA256="23785e8c540f80cf983269d9c3cd81a5584c3d0c59fa0a77644b81b52ffebec8"
+export SYSTEM_B_SHA256="0efd2006a2569e1ddc4350aa18de162dfdb37d56ba3353557a5edb8b6771fffa"
+export SUPER_SPARSE_SHA256="160ce0055b33517db545e0c653d456b313f92c4449d0d22d9df56ccb50806362"
+export RAW_SUPER_SHA256="98224839358fab946f5f0b31d8704f6895ead7b416044bb5ba12360a31daa912"
+export PROBE_APK="${ROOT_DIR}/hard-rom/build/apk/KeyguardSmartisan-torch-observer-null-guard.apk"
+export EXPECTED_PROBE_APK_SHA256="e149b8b7ea7addad48d6df08484e4aff5fb9dcd5f407824667cb30e2b592d980"
+export EXPECTED_PATCHED_SHA256="$EXPECTED_PROBE_APK_SHA256"
+export APK_VERIFIER="${ROOT_DIR}/tools/r2-verify-keyguard-torch-null-guard-apk.sh"
+export KEYGUARD_MANIFEST_HASH_KEY="keyguard_behavior_sha256"
+export PACKAGE_DIR_MTIME_HEX="0x6a5c67e0"
+export EXT4_FIXED_TIME_EPOCH="1784440800"
+export EXPECTED_FREE_BLOCKS="156"
+export EXPECTED_PUBLIC_INODE="4267"
+export EXPECTED_HELD_INODE="4374"
+export EXPECTED_PUBLIC_ETB="764723"
+export EXPECTED_HELD_ETB="631926"
+export EXTRA_ISOLATED_LOGICAL_BLOCKS="469 665 9932"
+export EXPECTED_JAR_SIGNATURE_MODE="classes2-digest-invalid"
+export OFFLINE_RESULT="PASS_OFFLINE_IMAGE_V0KG2_TORCH_OBSERVER_NULL_GUARD"
+export READ_ONLY_RESULT="PASS_READ_ONLY_V0KG2_TORCH_OBSERVER_NULL_GUARD"
+
+exec "${ROOT_DIR}/tools/r2-verify-v0.kg2-keyguard-noop-on-agent016.sh" "$@"
