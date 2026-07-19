@@ -45,12 +45,20 @@ MP4 reached VideoPlayer and opened its file descriptor, then logged
 `MediaExtractorFactory::Create (null)`, `cannot create extractor`, and player
 error `what: 1`. Media service PIDs stayed 1329/1336/1352/1331 and the
 post-failure crash/tombstone gate stayed clean, but zero media regressions was
-mandatory. The phone currently remains on this rejected image only pending a
-freshly authorized rollback. Read-only rollback preflight passes; the next
-device-write phrase must be a newly supplied
-`确认刷入 v0.kg2-torch-observer-null-guard B 槽`. Do not restore the culprit
-without exactly `确认临时恢复 IMG_1107.MOV 进行媒体解析测试`; these gates remain
-independent. Keep accepted Stage 2 and v0.4 images local as rollback targets.
+mandatory. After a fresh independent exact confirmation, the rejected media
+image was rolled back to the accepted `v0.kg2-torch-observer-null-guard` on B
+slot. Fresh preflight, all nine sparse chunks, `misc` erase, boot, and Keyguard
+read-only verification pass. Restoring the stock QCOM plugin exposed a broader
+mount-scan failure: 16 mediaserver Scudo/SIGABRT crashes map by exact final read
+offset to four unique files, `/storage/emulated/0/DCIM/Camera/IMG_1671.HEIC`,
+`IMG_5615.HEIC`, `IMG_5617.HEIC`, and `IMG_5618.HEIC`. Each unique byte size
+appears in four crash events. MediaProvider then completed 7,581 items and the
+four media daemon PIDs stabilized with no later fatal/Scudo marker. This proves
+the `IMG_1107.MOV` quarantine remains exact but is not sufficient to remove the
+QCOM HEIF crash class. No new file isolation, restore, reboot, or ROM write is
+authorized. Keep accepted Stage 2 and v0.4 images local as rollback targets;
+the next isolation gate must name all four exact HEIC paths and remain separate
+from `确认临时恢复 IMG_1107.MOV 进行媒体解析测试`.
 
 ## Agent Core Direction
 

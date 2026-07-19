@@ -148,12 +148,13 @@ Implementation status on 2026-07-18 to 2026-07-19:
 
 ## Task 5: Quarantine and optionally harden media extraction
 
-- Status: quarantine PASS; the extractor candidate was reproducibly built,
-  independently verified, exact-preflight PASS, and flashed after the exact
-  phrase `确认刷入 v0.media1-qcom-extractor-fallback B 槽`. Boot and read-only
-  gates pass, but the mandatory fixed-format live gate fails, so the candidate
-  is rejected and remains temporarily booted only while a separately confirmed
-  rollback is pending. The earlier phrase
+- Status: quarantine identity PASS; the extractor candidate was reproducibly
+  built, independently verified, exact-preflight PASS, and flashed after the
+  exact phrase `确认刷入 v0.media1-qcom-extractor-fallback B 槽`. Boot and
+  read-only gates passed, but the mandatory fixed-format live gate failed, so
+  the candidate was rejected. A separately confirmed rollback has restored
+  `v0.kg2-torch-observer-null-guard` as the physical B-slot image. The earlier
+  phrase
   `确认隔离 IMG_1107.MOV 到 Smartisax 回滚备份目录` authorized only quarantine.
 - `/sdcard/Download/QuarkDownloads/IMG_1107.MOV` matched exactly 4,918,342 bytes
   and SHA-256 `26668edca701334403dc19f377d811e8b2e4e4e1d375e8275635de8f6a667f7d`.
@@ -187,11 +188,17 @@ Implementation status on 2026-07-18 to 2026-07-19:
   was recorded. This is a zero-regression corpus failure even though
   media.extractor/media.codec/media.swcodec/mediaserver PIDs stayed stable and
   no fatal signal, tombstone, or Scudo marker appeared.
-- The candidate therefore must not be accepted. A fresh read-only preflight for
-  the accepted Keyguard sparse passes and requires the user to send a new exact
-  `确认刷入 v0.kg2-torch-observer-null-guard B 槽` before rollback. Restore the
-  culprit only after `确认临时恢复 IMG_1107.MOV 进行媒体解析测试`; neither flash
-  phrase authorizes restoration.
+- The candidate therefore remains rejected. The user supplied a new exact
+  `确认刷入 v0.kg2-torch-observer-null-guard B 槽`; fresh preflight passed, 9/9
+  chunks wrote, `misc` erased, boot completed, and Keyguard read-only gates
+  passed. With stock QCOM extractor paths restored, the boot MediaProvider scan
+  produced 16 mediaserver Scudo/SIGABRT events. Their only four final read
+  offsets map one-to-one to the byte sizes of `IMG_1671.HEIC`, `IMG_5615.HEIC`,
+  `IMG_5617.HEIC`, and `IMG_5618.HEIC` under `/storage/emulated/0/DCIM/Camera`;
+  each size occurs in four crash events. The scan later completed 7,581 items
+  and media PIDs stabilized, but mount-scan media stability remains FAIL.
+  Restore `IMG_1107.MOV` only after `确认临时恢复 IMG_1107.MOV 进行媒体解析测试`;
+  a new HEIC isolation action requires its own exact path-specific phrase.
 
 ## Task 6: Verification, documentation, and branch finish
 

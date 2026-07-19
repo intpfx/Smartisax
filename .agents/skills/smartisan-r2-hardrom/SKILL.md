@@ -86,10 +86,16 @@ accepted Keyguard rollback behavior line: v0.kg2-torch-observer-null-guard
   MediaExtractorFactory::Create (null), cannot create extractor, and player
   error what=1. All four media service PIDs stayed stable and no fatal/tombstone
   marker appeared, but a format regression is sufficient to fail acceptance.
-  The device is temporarily still running this rejected image. A fresh
-  read-only preflight for the accepted Keyguard rollback passes; do not perform
-  that new flash until the user newly sends exactly:
-  确认刷入 v0.kg2-torch-observer-null-guard B 槽.
+  The rejected image was rolled back after a fresh independent exact phrase;
+  v0.kg2-torch-observer-null-guard is again the physical B-slot image. Fresh
+  preflight, 9/9 sparse writes, misc erase, boot, and Keyguard read-only gates
+  pass. With the stock QCOM plugin restored, the boot MediaProvider scan then
+  produced 16 mediaserver Scudo/SIGABRT crashes. Exact final read offsets map
+  uniquely to four current files: /storage/emulated/0/DCIM/Camera/IMG_1671.HEIC,
+  IMG_5615.HEIC, IMG_5617.HEIC, and IMG_5618.HEIC. MediaProvider later completed
+  7,581 items and media PIDs stabilized, but mount-scan media stability is not
+  accepted. No additional device write or file isolation is authorized; any
+  new isolation phrase must name all four exact HEIC paths.
   Do not restore the file without exactly:
   确认临时恢复 IMG_1107.MOV 进行媒体解析测试.
 

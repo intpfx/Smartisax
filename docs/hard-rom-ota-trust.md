@@ -47003,3 +47003,99 @@ Rollback boundary and status:
     flash, erase `misc`, restore the suspect MOV, or begin another media image.
     The MOV remains protected and must not be restored without exactly
     `确认临时恢复 IMG_1107.MOV 进行媒体解析测试`.
+
+### 2026-07-19: Rejected media1 Rollback PASS, Stock QCOM HEIF Mount Scan FAIL
+
+Authorization and rollback:
+
+  - The user newly supplied exactly
+    `确认刷入 v0.kg2-torch-observer-null-guard B 槽`. This authorized only the
+    accepted Keyguard image's guarded B-slot flash, `misc` erase, reboot, and
+    post-flash validation. It did not authorize restoring `IMG_1107.MOV`,
+    moving any other media, or flashing another image.
+  - The exact preflight rechecked candidate sparse
+    `160ce0055b33517db545e0c653d456b313f92c4449d0d22d9df56ccb50806362`, v0.4
+    rollback `313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5`,
+    frozen offline evidence, and the current boot/root/SELinux state. Result:
+    PASS in
+    `hard-rom/inspect/v0.kg2-torch-observer-null-guard/preflight-v0.kg2-torch-observer-null-guard-rollback-confirmed-20260719-174639.txt`.
+  - Guarded fastboot proved current-slot `b`, unlocked `yes`, and is-userspace
+    `no`; all nine sparse chunks wrote successfully, `misc` erased, reboot
+    succeeded, and the helper returned
+    `PASS_FLASH_V0KG2_TORCH_OBSERVER_NULL_GUARD`. Reports:
+    `hard-rom/inspect/v0.kg2-torch-observer-null-guard/flash-v0.kg2-torch-observer-null-guard-20260719-174745.txt`
+    and
+    `hard-rom/inspect/v0.kg2-torch-observer-null-guard/boot-wait-v0.kg2-torch-observer-null-guard-20260719-174745.txt`.
+
+Keyguard/static live acceptance:
+
+  - Boot reached `sys.boot_completed=1` on `_b`, root returned uid 0, SELinux
+    remained Enforcing, and Smartisax HOME/Launcher/Keyguard state passed.
+  - The automatic verifier returned
+    `PASS_READ_ONLY_V0KG2_TORCH_OBSERVER_NULL_GUARD`. It re-proved Keyguard
+    30/11 with `android.uid.system/1000`, behavior APK SHA-256
+    `e149b8b7ea7addad48d6df08484e4aff5fb9dcd5f407824667cb30e2b592d980`,
+    held stock SHA-256
+    `a6d0763133926055d3703f4e9fcb7a2a0b7e73c88486e53e5f564bf906d7e051`,
+    original Smartisan certificate, clean Keyguard/PM gates, CredentialType
+    None, fingerprint count 0, and faceid_enable 0. Evidence:
+    `hard-rom/inspect/v0.kg2-torch-observer-null-guard/verify-v0.kg2-torch-observer-null-guard-device-read-only-20260719-175250.txt`.
+  - Therefore the accepted Keyguard behavior image is again the current
+    physical B-slot image. The rejected media1 image is no longer live.
+
+Protected MOV and restored QCOM state:
+
+  - `IMG_1107.MOV` was never restored or opened. Both shared-storage aliases
+    and the temporary path remain absent; the protected root:root mode 0600
+    backup still matches 4,918,342 bytes and SHA-256
+    `26668edca701334403dc19f377d811e8b2e4e4e1d375e8275635de8f6a667f7d`.
+  - The accepted image restored public plugin paths
+    `/system_ext/lib/extractors/libmmparserextractor.so` and
+    `/system_ext/lib64/extractors/libmmparserextractor.so` with original inodes
+    579/851 and SHA-256 values `b088fd9d...eaf8` / `3e5b83ab...3fe`; both
+    `.no` names are absent. `dumpsys media.extractor` again lists the QCOM
+    extractor from the public 64-bit path.
+
+Mount-scan media failure and exact file correlation:
+
+  - Restoring stock QCOM behavior exposed a broader HEIF crash class during the
+    automatic MediaProvider mounted-storage scan. From 17:53:08.295 through
+    17:54:48.385, 16 mediaserver processes aborted with `Scudo ERROR:
+    misaligned pointer when deallocating address 0x0000000a` and SIGABRT. The
+    stack crosses `libmmparser_lite.so` HEIFParser/Mpeg4File destruction and the
+    public `libmmparserextractor.so` boundary.
+  - For every mediaserver fatal, a read-only log correlation retained the last
+    FFmpegIO `mOffset` in that PID. The 16 crashes contain only four offsets,
+    each occurring four times: 1,039,836; 1,453,709; 511,339; and 1,345,326.
+  - A read-only shared-storage search returns exactly one file at each byte
+    size. `stat` and `sha256sum` map them to:
+    - `/storage/emulated/0/DCIM/Camera/IMG_1671.HEIC`: 1,039,836 bytes,
+      `b7fe66a0d7ed6bd2e9b920bf277becc3fc5b439226f5383dfedbe1cbddc0a1ad`.
+    - `/storage/emulated/0/DCIM/Camera/IMG_5615.HEIC`: 511,339 bytes,
+      `a29e07bd2cda6452d1a55fa96fb714003e00a3cf76d92e05fbea292ac1d99cf3`.
+    - `/storage/emulated/0/DCIM/Camera/IMG_5617.HEIC`: 1,453,709 bytes,
+      `ce77381e8383e419139dbc09556ff2677e6b9ff57277f4280b132fea0c7932d0`.
+    - `/storage/emulated/0/DCIM/Camera/IMG_5618.HEIC`: 1,345,326 bytes,
+      `a1ee8b7139d1d56094dee9f913deb36a82325aad82541225a6f9c37dd6a77ab8`.
+  - No file was manually opened, copied, moved, renamed, deleted, or modified by
+    this diagnosis. The path conclusion is an exact size/log-offset
+    correlation, not a device mutation.
+
+Stabilization and verdict:
+
+  - MediaProvider eventually logged `Scanned external_primary due to
+    REASON_MOUNTED, found 7581 items in 61054ms, 0 inserts 456 updates 0
+    deletes` at 17:54:58.559. Mediaserver PID 6652 and
+    media.extractor/media.codec/media.swcodec PIDs 1246/1263/1283 then remained
+    stable through 17:58 with no later mediaserver fatal or Scudo entry.
+  - Rollback flash and Keyguard static/read-only acceptance are PASS. Media1
+    remains REJECTED. Mount-scan media stability is FAIL: the exact
+    `IMG_1107.MOV` quarantine is preserved but is not sufficient to remove the
+    QCOM HEIF crash class.
+  - Evidence:
+    `hard-rom/inspect/v0.kg2-torch-observer-null-guard/media-crash-after-media1-rollback-timeline-20260719-175405.txt`
+    and
+    `hard-rom/inspect/v0.kg2-torch-observer-null-guard/media-crash-after-media1-rollback-diagnosis-20260719-175800.txt`.
+  - No additional device write is authorized. Any isolation of these four HEIC
+    files requires a new exact phrase naming all four paths and remains
+    independent from the existing `IMG_1107.MOV` restore phrase.
