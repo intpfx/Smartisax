@@ -35,3 +35,18 @@ class SmartisaxKotlinMigrationBaselineTest(unittest.TestCase):
         ])
         self.assertIn("apps/SmartisaxShell/assets-src/shell.ts", baseline["sha256"])
         json.dumps(baseline, sort_keys=True)
+
+    def test_gradle_toolchain_is_pinned(self):
+        wrapper = (ROOT / "gradle/wrapper/gradle-wrapper.properties").read_text("utf-8")
+        catalog = (ROOT / "gradle/libs.versions.toml").read_text("utf-8")
+        properties = (ROOT / "gradle.properties").read_text("utf-8")
+        self.assertIn("gradle-8.13-bin.zip", wrapper)
+        self.assertIn(
+            "distributionSha256Sum=20f1b1176237254a6fc204d8434196fa11a4cfb387567519c61556e8710aed78",
+            wrapper,
+        )
+        self.assertIn('agp = "8.13.2"', catalog)
+        self.assertIn('kotlin = "2.3.21"', catalog)
+        self.assertIn('material = "1.14.0"', catalog)
+        self.assertNotRegex(catalog, r'version\s*=\s*"[^\"]*\+[^\"]*"')
+        self.assertIn("org.gradle.java.home=/opt/homebrew/opt/openjdk@21", properties)

@@ -75,3 +75,8 @@ third_party/aosp-system-extras-fec/*
 # Generated manifest tables can be regenerated from scripts and static inputs.
 reverse/smartisan-8.5.3-rom-static/manifest/*.tsv
 reverse/smartisan-8.5.3-rom-static/manifest/*.json
+
+# Gradle/Kotlin local state
+.gradle/
+.kotlin/
+local.properties
