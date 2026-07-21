@@ -23,9 +23,16 @@ def data_offset(stream, info: zipfile.ZipInfo) -> int:
     header = stream.read(30)
     if len(header) != 30:
         raise ValueError(f"truncated local header: {info.filename}")
-    signature, *_unused, name_len, extra_len = struct.unpack("<IHHHHHIIIHH", header)
+    signature, _version, _flags, method, *_unused, name_len, extra_len = struct.unpack(
+        "<IHHHHHIIIHH", header
+    )
     if signature != 0x04034B50:
         raise ValueError(f"bad local header: {info.filename}")
+    if method != zipfile.ZIP_STORED or method != info.compress_type:
+        raise ValueError(
+            f"{info.filename} local header compression method must be STORED "
+            "and match the central directory"
+        )
     return info.header_offset + 30 + name_len + extra_len
 
 

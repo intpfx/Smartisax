@@ -1,5 +1,6 @@
 import importlib.util
 import pathlib
+import struct
 import tempfile
 import unittest
 from unittest import mock
@@ -61,6 +62,33 @@ class SmartisaxApkVerifierTest(unittest.TestCase):
                     "lib/arm64-v8a/libjingle_peerconnection_so.so", b"so"
                 )
             with self.assertRaisesRegex(ValueError, "armeabi-v7a"):
+                module.verify_zip_contract(apk)
+
+    def test_rejects_local_header_compression_mismatch(self):
+        module = load_module()
+        with tempfile.TemporaryDirectory() as directory:
+            apk = pathlib.Path(directory) / "local-method-mismatch.apk"
+            with zipfile.ZipFile(apk, "w") as archive:
+                archive.writestr("resources.arsc", b"arsc", zipfile.ZIP_STORED)
+                archive.writestr("classes.dex", b"dex")
+                archive.writestr("assets/shell/index.html", b"html")
+                archive.writestr("assets/shell/shell.js", b"js")
+                archive.writestr(
+                    "lib/arm64-v8a/libjingle_peerconnection_so.so", b"so"
+                )
+                archive.writestr(
+                    "lib/armeabi-v7a/libjingle_peerconnection_so.so", b"so"
+                )
+            with zipfile.ZipFile(apk) as archive:
+                arsc = archive.getinfo("resources.arsc")
+                self.assertEqual(arsc.compress_type, zipfile.ZIP_STORED)
+                with apk.open("rb") as stream:
+                    self.assertEqual(module.data_offset(stream, arsc) % 4, 0)
+            with apk.open("r+b") as stream:
+                stream.seek(arsc.header_offset + 8)
+                stream.write(struct.pack("<H", zipfile.ZIP_DEFLATED))
+
+            with self.assertRaisesRegex(ValueError, "local header.*STORED"):
                 module.verify_zip_contract(apk)
 
     def test_accepts_exact_min_sdk_badging(self):
