@@ -1,6 +1,6 @@
 package com.smartisax.browser
 
-internal interface SmartisaxAgentProvider {
+private interface SmartisaxAgentProvider {
     fun id(): String
 
     fun needsVision(): Boolean
