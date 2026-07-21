@@ -117,6 +117,11 @@ esac
 CLASSPATH=$APP_HOME/gradle/wrapper/gradle-wrapper.jar
 
 
+# Use the pinned Homebrew JDK when no caller-provided JAVA_HOME is available.
+if [ -z "$JAVA_HOME" ] && [ -x "/opt/homebrew/opt/openjdk@21/bin/java" ] ; then
+    JAVA_HOME=/opt/homebrew/opt/openjdk@21
+fi
+
 # Determine the Java command to use to start the JVM.
 if [ -n "$JAVA_HOME" ] ; then
     if [ -x "$JAVA_HOME/jre/sh/java" ] ; then

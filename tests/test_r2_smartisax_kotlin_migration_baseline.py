@@ -37,6 +37,7 @@ class SmartisaxKotlinMigrationBaselineTest(unittest.TestCase):
         json.dumps(baseline, sort_keys=True)
 
     def test_gradle_toolchain_is_pinned(self):
+        launcher = (ROOT / "gradlew").read_text("utf-8")
         wrapper = (ROOT / "gradle/wrapper/gradle-wrapper.properties").read_text("utf-8")
         catalog = (ROOT / "gradle/libs.versions.toml").read_text("utf-8")
         properties = (ROOT / "gradle.properties").read_text("utf-8")
@@ -50,3 +51,8 @@ class SmartisaxKotlinMigrationBaselineTest(unittest.TestCase):
         self.assertIn('material = "1.14.0"', catalog)
         self.assertNotRegex(catalog, r'version\s*=\s*"[^\"]*\+[^\"]*"')
         self.assertIn("org.gradle.java.home=/opt/homebrew/opt/openjdk@21", properties)
+        fallback = '''if [ -z "$JAVA_HOME" ] && [ -x "/opt/homebrew/opt/openjdk@21/bin/java" ] ; then
+    JAVA_HOME=/opt/homebrew/opt/openjdk@21
+fi'''
+        self.assertIn(fallback, launcher)
+        self.assertLess(launcher.index(fallback), launcher.index('if [ -n "$JAVA_HOME" ] ; then'))
