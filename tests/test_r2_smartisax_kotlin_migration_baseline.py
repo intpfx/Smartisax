@@ -2,10 +2,12 @@ import importlib.util
 import json
 import pathlib
 import unittest
+import xml.etree.ElementTree as ET
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "tools/r2-smartisax-kotlin-migration-baseline.py"
+ANDROID = "{http://schemas.android.com/apk/res/android}"
 
 
 def load_module():
@@ -56,3 +58,20 @@ class SmartisaxKotlinMigrationBaselineTest(unittest.TestCase):
 fi'''
         self.assertIn(fallback, launcher)
         self.assertLess(launcher.index(fallback), launcher.index('if [ -n "$JAVA_HOME" ] ; then'))
+
+    def test_android_module_preserves_runtime_contract(self):
+        build = (ROOT / "apps/SmartisaxShell/build.gradle.kts").read_text("utf-8")
+        manifest = ET.parse(ROOT / "apps/SmartisaxShell/AndroidManifest.xml").getroot()
+        for expected in (
+            "compileSdk = 35", "minSdk = 30", "targetSdk = 30",
+            'applicationId = "com.smartisax.browser"', 'java.srcDirs("src")',
+            'kotlin.srcDir("src")', 'assets.srcDirs("assets")',
+            "webrtc-sdk-android-125.6422.07.aar", "generateShellAssets",
+        ):
+            self.assertIn(expected, build)
+        sdk = manifest.find("uses-sdk")
+        self.assertIsNotNone(sdk)
+        self.assertEqual(sdk.attrib[ANDROID + "minSdkVersion"], "30")
+        self.assertEqual(sdk.attrib[ANDROID + "targetSdkVersion"], "30")
+        self.assertTrue((ROOT / "apps/SmartisaxShell/gradle.lockfile").is_file())
+        self.assertTrue((ROOT / "gradle/verification-metadata.xml").is_file())
