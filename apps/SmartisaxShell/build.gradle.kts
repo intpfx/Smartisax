@@ -7,6 +7,7 @@ plugins {
 
 val keyPass = providers.environmentVariable("SMARTISAX_KEY_PASS")
     .orElse("SmartisaxApk2026")
+val gradleManifestOverlay = file("src/gradle/AndroidManifest.xml")
 
 android {
     namespace = "com.smartisax.browser"
@@ -47,6 +48,8 @@ android {
         res.srcDirs("res")
         assets.srcDirs("assets")
     }
+    sourceSets["debug"].manifest.srcFile(gradleManifestOverlay)
+    sourceSets["release"].manifest.srcFile(gradleManifestOverlay)
     sourceSets["test"].java.srcDirs("test")
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_1_8
