@@ -23,6 +23,12 @@ AGP_8_13_2_INTERNAL_PRERELEASES = {
     "com.google.testing.platform:core:0.0.9-alpha03",
     "com.google.testing.platform:launcher:0.0.9-alpha03",
 }
+COLD_CACHE_REQUIRED_ARTIFACTS = {
+    ("com.google.guava:guava-parent:33.3.1-jre", "guava-parent-33.3.1-jre.pom"),
+    ("com.google.guava:guava-parent:33.4.8-jre", "guava-parent-33.4.8-jre.pom"),
+    ("org.jetbrains.kotlinx:kotlinx-coroutines-bom:1.8.0", "kotlinx-coroutines-bom-1.8.0.pom"),
+    ("org.junit:junit-bom:5.10.2", "junit-bom-5.10.2.module"),
+}
 
 
 def load_module():
@@ -105,19 +111,31 @@ fi'''
 
         metadata = ET.parse(ROOT / "gradle/verification-metadata.xml").getroot()
         verified = {}
+        verified_artifacts = set()
         for component in metadata.findall(f".//{GRADLE_VERIFICATION}component"):
             coordinate = ":".join(component.attrib[key] for key in ("group", "name", "version"))
-            checksums = [
-                sha.attrib.get("value", "")
-                for sha in component.findall(f".//{GRADLE_VERIFICATION}sha256")
-            ]
-            self.assertTrue(checksums, f"missing SHA-256 verification for {coordinate}")
-            for checksum in checksums:
-                self.assertRegex(checksum, r"\A[0-9a-f]{64}\Z", coordinate)
-            verified[coordinate] = checksums
+            artifacts = component.findall(f"{GRADLE_VERIFICATION}artifact")
+            self.assertTrue(artifacts, f"missing artifacts for {coordinate}")
+            verified[coordinate] = []
+            for artifact in artifacts:
+                artifact_name = artifact.attrib["name"]
+                checksums = [
+                    sha.attrib.get("value", "")
+                    for sha in artifact.findall(f"{GRADLE_VERIFICATION}sha256")
+                ]
+                artifact_id = (coordinate, artifact_name)
+                self.assertTrue(checksums, f"missing SHA-256 verification for {artifact_id}")
+                for checksum in checksums:
+                    self.assertRegex(checksum, r"\A[0-9a-f]{64}\Z", artifact_id)
+                verified[coordinate].extend(checksums)
+                verified_artifacts.add(artifact_id)
 
         missing_verification = sorted(locked - verified.keys())
         self.assertEqual(missing_verification, [])
+        self.assertEqual(
+            sorted(COLD_CACHE_REQUIRED_ARTIFACTS - verified_artifacts),
+            [],
+        )
 
     def test_resolved_dependencies_allow_only_agp_internal_prereleases(self):
         lock_lines = (ROOT / "apps/SmartisaxShell/gradle.lockfile").read_text("utf-8").splitlines()
