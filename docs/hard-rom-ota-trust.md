@@ -47099,3 +47099,95 @@ Stabilization and verdict:
   - No additional device write is authorized. Any isolation of these four HEIC
     files requires a new exact phrase naming all four paths and remains
     independent from the existing `IMG_1107.MOV` restore phrase.
+
+### 2026-07-21: Smartisax Dock compositor stability APK update PASS
+
+Variant and source baseline:
+
+  - Tested candidate: SmartisaxShell `0.7.19 (70)` from branch
+    `codex/dock-compositor-stability`, built as an APK-only repair candidate.
+  - Physical baseline remained the accepted `_b` hard-ROM with system
+    SmartisaxShell `0.7.18 (69)` at `/system/priv-app/SmartisaxShell`.
+  - The original half-height Dock failure was tied to full quick-toggle subtree
+    replacement during asynchronous Wi-Fi/Bluetooth transitions, combined with
+    a blurred composited scroll surface and mismatched JS/CSS half-height
+    geometry. Bluetooth enable on the affected build reproduced a visually
+    blank Dock in 10/10 half-height attempts even though DOM hit targets
+    remained alive and there was no crash or ANR.
+
+Repair and offline validation:
+
+  - Quick-toggle elements are now created once and updated in place. Targeted
+    Wi-Fi/Bluetooth state settlement polls every 250 ms for at most eight
+    attempts, without rebuilding the Dock content while Android reports an
+    intermediate state.
+  - Dock surfaces are opaque and non-blurred in base, dragging, half, and
+    expanded states. JavaScript and CSS now both use a 68% half-height capped
+    at 620 px.
+  - New source contracts cover stable quick-toggle nodes, bounded async
+    settlement, non-blurred opaque Dock states, and matching height geometry.
+    The contracts failed against the old implementation before the repair and
+    passed after it.
+  - Exact validation commands:
+
+    ```bash
+    python3 tools/r2-agent0-offline-tests.py --self-test
+    python3 tools/r2-agent0-offline-tests.py
+    tools/r2-build-smartisax-shell.sh
+    apksigner verify --verbose --print-certs hard-rom/build/apk/SmartisaxShell.apk
+    zipalign -c -P 16 -v 4 hard-rom/build/apk/SmartisaxShell.apk
+    unzip -t hard-rom/build/apk/SmartisaxShell.apk
+    git diff --check
+    ```
+
+  - APK path:
+    `hard-rom/build/apk/SmartisaxShell.apk`; SHA-256
+    `52438ded99ca1dc0f11fd88c60dd045828de3a3c34358dceaf3a9935c52fc8f1`;
+    signer SHA-256
+    `78d0cf96562b267e3498594278a9db14bdaa6d8e0b381a996f3b5729008af060`.
+    Signature, alignment, ZIP integrity, source-contract self-tests, and the
+    full Agent0 offline suite passed. The build emitted only existing Java 8
+    and deprecated-API warnings.
+
+Live deployment and acceptance:
+
+  - With explicit user authorization to repair and test, the candidate was
+    installed to device `REDACTED_DEVICE_SERIAL` with
+    `adb -s REDACTED_DEVICE_SERIAL install -r hard-rom/build/apk/SmartisaxShell.apk`. The
+    device disallowed incremental install, ADB fell back to streamed install,
+    and returned `Success`. Only `com.smartisax.browser` was force-stopped and
+    its `ShellActivity` restarted.
+  - The active package became the `/data/app` update `0.7.19 (70)`; the
+    physical `/system` fallback remains `0.7.18 (69)`. No fastboot command,
+    ROM flash, phone reboot, partition erase, uninstall, or data cleanup was
+    performed.
+  - Half-height Bluetooth on/off: 10 cycles, 20 actions, 40 screenshots, 0
+    blank. Every enable capture at 500 ms was genuinely still
+    `BLE_TURNING_ON`, and every transition settled to the expected state.
+  - Expanded-to-half height transition followed immediately by asynchronous
+    Bluetooth enable: 10 cycles, 30 screenshots, 0 blank.
+  - Half-height Wi-Fi off/on: 5 cycles, 10 actions, 15 screenshots, 0 blank.
+    Across all three sets, 85/85 Dock frames remained nonblank; measured dark
+    pixels in the Dock ROI ranged from 36,794 to 42,694, versus zero in the
+    captured blank failure.
+  - Target logcat contains no fatal exception, ANR, activity-manager crash/ANR,
+    or WebView renderer-gone record. Shell host PID 23610 survived the complete
+    stress run. Instrumented `gfxinfo` recorded p50/p90/p95/p99 CPU frame times
+    of 20/36/42/53 ms, one 150 ms frame, and no frame at 200 ms or above; its
+    high aggregate jank percentage is diagnostic-only because screenshots,
+    UIAutomator dumps, and service polling ran continuously.
+
+Final state, evidence, and rollback:
+
+  - Final state was restored to slot `_b`, `sys.boot_completed=1`, Wi-Fi on,
+    Bluetooth off, automatic rotation off, automatic brightness on at 157
+    (`0.6156863`), eye protection off, no keyguard, and SmartisaxShell in the
+    foreground. The active repair update `0.7.19 (70)` is intentionally left
+    installed.
+  - Full report and raw evidence:
+    `hard-rom/inspect/dock-compositor-fix-live-20260721-181802/report.md`.
+  - Rollback remains the currently accepted physical hard-ROM and its system
+    SmartisaxShell `0.7.18 (69)`. Removing the `/data/app` update to expose that
+    fallback requires separate authorization and was not performed. Integrating
+    this repair into a new `super` image and flashing it is likewise a separate
+    gated experiment requiring exact confirmation.

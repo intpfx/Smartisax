@@ -722,6 +722,71 @@ def has_action_busy_drag_deferral(shell_ts: str) -> bool:
     return has_leading_busy_drag_defer_guard(function_body(shell_ts, "runAction"))
 
 
+def has_stable_quick_toggle_dom(shell_ts: str) -> bool:
+    """Require status refreshes to patch the existing quick-toggle subtree."""
+    masked = code_mask(shell_ts)
+    render = function_body(shell_ts, "renderQuickToggles")
+    ensure = function_body(shell_ts, "ensureQuickToggleView")
+    if not render or not ensure or "quickToggles.replaceChildren" in masked:
+        return False
+    compact_ensure = compact_code(ensure)
+    compact_render = compact_code(render)
+    guarded_singleton = (
+        "if(quickToggleView){returnquickToggleView;}" in compact_ensure
+        and "quickToggleView=view;" in compact_ensure
+        and "returnview;" in compact_ensure
+    )
+    built_once = (
+        'document.createElement("button")' in ensure
+        and "quickToggles.append(" in ensure
+        and 'document.createElement("button")' not in render
+    )
+    patched_in_place = all(
+        marker in compact_render
+        for marker in (
+            "constview=ensureQuickToggleView();",
+            "view.buttons.get(definition.key)",
+            "button.disabled=",
+            "nodes.state.textContent=quickToggleStateLabel(item);",
+        )
+    ) and 'button.classList.toggle("is-on"' in render
+    return guarded_singleton and built_once and patched_in_place
+
+
+def has_quick_toggle_settle_refresh(shell_ts: str) -> bool:
+    """Require async switches to settle through a targeted, bounded refresh."""
+    refresh = compact_code(function_body(shell_ts, "refreshQuickToggleStatus"))
+    action = compact_code(function_body(shell_ts, "runQuickToggleAction"))
+    settle = compact_code(function_body(shell_ts, "scheduleQuickToggleSettleRefresh"))
+    busy = compact_code(function_body(shell_ts, "setBusy"))
+    return all(
+        (
+            "constQUICK_TOGGLE_SETTLE_DELAY_MS=" in compact_code(shell_ts),
+            "constQUICK_TOGGLE_SETTLE_MAX_ATTEMPTS=" in compact_code(shell_ts),
+            "letquickTogglePendingKey:string|null=null;" in compact_code(shell_ts),
+            "if(quickTogglePendingKey!==null){return;}" in refresh,
+            "quickTogglePendingKey=key;" in action,
+            "scheduleQuickToggleSettleRefresh(key,expectedEnabled);" in action,
+            "native.getQuickToggleStatus.bind(native)" in settle,
+            "attempt+1>=QUICK_TOGGLE_SETTLE_MAX_ATTEMPTS" in settle,
+            "scheduleQuickToggleSettleRefresh(key,expectedEnabled,attempt+1);" in settle,
+            "quickTogglePendingKey===quickKey" in busy,
+        )
+    )
+
+
+def has_matching_half_dock_height(shell_ts: str, shell_css: str) -> bool:
+    """Keep drag snap math aligned with the declarative half-height CSS."""
+    compact_ts = compact_code(shell_ts)
+    half_rules = css_rules(shell_css, '.map-home[data-dock-snap="half"]')
+    return (
+        "constDOCK_HALF_VIEWPORT_RATIO=0.68;" in compact_ts
+        and "constDOCK_HALF_MAX_PX=620;" in compact_ts
+        and "half:Math.min(Math.round(viewport*DOCK_HALF_VIEWPORT_RATIO),DOCK_HALF_MAX_PX)" in compact_ts
+        and any(css_declarations(rule).get("--dock-height") == "min(68dvh, 620px)" for rule in half_rules)
+    )
+
+
 def has_flush_pending_status_refresh(shell_ts: str) -> bool:
     body = function_body(shell_ts, "flushPendingStatusRefresh")
     if not body:
@@ -1324,6 +1389,7 @@ def has_raf_drag_batching(shell_ts: str) -> bool:
 
 def has_dock_css_contract(shell_css: str) -> bool:
     states = (
+        ".tool-dock",
         ".map-home.is-dragging .tool-dock",
         '.map-home[data-dock-snap="expanded"] .tool-dock',
     )
@@ -1931,8 +1997,11 @@ def run_contract_helper_self_tests() -> None:
 @media (max-width: 360px) { .other { grid-template-columns: minmax(0, 1fr) max-content; } }
 """
     css_good = """
+.tool-dock { backdrop-filter: none; }
 .map-home.is-dragging .tool-dock { backdrop-filter: none; }
 .map-home[data-dock-snap="expanded"] .tool-dock { backdrop-filter: none; }
+:root[data-theme="light"] .tool-dock { background-color: #f7f7f7; }
+:root[data-theme="dark"] .tool-dock { background-color: #171a19; }
 :root[data-theme="light"] .map-home.is-dragging .tool-dock,
 :root[data-theme="light"] .map-home[data-dock-snap="expanded"] .tool-dock { background-color: #f7f7f7; }
 :root[data-theme="dark"] .map-home.is-dragging .tool-dock,
@@ -2238,7 +2307,22 @@ def main() -> None:
     )
     collect_contract_failure(
         has_dock_css_contract(shell_css),
-        "non-blurred Dock drag and expanded surfaces",
+        "opaque non-blurred Dock surfaces in every snap state",
+        contract_failures,
+    )
+    collect_contract_failure(
+        has_stable_quick_toggle_dom(shell_ts),
+        "stable in-place quick-toggle DOM updates",
+        contract_failures,
+    )
+    collect_contract_failure(
+        has_quick_toggle_settle_refresh(shell_ts),
+        "targeted bounded settling for asynchronous quick toggles",
+        contract_failures,
+    )
+    collect_contract_failure(
+        has_matching_half_dock_height(shell_ts, shell_css),
+        "matching JavaScript and CSS half-height Dock geometry",
         contract_failures,
     )
     collect_contract_failure(

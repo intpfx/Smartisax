@@ -34,6 +34,10 @@
   var LIFECYCLE_REFRESH_DEBOUNCE_MS = 250;
   var AGENT_POLL_INTERVAL_MS = 1000;
   var PORTAL_POLL_INTERVAL_MS = 2000;
+  var QUICK_TOGGLE_SETTLE_DELAY_MS = 250;
+  var QUICK_TOGGLE_SETTLE_MAX_ATTEMPTS = 8;
+  var DOCK_HALF_VIEWPORT_RATIO = 0.68;
+  var DOCK_HALF_MAX_PX = 620;
   var QUICK_TOGGLE_DEFS = [
     { key: "wifi", labelKey: "quick.wifi", symbol: "Wi" },
     { key: "mobileData", labelKey: "quick.mobileData", symbol: "4G" },
@@ -351,6 +355,9 @@
   var agentPollId = null;
   var portalPollId = null;
   var lifecycleRefreshTimer = null;
+  var quickToggleSettleTimer = null;
+  var quickTogglePendingKey = null;
+  var quickToggleView = null;
   var pendingStatusRefresh = false;
   var agentLastPollAt = 0;
   var portalLastPollAt = 0;
@@ -753,63 +760,91 @@
     agentTranscript.replaceChildren(...items);
   }
   function renderQuickToggles(status) {
-    if (!quickToggles) {
+    const view = ensureQuickToggleView();
+    if (!view) {
       return;
     }
-    const brightness = createBrightnessControl(status.brightness ?? {});
-    const grid = document.createElement("div");
-    grid.className = "quick-toggle-grid";
+    const brightness = status.brightness ?? {};
+    const brightnessMin = brightness.min ?? 1;
+    const brightnessMax = brightness.max ?? 255;
+    const brightnessValue = clamp(Math.round(brightness.level ?? 115), brightnessMin, brightnessMax);
+    view.brightnessLabel.textContent = t("quick.brightness");
+    view.brightnessInput.min = String(brightnessMin);
+    view.brightnessInput.max = String(brightnessMax);
+    view.brightnessInput.value = String(brightnessValue);
+    view.brightnessInput.disabled = isBusy;
+    view.brightnessInput.setAttribute("aria-label", t("quick.brightness"));
+    view.brightnessMode.textContent = brightness.auto ? t("quick.autoBrightness") : t("quick.manual");
     QUICK_TOGGLE_DEFS.forEach((definition) => {
       const item = status.toggles?.find((toggle) => toggle.key === definition.key) ?? { key: definition.key };
+      const nodes = view.buttons.get(definition.key);
+      if (!nodes) {
+        return;
+      }
+      const button = nodes.button;
+      button.classList.toggle("is-on", item.enabled === true && item.momentary !== true);
+      button.classList.toggle("is-unavailable", item.available === false);
+      button.classList.toggle("is-momentary", item.momentary === true);
+      button.disabled = isBusy || quickTogglePendingKey === definition.key || item.available === false;
+      button.setAttribute("aria-pressed", item.enabled === true ? "true" : "false");
+      button.title = [t(definition.labelKey), item.detail, item.error].filter(Boolean).join(" · ");
+      nodes.label.textContent = t(definition.labelKey);
+      nodes.state.textContent = quickToggleStateLabel(item);
+    });
+    view.action.textContent = safeString(status.action || status.error, "");
+    view.action.hidden = view.action.textContent.length === 0;
+  }
+  function ensureQuickToggleView() {
+    if (!quickToggles) {
+      return null;
+    }
+    if (quickToggleView) {
+      return quickToggleView;
+    }
+    const brightness = document.createElement("div");
+    brightness.className = "quick-brightness";
+    const label = document.createElement("div");
+    label.className = "quick-brightness-label";
+    const input = document.createElement("input");
+    input.className = "quick-brightness-slider";
+    input.type = "range";
+    input.addEventListener("change", () => runBrightnessAction(input.value));
+    const badge = document.createElement("div");
+    badge.className = "quick-brightness-mode";
+    brightness.append(label, input, badge);
+    const grid = document.createElement("div");
+    grid.className = "quick-toggle-grid";
+    const buttons = new Map;
+    QUICK_TOGGLE_DEFS.forEach((definition) => {
       const button = document.createElement("button");
       button.className = "quick-toggle-button";
       button.type = "button";
       button.dataset.quickToggle = definition.key;
-      button.classList.toggle("is-on", item.enabled === true && item.momentary !== true);
-      button.classList.toggle("is-unavailable", item.available === false);
-      button.classList.toggle("is-momentary", item.momentary === true);
-      button.disabled = isBusy || item.available === false;
-      button.setAttribute("aria-pressed", item.enabled === true ? "true" : "false");
-      button.title = [t(definition.labelKey), item.detail, item.error].filter(Boolean).join(" · ");
       const symbol = document.createElement("span");
       symbol.className = "quick-toggle-symbol";
       symbol.textContent = definition.symbol;
-      const label = document.createElement("span");
-      label.className = "quick-toggle-label";
-      label.textContent = t(definition.labelKey);
+      const buttonLabel = document.createElement("span");
+      buttonLabel.className = "quick-toggle-label";
       const state = document.createElement("span");
       state.className = "quick-toggle-state";
-      state.textContent = quickToggleStateLabel(item);
-      button.append(symbol, label, state);
+      button.append(symbol, buttonLabel, state);
       button.addEventListener("click", () => runQuickToggleAction(definition.key));
       grid.append(button);
+      buttons.set(definition.key, { button, label: buttonLabel, state });
     });
     const action = document.createElement("div");
     action.className = "quick-toggle-action";
-    action.textContent = safeString(status.action || status.error, "");
-    action.hidden = action.textContent.length === 0;
-    quickToggles.replaceChildren(brightness, grid, action);
-  }
-  function createBrightnessControl(status) {
-    const wrapper = document.createElement("div");
-    wrapper.className = "quick-brightness";
-    const label = document.createElement("div");
-    label.className = "quick-brightness-label";
-    label.textContent = t("quick.brightness");
-    const value = clamp(Math.round(status.level ?? 115), status.min ?? 1, status.max ?? 255);
-    const input = document.createElement("input");
-    input.className = "quick-brightness-slider";
-    input.type = "range";
-    input.min = String(status.min ?? 1);
-    input.max = String(status.max ?? 255);
-    input.value = String(value);
-    input.setAttribute("aria-label", t("quick.brightness"));
-    input.addEventListener("change", () => runBrightnessAction(input.value));
-    const badge = document.createElement("div");
-    badge.className = "quick-brightness-mode";
-    badge.textContent = status.auto ? t("quick.autoBrightness") : t("quick.manual");
-    wrapper.append(label, input, badge);
-    return wrapper;
+    action.hidden = true;
+    const view = {
+      brightnessLabel: label,
+      brightnessInput: input,
+      brightnessMode: badge,
+      buttons,
+      action
+    };
+    quickToggles.append(brightness, grid, action);
+    quickToggleView = view;
+    return view;
   }
   function quickToggleStateLabel(item) {
     if (item.available === false) {
@@ -828,7 +863,7 @@
       { key: t("settings.readout.language"), value: createLanguageControl(), control: true },
       { key: t("settings.readout.theme"), value: createThemeControl(), control: true },
       { key: t("readout.adb"), value: createWirelessAdbSettingsBlock(), block: true },
-      { key: t("settings.readout.version"), value: "0.7.18 / 69" }
+      { key: t("settings.readout.version"), value: "0.7.19 / 70" }
     ]);
     updateSettingsControls();
   }
@@ -879,6 +914,9 @@
   function refreshQuickToggleStatus() {
     if (isBusy || isDockDragging()) {
       pendingStatusRefresh = true;
+      return;
+    }
+    if (quickTogglePendingKey !== null) {
       return;
     }
     const nextQuick = callNative(native.getQuickToggleStatus.bind(native), parseQuickToggleStatus, {});
@@ -1039,7 +1077,7 @@
       }
       const quickKey = button.dataset.quickToggle;
       const quickStatus = quickToggleStatus.toggles?.find((toggle) => toggle.key === quickKey);
-      button.disabled = quickStatus?.available === false;
+      button.disabled = quickStatus?.available === false || quickTogglePendingKey === quickKey;
     });
   }
   function setPanel(panel) {
@@ -1062,7 +1100,7 @@
     const max = Math.max(collapsed, viewport);
     return {
       collapsed,
-      half: Math.min(Math.round(viewport * 0.52), 440),
+      half: Math.min(Math.round(viewport * DOCK_HALF_VIEWPORT_RATIO), DOCK_HALF_MAX_PX),
       expanded: max
     };
   }
@@ -1761,9 +1799,59 @@
     });
   }
   function runQuickToggleAction(key) {
+    if (isBusy || isDockDragging()) {
+      pendingStatusRefresh = true;
+      return;
+    }
+    const previousItem = quickToggleStatus.toggles?.find((toggle) => toggle.key === key);
+    const expectedEnabled = previousItem?.momentary !== true && typeof previousItem?.enabled === "boolean" ? !previousItem.enabled : null;
+    clearQuickToggleSettleTimer();
+    quickTogglePendingKey = key;
+    renderQuickToggleStatus();
     runAction(() => {
       quickToggleStatus = callNative(() => native.toggleQuickControl(key), parseQuickToggleStatus, {});
     });
+    if (expectedEnabled === null) {
+      quickTogglePendingKey = null;
+      renderQuickToggleStatus();
+      return;
+    }
+    scheduleQuickToggleSettleRefresh(key, expectedEnabled);
+  }
+  function clearQuickToggleSettleTimer() {
+    if (quickToggleSettleTimer !== null) {
+      window.clearTimeout(quickToggleSettleTimer);
+      quickToggleSettleTimer = null;
+    }
+  }
+  function scheduleQuickToggleSettleRefresh(key, expectedEnabled, attempt = 0) {
+    clearQuickToggleSettleTimer();
+    quickToggleSettleTimer = window.setTimeout(() => {
+      quickToggleSettleTimer = null;
+      if (document.hidden) {
+        quickTogglePendingKey = null;
+        pendingStatusRefresh = true;
+        renderQuickToggleStatus();
+        return;
+      }
+      if (isBusy || isDockDragging()) {
+        scheduleQuickToggleSettleRefresh(key, expectedEnabled, attempt);
+        return;
+      }
+      const nextQuick = callNative(native.getQuickToggleStatus.bind(native), parseQuickToggleStatus, {});
+      if (statusChanged(quickToggleStatus, nextQuick)) {
+        quickToggleStatus = nextQuick;
+        renderQuickToggleStatus();
+      }
+      const settledItem = nextQuick.toggles?.find((toggle) => toggle.key === key);
+      if (settledItem?.enabled === expectedEnabled || attempt + 1 >= QUICK_TOGGLE_SETTLE_MAX_ATTEMPTS) {
+        quickTogglePendingKey = null;
+        renderQuickToggleStatus();
+        scheduleStatusRefresh();
+        return;
+      }
+      scheduleQuickToggleSettleRefresh(key, expectedEnabled, attempt + 1);
+    }, QUICK_TOGGLE_SETTLE_DELAY_MS);
   }
   function runBrightnessAction(value) {
     runAction(() => {

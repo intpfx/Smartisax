@@ -157,9 +157,9 @@ p {
   max-height: calc(100dvh - 18px - var(--safe-top) - var(--safe-bottom));
   border: 1px solid rgba(255, 255, 255, 0.62);
   border-radius: 22px;
-  background: var(--paper);
+  background: #f7f9f6;
   box-shadow: var(--shadow-strong);
-  backdrop-filter: blur(24px) saturate(1.35);
+  backdrop-filter: none;
   overflow: hidden;
   transition:
     height 180ms ease,
@@ -168,6 +168,10 @@ p {
     left 180ms ease,
     border-radius 180ms ease,
     transform 180ms ease;
+}
+
+:root[data-theme="light"] .tool-dock {
+  background-color: #f7f9f6;
 }
 
 .map-home[data-dock-snap="collapsed"] {
@@ -1031,6 +1035,7 @@ p {
 }
 
 :root[data-theme="dark"] .tool-dock {
+  background-color: #111816;
   border-color: rgba(255, 255, 255, 0.16);
 }
 
