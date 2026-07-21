@@ -86,6 +86,7 @@ class SmartisaxCompiledManifestRegressionTest(unittest.TestCase):
             application.find("provider").attrib,
             {
                 ANDROID + "name": "androidx.startup.InitializationProvider",
+                TOOLS + "ignore": "MissingClass",
                 TOOLS + "node": "remove",
             },
         )
@@ -93,6 +94,7 @@ class SmartisaxCompiledManifestRegressionTest(unittest.TestCase):
             application.find("receiver").attrib,
             {
                 ANDROID + "name": "androidx.profileinstaller.ProfileInstallReceiver",
+                TOOLS + "ignore": "MissingClass",
                 TOOLS + "node": "remove",
             },
         )
