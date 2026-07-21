@@ -1,6 +1,7 @@
 import importlib.util
 import json
 import pathlib
+import re
 import unittest
 import xml.etree.ElementTree as ET
 
@@ -8,6 +9,8 @@ import xml.etree.ElementTree as ET
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "tools/r2-smartisax-kotlin-migration-baseline.py"
 ANDROID = "{http://schemas.android.com/apk/res/android}"
+GRADLE_VERIFICATION = "{https://schema.gradle.org/dependency-verification}"
+PRERELEASE = re.compile(r"(?:^|[._-])(alpha|beta|rc|snapshot)(?:[._-]?\d*)?(?:$|[._-])", re.I)
 
 
 def load_module():
@@ -67,6 +70,7 @@ fi'''
             'applicationId = "com.smartisax.browser"', 'java.srcDirs("src")',
             'kotlin.srcDir("src")', 'assets.srcDirs("assets")',
             "webrtc-sdk-android-125.6422.07.aar", "generateShellAssets",
+            'baseline = file("lint-baseline.xml")',
         ):
             self.assertIn(expected, build)
         sdk = manifest.find("uses-sdk")
@@ -74,4 +78,51 @@ fi'''
         self.assertEqual(sdk.attrib[ANDROID + "minSdkVersion"], "30")
         self.assertEqual(sdk.attrib[ANDROID + "targetSdkVersion"], "30")
         self.assertTrue((ROOT / "apps/SmartisaxShell/gradle.lockfile").is_file())
+        self.assertTrue((ROOT / "apps/SmartisaxShell/lint-baseline.xml").is_file())
         self.assertTrue((ROOT / "gradle/verification-metadata.xml").is_file())
+
+    def test_locked_dependencies_have_sha256_verification(self):
+        lock_lines = (ROOT / "apps/SmartisaxShell/gradle.lockfile").read_text("utf-8").splitlines()
+        locked = {
+            line.split("=", 1)[0]
+            for line in lock_lines
+            if line and not line.startswith("#") and not line.startswith("empty=")
+        }
+        self.assertTrue(locked)
+
+        metadata = ET.parse(ROOT / "gradle/verification-metadata.xml").getroot()
+        verified = {}
+        for component in metadata.findall(f".//{GRADLE_VERIFICATION}component"):
+            coordinate = ":".join(component.attrib[key] for key in ("group", "name", "version"))
+            checksums = [
+                sha.attrib.get("value", "")
+                for sha in component.findall(f".//{GRADLE_VERIFICATION}sha256")
+            ]
+            self.assertTrue(checksums, f"missing SHA-256 verification for {coordinate}")
+            for checksum in checksums:
+                self.assertRegex(checksum, r"\A[0-9a-f]{64}\Z", coordinate)
+            verified[coordinate] = checksums
+
+        missing_verification = sorted(locked - verified.keys())
+        self.assertEqual(missing_verification, [])
+
+    def test_resolved_dependencies_are_stable(self):
+        lock_lines = (ROOT / "apps/SmartisaxShell/gradle.lockfile").read_text("utf-8").splitlines()
+        locked = {
+            line.split("=", 1)[0]
+            for line in lock_lines
+            if line and not line.startswith("#") and not line.startswith("empty=")
+        }
+        metadata = ET.parse(ROOT / "gradle/verification-metadata.xml").getroot()
+        verified = {
+            ":".join(component.attrib[key] for key in ("group", "name", "version"))
+            for component in metadata.findall(f".//{GRADLE_VERIFICATION}component")
+        }
+
+        unstable = sorted(
+            coordinate
+            for coordinate in locked | verified
+            if "+" in coordinate.rsplit(":", 1)[-1]
+            or PRERELEASE.search(coordinate.rsplit(":", 1)[-1])
+        )
+        self.assertEqual(unstable, [])

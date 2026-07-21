@@ -55,7 +55,7 @@ android {
     buildFeatures { buildConfig = false; viewBinding = true }
     packaging { jniLibs.useLegacyPackaging = false }
     testOptions { unitTests.isIncludeAndroidResources = true }
-    lint { checkReleaseBuilds = false }
+    lint { baseline = file("lint-baseline.xml") }
 }
 
 kotlin {
@@ -90,6 +90,11 @@ tasks.named("preBuild").configure { dependsOn(generateShellAssets) }
 dependencies {
     implementation(files(rootProject.file(
         "third_party/webrtc-sdk/android/125.6422.07/webrtc-sdk-android-125.6422.07.aar")))
+    constraints {
+        implementation("androidx.viewpager2:viewpager2:1.1.0") {
+            because("the application runtime must not resolve prerelease dependencies")
+        }
+    }
     implementation(libs.material)
     implementation(libs.appcompat)
     implementation(libs.core.ktx)
