@@ -1,9 +1,12 @@
 import importlib.util
+import os
 import pathlib
 import re
+import subprocess
 import tempfile
 import unittest
 import zipfile
+from unittest import mock
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -30,10 +33,19 @@ REQUIRED_REPO_PATHS = {
     "settings.gradle.kts",
     "third_party/webrtc-sdk/android/125.6422.07/webrtc-sdk-android-125.6422.07.aar",
     "tools/r2-build-smartisax-shell-gradle.sh",
+    "tools/r2-compare-smartisax-manifests.py",
     "tools/r2-generate-smartisax-build-manifest.py",
     "tools/r2-verify-smartisax-apk.py",
 }
 REQUIRED_TOOLS = {"aapt2", "apksigner", "bun", "jdk-java", "zipalign"}
+APKSIGNER = ROOT / "third_party/android-build-tools/build-tools_r35.0.1_macosx/android-15/apksigner"
+TOOLS = {
+    "aapt2": ROOT / "third_party/android-build-tools/build-tools_r35.0.1_macosx/android-15/aapt2",
+    "apksigner": APKSIGNER,
+    "bun": pathlib.Path("/opt/homebrew/bin/bun"),
+    "jdk-java": pathlib.Path("/opt/homebrew/opt/openjdk@21/bin/java"),
+    "zipalign": ROOT / "third_party/android-build-tools/build-tools_r35.0.1_macosx/android-15/zipalign",
+}
 
 
 def load_generator():
@@ -93,6 +105,14 @@ class SmartisaxCanonicalBuildManifestContractTest(unittest.TestCase):
             with self.subTest(key=key):
                 self.assertRegex(value, SHA256)
 
+    def test_canonical_apk_passes_every_required_sdk_signing_gate(self):
+        module = load_generator()
+        schemes, digest = module.verify_apk_signing_contract(
+            APK, APKSIGNER, TOOLS["jdk-java"]
+        )
+        self.assertEqual(schemes, ("v1", "v2", "v3"))
+        self.assertRegex(digest, SHA256)
+
 
 class SmartisaxBuildManifestGeneratorTest(unittest.TestCase):
     def test_fails_closed_on_missing_required_repo_input(self):
@@ -122,6 +142,93 @@ class SmartisaxBuildManifestGeneratorTest(unittest.TestCase):
             with self.subTest(output=output):
                 with self.assertRaisesRegex(ValueError, "signer certificate SHA-256"):
                     module.parse_signer_certificate_sha256(output)
+
+    def test_signing_evidence_parser_is_strict_for_each_sdk_gate(self):
+        module = load_generator()
+        digest_line = "Signer #1 certificate SHA-256 digest: " + "ab" * 32
+
+        def evidence(required: str) -> str:
+            states = {"v1": "false", "v2": "false", "v3": "false"}
+            states[required] = "true"
+            return "\n".join((
+                "Verifies",
+                f"Verified using v1 scheme (JAR signing): {states['v1']}",
+                f"Verified using v2 scheme (APK Signature Scheme v2): {states['v2']}",
+                f"Verified using v3 scheme (APK Signature Scheme v3): {states['v3']}",
+                "Verified using v3.1 scheme (APK Signature Scheme v3.1): false",
+                "Verified using v4 scheme (APK Signature Scheme v4): false",
+                "Number of signers: 1",
+                digest_line,
+            ))
+
+        for sdk, required in ((23, "v1"), (24, "v2"), (27, "v2"),
+                              (28, "v3"), (30, "v3"), (35, "v3")):
+            with self.subTest(sdk=sdk):
+                self.assertEqual(
+                    module.parse_apksigner_verification(evidence(required), sdk, required),
+                    "ab" * 32,
+                )
+
+        valid = evidence("v2")
+        invalid_outputs = {
+            "missing": valid.replace("Verified using v2 scheme (APK Signature Scheme v2): true\n", ""),
+            "false": valid.replace(
+                "Verified using v2 scheme (APK Signature Scheme v2): true",
+                "Verified using v2 scheme (APK Signature Scheme v2): false",
+            ),
+            "duplicate": valid + "\nVerified using v2 scheme (APK Signature Scheme v2): true",
+            "malformed": valid.replace(
+                "Verified using v2 scheme (APK Signature Scheme v2): true",
+                "Verified using v2 scheme (APK Signature Scheme v2): maybe",
+            ),
+            "unexpected": valid.replace(
+                "Verified using v1 scheme (JAR signing): false",
+                "Verified using v1 scheme (JAR signing): true",
+            ),
+        }
+        for label, output in invalid_outputs.items():
+            with self.subTest(label=label):
+                with self.assertRaisesRegex(ValueError, "signing evidence"):
+                    module.parse_apksigner_verification(output, 24, "v2")
+
+    def test_real_v3_only_apk_is_rejected_instead_of_claiming_all_schemes(self):
+        module = load_generator()
+        password = "smartisax-fixture-only"
+        with tempfile.TemporaryDirectory() as directory:
+            temporary = pathlib.Path(directory)
+            keystore = temporary / "fixture.jks"
+            v3_only = temporary / "v3-only.apk"
+            subprocess.run(
+                [
+                    "/opt/homebrew/opt/openjdk@21/bin/keytool", "-genkeypair",
+                    "-keystore", str(keystore), "-storepass", password,
+                    "-keypass", password, "-alias", "fixture", "-keyalg", "RSA",
+                    "-keysize", "2048", "-validity", "2", "-dname", "CN=Fixture",
+                    "-noprompt",
+                ],
+                check=True,
+                capture_output=True,
+                text=True,
+                env={**os.environ, "JAVA_HOME": "/opt/homebrew/opt/openjdk@21"},
+            )
+            subprocess.run(
+                [
+                    str(APKSIGNER), "sign", "--ks", str(keystore),
+                    "--ks-key-alias", "fixture", "--ks-pass", "pass:" + password,
+                    "--key-pass", "pass:" + password,
+                    "--v1-signing-enabled", "false", "--v2-signing-enabled", "false",
+                    "--v3-signing-enabled", "true", "--v4-signing-enabled", "false",
+                    "--min-sdk-version", "28", "--out", str(v3_only), str(APK),
+                ],
+                check=True,
+                capture_output=True,
+                text=True,
+                env={**os.environ, "JAVA_HOME": "/opt/homebrew/opt/openjdk@21"},
+            )
+            self.assertTrue(v3_only.is_file())
+            with mock.patch.dict(os.environ, {"JAVA_HOME": "/opt/homebrew/opt/openjdk@21"}):
+                with self.assertRaisesRegex(ValueError, "SDK 23 signing verification failed"):
+                    module.generate_manifest(ROOT, v3_only, TOOLS)
 
 
 if __name__ == "__main__":

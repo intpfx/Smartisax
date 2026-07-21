@@ -9,6 +9,7 @@ import re
 import subprocess
 import tempfile
 import zipfile
+from typing import Optional
 
 
 SHA256_RE = re.compile(r"\A[0-9a-f]{64}\Z")
@@ -17,6 +18,12 @@ SIGNER_RE = re.compile(
     r"^Signer #\d+ certificate SHA-256 digest:\s*([0-9a-fA-F]{64})\s*$",
     re.MULTILINE,
 )
+SIGNING_SCHEME_RE = re.compile(
+    r"^Verified using (?P<scheme>v1|v2|v3|v3\.1|v4) scheme "
+    r"\([^)]+\): (?P<verified>true|false)$",
+    re.MULTILINE,
+)
+SIGNER_COUNT_RE = re.compile(r"^Number of signers:\s*(\d+)\s*$", re.MULTILINE)
 GRADLE_RE = re.compile(r"gradle-([0-9]+(?:\.[0-9]+)+)-bin\.zip")
 JDK_RE = re.compile(r'version\s+"([^"]+)"')
 CATALOG_VERSION_RE = re.compile(r'^\s*([A-Za-z0-9_-]+)\s*=\s*"([^"]+)"\s*$', re.MULTILINE)
@@ -40,10 +47,20 @@ REQUIRED_REPO_INPUTS = (
     "settings.gradle.kts",
     "third_party/webrtc-sdk/android/125.6422.07/webrtc-sdk-android-125.6422.07.aar",
     "tools/r2-build-smartisax-shell-gradle.sh",
+    "tools/r2-compare-smartisax-manifests.py",
     "tools/r2-generate-smartisax-build-manifest.py",
     "tools/r2-verify-smartisax-apk.py",
 )
 REQUIRED_TOOLS = ("aapt2", "apksigner", "bun", "jdk-java", "zipalign")
+SIGNING_GATES = (
+    (23, "v1"),
+    (24, "v2"),
+    (27, "v2"),
+    (28, "v3"),
+    (30, "v3"),
+    (35, "v3"),
+)
+SIGNING_SCHEMES = ("v1", "v2", "v3", "v3.1", "v4")
 
 
 def sha256_bytes(data: bytes) -> str:
@@ -106,14 +123,101 @@ def parse_signer_certificate_sha256(output: str) -> str:
     return digest
 
 
-def _command_output(args: list[str], label: str) -> str:
+def parse_apksigner_verification(
+    output: str, sdk: int, required_scheme: str
+) -> str:
+    if output.splitlines().count("Verifies") != 1:
+        raise ValueError(f"invalid SDK {sdk} signing evidence: missing Verifies marker")
+    relevant_lines = [
+        line for line in output.splitlines() if line.startswith("Verified using ")
+    ]
+    parsed = list(SIGNING_SCHEME_RE.finditer(output))
+    if len(parsed) != len(relevant_lines):
+        raise ValueError(f"invalid SDK {sdk} signing evidence: malformed scheme record")
+    states: dict[str, bool] = {}
+    for match in parsed:
+        scheme = match.group("scheme")
+        if scheme in states:
+            raise ValueError(
+                f"invalid SDK {sdk} signing evidence: duplicate {scheme} record"
+            )
+        states[scheme] = match.group("verified") == "true"
+    if set(states) != set(SIGNING_SCHEMES):
+        missing = sorted(set(SIGNING_SCHEMES) - set(states))
+        extra = sorted(set(states) - set(SIGNING_SCHEMES))
+        raise ValueError(
+            f"invalid SDK {sdk} signing evidence: scheme set missing={missing} extra={extra}"
+        )
+    if required_scheme not in {"v1", "v2", "v3"}:
+        raise ValueError(f"invalid SDK {sdk} signing evidence: unsupported required scheme")
+    expected = {scheme: scheme == required_scheme for scheme in SIGNING_SCHEMES}
+    if states != expected:
+        raise ValueError(
+            f"invalid SDK {sdk} signing evidence: expected only {required_scheme}=true, "
+            f"got {states}"
+        )
+    signer_counts = SIGNER_COUNT_RE.findall(output)
+    if signer_counts != ["1"]:
+        raise ValueError(
+            f"invalid SDK {sdk} signing evidence: expected exactly one signer"
+        )
+    try:
+        return parse_signer_certificate_sha256(output)
+    except ValueError as error:
+        raise ValueError(f"invalid SDK {sdk} signing evidence: {error}") from error
+
+
+def _command_output(
+    args: list[str], label: str, *, environment: Optional[dict[str, str]] = None
+) -> str:
     try:
         return subprocess.check_output(
-            args, text=True, stderr=subprocess.STDOUT
+            args, text=True, stderr=subprocess.STDOUT, env=environment
         )
     except (OSError, subprocess.CalledProcessError) as error:
         output = getattr(error, "output", "")
         raise ValueError(f"{label} failed: {str(output).strip()}") from error
+
+
+def verify_apk_signing_contract(
+    apk: pathlib.Path, apksigner: pathlib.Path, java: pathlib.Path
+) -> tuple[tuple[str, ...], str]:
+    sha256_file(apk, "APK")
+    if not apksigner.is_file() or not os.access(apksigner, os.X_OK):
+        raise ValueError(f"missing executable apksigner: {apksigner}")
+    if not java.is_file() or not os.access(java, os.X_OK):
+        raise ValueError(f"missing executable JDK Java: {java}")
+    environment = dict(os.environ)
+    environment["JAVA_HOME"] = str(java.resolve().parent.parent)
+    certificate_digest = None
+    verified_schemes = set()
+    for sdk, required_scheme in SIGNING_GATES:
+        output = _command_output(
+            [
+                str(apksigner),
+                "verify",
+                "--verbose",
+                "--print-certs",
+                "--min-sdk-version",
+                str(sdk),
+                "--max-sdk-version",
+                str(sdk),
+                str(apk),
+            ],
+            f"SDK {sdk} signing verification",
+            environment=environment,
+        )
+        digest = parse_apksigner_verification(output, sdk, required_scheme)
+        if certificate_digest is None:
+            certificate_digest = digest
+        elif digest != certificate_digest:
+            raise ValueError(
+                f"SDK {sdk} signing verification returned a different signer certificate"
+            )
+        verified_schemes.add(required_scheme)
+    if verified_schemes != {"v1", "v2", "v3"} or certificate_digest is None:
+        raise ValueError("required signing schemes were not all independently verified")
+    return tuple(sorted(verified_schemes)), certificate_digest
 
 
 def _toolchain_versions(repo: pathlib.Path, java: pathlib.Path) -> dict[str, str]:
@@ -157,25 +261,19 @@ def generate_manifest(
         "manifest.format": "smartisax-shell-build-v1",
         "identity.build-backend": "gradle",
         "identity.signer-alias": "smartisax-apk",
-        "identity.signing-schemes": "v1,v2,v3",
         "sha256.apk": sha256_file(apk, "APK"),
     }
     values.update(hash_apk_entries(apk))
     values.update(hash_repo_inputs(repo))
     for name in REQUIRED_TOOLS:
         values["sha256.tool/" + name] = sha256_file(tools[name].resolve(), f"tool {name}")
-    signer_output = _command_output(
-        [
-            str(tools["apksigner"]),
-            "verify",
-            "--print-certs",
-            "--min-sdk-version",
-            "30",
-            str(apk),
-        ],
-        "APK signer certificate probe",
+    signing_schemes, signer_digest = verify_apk_signing_contract(
+        apk,
+        tools["apksigner"],
+        tools["jdk-java"],
     )
-    values["sha256.signer-certificate"] = parse_signer_certificate_sha256(signer_output)
+    values["identity.signing-schemes"] = ",".join(signing_schemes)
+    values["sha256.signer-certificate"] = signer_digest
     values.update(_toolchain_versions(repo, tools["jdk-java"]))
 
     for key, value in values.items():

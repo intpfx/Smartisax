@@ -2,7 +2,9 @@ import hashlib
 import importlib.util
 import pathlib
 import subprocess
+import tempfile
 import unittest
+import zipfile
 import xml.etree.ElementTree as ET
 
 
@@ -150,6 +152,150 @@ class SmartisaxCompiledManifestRegressionTest(unittest.TestCase):
             module.normalize_manifest_xmltree(baseline, ""),
             module.normalize_manifest_xmltree(changed, ""),
         )
+
+    def test_normalization_detects_changed_value_for_same_resource_symbol(self):
+        module = load_comparator()
+        xmltree = """\
+  E: manifest (line=2)
+    A: package=\"com.smartisax.browser\" (Raw: \"com.smartisax.browser\")
+      E: application (line=3)
+        A: http://schemas.android.com/apk/res/android:label(0x01010001)=@0x7f020000
+"""
+        original = "resource 0x7f020000 string/app_name\n  () \"Smartisax\"\n"
+        changed = "resource 0x7f020000 string/app_name\n  () \"Not Smartisax\"\n"
+        self.assertNotEqual(
+            module.normalize_manifest_xmltree(xmltree, original),
+            module.normalize_manifest_xmltree(xmltree, changed),
+        )
+
+    def test_normalization_detects_changed_configuration_specific_resource_value(self):
+        module = load_comparator()
+        xmltree = """\
+  E: manifest (line=2)
+    A: package=\"com.smartisax.browser\" (Raw: \"com.smartisax.browser\")
+      E: application (line=3)
+        A: http://schemas.android.com/apk/res/android:label(0x01010001)=@0x7f020000
+"""
+        original = """\
+resource 0x7f020000 string/app_name
+  () \"Smartisax\"
+  (zh-rCN) \"锤科\"
+"""
+        changed = original.replace("锤科", "锤子")
+        self.assertNotEqual(
+            module.normalize_manifest_xmltree(xmltree, original),
+            module.normalize_manifest_xmltree(xmltree, changed),
+        )
+
+    def test_normalization_rejects_malformed_attribute_record(self):
+        module = load_comparator()
+        malformed = """\
+  E: manifest (line=2)
+    A: package=\"com.smartisax.browser\" (Raw: \"com.smartisax.browser\")
+    A: this record has no equals sign
+"""
+        with self.assertRaisesRegex(ValueError, "unrecognized.*AAPT2.*A:"):
+            module.normalize_manifest_xmltree(malformed, "")
+
+    def test_normalization_rejects_malformed_element_record(self):
+        module = load_comparator()
+        malformed = """\
+  E: manifest (line=2)
+    A: package=\"com.smartisax.browser\" (Raw: \"com.smartisax.browser\")
+      E: activity (line=3) trailing-garbage
+"""
+        with self.assertRaisesRegex(ValueError, "unrecognized.*AAPT2.*E:"):
+            module.normalize_manifest_xmltree(malformed, "")
+
+    def test_numeric_and_symbolic_resource_references_normalize_recursively(self):
+        module = load_comparator()
+        xmltree = """\
+  E: manifest (line=2)
+    A: package=\"com.smartisax.browser\" (Raw: \"com.smartisax.browser\")
+      E: application (line=3)
+        A: http://schemas.android.com/apk/res/android:theme(0x01010000)=@0x7f030000
+"""
+        numeric = """\
+resource 0x7f020000 string/app_name
+  () \"Smartisax\"
+resource 0x7f030000 style/AppTheme
+  () @0x7f020000
+"""
+        symbolic = numeric.replace("@0x7f020000", "@string/app_name")
+        self.assertEqual(
+            module.normalize_manifest_xmltree(xmltree, numeric),
+            module.normalize_manifest_xmltree(xmltree, symbolic),
+        )
+
+        bare_numeric = numeric.replace("() @0x7f020000", "() parent=0x7f020000")
+        named = numeric.replace("() @0x7f020000", "() parent=@string/app_name")
+        self.assertEqual(
+            module.normalize_manifest_xmltree(xmltree, bare_numeric),
+            module.normalize_manifest_xmltree(xmltree, named),
+        )
+
+    def test_manifest_contract_mutations_remain_unequal(self):
+        module = load_comparator()
+        baseline = """\
+  E: manifest (line=2)
+    A: package=\"com.smartisax.browser\" (Raw: \"com.smartisax.browser\")
+    A: http://schemas.android.com/apk/res/android:versionCode(0x0101021b)=70
+    A: http://schemas.android.com/apk/res/android:versionName(0x0101021c)=\"0.7.19\" (Raw: \"0.7.19\")
+      E: uses-sdk (line=3)
+        A: http://schemas.android.com/apk/res/android:minSdkVersion(0x0101020c)=30
+        A: http://schemas.android.com/apk/res/android:targetSdkVersion(0x01010270)=30
+      E: uses-permission (line=4)
+        A: http://schemas.android.com/apk/res/android:name(0x01010003)=\"android.permission.INTERNET\" (Raw: \"android.permission.INTERNET\")
+      E: uses-feature (line=5)
+        A: http://schemas.android.com/apk/res/android:name(0x01010003)=\"android.hardware.camera\" (Raw: \"android.hardware.camera\")
+        A: http://schemas.android.com/apk/res/android:required(0x0101028e)=false
+      E: application (line=6)
+        A: http://schemas.android.com/apk/res/android:enabled(0x0101000e)=true
+          E: service (line=7)
+            A: http://schemas.android.com/apk/res/android:name(0x01010003)=\".DevicePortalService\" (Raw: \".DevicePortalService\")
+            A: http://schemas.android.com/apk/res/android:exported(0x01010010)=false
+              E: intent-filter (line=8)
+                  E: action (line=9)
+                    A: http://schemas.android.com/apk/res/android:name(0x01010003)=\"com.smartisax.PORTAL\" (Raw: \"com.smartisax.PORTAL\")
+              E: meta-data (line=10)
+                A: http://schemas.android.com/apk/res/android:name(0x01010003)=\"mode\" (Raw: \"mode\")
+                A: http://schemas.android.com/apk/res/android:value(0x01010024)=\"safe\" (Raw: \"safe\")
+"""
+        mutations = {
+            "package": ("com.smartisax.browser", "com.smartisax.changed"),
+            "version": ("0.7.19", "0.7.20"),
+            "sdk": ("minSdkVersion(0x0101020c)=30", "minSdkVersion(0x0101020c)=29"),
+            "permission": ("android.permission.INTERNET", "android.permission.CAMERA"),
+            "feature": ("android.hardware.camera", "android.hardware.location"),
+            "application": ("enabled(0x0101000e)=true", "enabled(0x0101000e)=false"),
+            "component": (".DevicePortalService", ".OtherService"),
+            "exported": ("exported(0x01010010)=false", "exported(0x01010010)=true"),
+            "filter": ("com.smartisax.PORTAL", "com.smartisax.CHANGED"),
+            "metadata": ('\"safe\"', '\"unsafe\"'),
+        }
+        normalized = module.normalize_manifest_xmltree(baseline, "")
+        for label, (old, new) in mutations.items():
+            with self.subTest(label=label):
+                changed = baseline.replace(old, new)
+                self.assertNotEqual(
+                    normalized,
+                    module.normalize_manifest_xmltree(changed, ""),
+                )
+
+    def test_packaged_xml_content_change_is_not_hidden_by_resource_symbol(self):
+        module = load_comparator()
+        with tempfile.TemporaryDirectory() as directory:
+            mutated_apk = pathlib.Path(directory) / "mutated.apk"
+            target = "res/drawable/ic_smartisax_browser.xml"
+            with zipfile.ZipFile(LEGACY_APK) as source, zipfile.ZipFile(mutated_apk, "w") as output:
+                for entry in source.infolist():
+                    data = source.read(entry.filename)
+                    if entry.filename == target:
+                        self.assertIn(b"M31,27", data)
+                        data = data.replace(b"M31,27", b"M32,27", 1)
+                    output.writestr(entry, data)
+            with self.assertRaisesRegex(ValueError, "compiled manifest semantics differ"):
+                module.compare_apks(LEGACY_APK, mutated_apk, AAPT2)
 
     def test_legacy_manifest_source_bytes_are_unchanged(self):
         self.assertEqual(
