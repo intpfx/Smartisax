@@ -11,6 +11,18 @@ SCRIPT = ROOT / "tools/r2-smartisax-kotlin-migration-baseline.py"
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 GRADLE_VERIFICATION = "{https://schema.gradle.org/dependency-verification}"
 PRERELEASE = re.compile(r"(?:^|[._-])(alpha|beta|rc|snapshot)(?:[._-]?\d*)?(?:$|[._-])", re.I)
+# Resolved from AGP 8.13.2: Jetifier is on the plugin buildEnvironment path;
+# every UTP coordinate below is locked only to `_internal-unified-test-platform-*`.
+AGP_8_13_2_INTERNAL_PRERELEASES = {
+    "com.android.tools.build.jetifier:jetifier-core:1.0.0-beta10",
+    "com.android.tools.build.jetifier:jetifier-processor:1.0.0-beta10",
+    "com.google.testing.platform:android-device-provider-local:0.0.9-alpha03",
+    "com.google.testing.platform:android-driver-instrumentation:0.0.9-alpha03",
+    "com.google.testing.platform:android-test-plugin:0.0.9-alpha03",
+    "com.google.testing.platform:core-proto:0.0.9-alpha03",
+    "com.google.testing.platform:core:0.0.9-alpha03",
+    "com.google.testing.platform:launcher:0.0.9-alpha03",
+}
 
 
 def load_module():
@@ -71,6 +83,7 @@ fi'''
             'kotlin.srcDir("src")', 'assets.srcDirs("assets")',
             "webrtc-sdk-android-125.6422.07.aar", "generateShellAssets",
             'baseline = file("lint-baseline.xml")',
+            "jniLibs.useLegacyPackaging = true",
         ):
             self.assertIn(expected, build)
         sdk = manifest.find("uses-sdk")
@@ -106,23 +119,60 @@ fi'''
         missing_verification = sorted(locked - verified.keys())
         self.assertEqual(missing_verification, [])
 
-    def test_resolved_dependencies_are_stable(self):
+    def test_resolved_dependencies_allow_only_agp_internal_prereleases(self):
         lock_lines = (ROOT / "apps/SmartisaxShell/gradle.lockfile").read_text("utf-8").splitlines()
-        locked = {
-            line.split("=", 1)[0]
+        locked_configurations = {
+            line.split("=", 1)[0]: line.split("=", 1)[1].split(",")
             for line in lock_lines
             if line and not line.startswith("#") and not line.startswith("empty=")
         }
+        locked = set(locked_configurations)
         metadata = ET.parse(ROOT / "gradle/verification-metadata.xml").getroot()
         verified = {
             ":".join(component.attrib[key] for key in ("group", "name", "version"))
             for component in metadata.findall(f".//{GRADLE_VERIFICATION}component")
         }
 
-        unstable = sorted(
+        unstable = {
             coordinate
             for coordinate in locked | verified
             if "+" in coordinate.rsplit(":", 1)[-1]
             or PRERELEASE.search(coordinate.rsplit(":", 1)[-1])
+        }
+        self.assertEqual(unstable, AGP_8_13_2_INTERNAL_PRERELEASES)
+
+        utp_prereleases = {
+            coordinate
+            for coordinate in AGP_8_13_2_INTERNAL_PRERELEASES
+            if coordinate.startswith("com.google.testing.platform:")
+        }
+        for coordinate in utp_prereleases:
+            self.assertIn(coordinate, locked_configurations)
+            self.assertTrue(all(
+                configuration.startswith("_internal-unified-test-platform-")
+                for configuration in locked_configurations[coordinate]
+            ), coordinate)
+
+        jetifier_prereleases = (
+            AGP_8_13_2_INTERNAL_PRERELEASES - utp_prereleases
         )
-        self.assertEqual(unstable, [])
+        self.assertLessEqual(jetifier_prereleases, verified - locked)
+
+        application_dependencies = {
+            line.split("=", 1)[0]
+            for line in lock_lines
+            if line
+            and not line.startswith("#")
+            and not line.startswith("empty=")
+            and any(
+                not configuration.startswith("_internal-")
+                for configuration in line.split("=", 1)[1].split(",")
+            )
+        }
+        unstable_application_dependencies = sorted(
+            coordinate
+            for coordinate in application_dependencies
+            if "+" in coordinate.rsplit(":", 1)[-1]
+            or PRERELEASE.search(coordinate.rsplit(":", 1)[-1])
+        )
+        self.assertEqual(unstable_application_dependencies, [])

@@ -53,7 +53,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_1_8
     }
     buildFeatures { buildConfig = false; viewBinding = true }
-    packaging { jniLibs.useLegacyPackaging = false }
+    packaging { jniLibs.useLegacyPackaging = true }
     testOptions { unitTests.isIncludeAndroidResources = true }
     lint { baseline = file("lint-baseline.xml") }
 }
