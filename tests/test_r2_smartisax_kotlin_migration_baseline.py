@@ -46,8 +46,8 @@ class SmartisaxKotlinMigrationBaselineTest(unittest.TestCase):
             "package": "com.smartisax.browser", "version_name": "0.7.19",
             "version_code": 70, "min_sdk": 30, "target_sdk": 30,
         })
-        self.assertEqual(baseline["java"]["file_count"], 16)
-        self.assertEqual(baseline["java"]["line_count"], 10315)
+        self.assertEqual(baseline["java"]["file_count"], 15)
+        self.assertEqual(baseline["java"]["line_count"], 10306)
         self.assertEqual(baseline["javascript_interfaces"], [
             "disablePortal", "disablePortalAutoStart", "disableWirelessAdb",
             "enablePortal", "enablePortalAutoStart", "enableWirelessAdb",
@@ -58,6 +58,12 @@ class SmartisaxKotlinMigrationBaselineTest(unittest.TestCase):
         ])
         self.assertIn("apps/SmartisaxShell/assets-src/shell.ts", baseline["sha256"])
         json.dumps(baseline, sort_keys=True)
+
+    def test_first_production_interface_is_kotlin(self):
+        source = ROOT / "apps/SmartisaxShell/src/com/smartisax/browser"
+        self.assertFalse((source / "SmartisaxAgentProvider.java").exists())
+        self.assertTrue((source / "SmartisaxAgentProvider.kt").exists())
+        self.assertEqual(len(list(source.glob("*.java"))), 15)
 
     def test_gradle_toolchain_is_pinned(self):
         launcher = (ROOT / "gradlew").read_text("utf-8")
