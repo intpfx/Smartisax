@@ -175,4 +175,302 @@ class QuickControlsContractTest {
             },
         )
     }
+
+    @Test
+    fun keepsEveryNonMomentaryBackendAndExitCode() {
+        assertEquals("native-settings", QuickControlsContract.BACKEND_NATIVE_SETTINGS)
+        assertEquals("native-wifi", QuickControlsContract.BACKEND_NATIVE_WIFI)
+        assertEquals("native-telephony", QuickControlsContract.BACKEND_NATIVE_TELEPHONY)
+        assertEquals("native-systemui-broadcast", QuickControlsContract.BACKEND_NATIVE_SYSTEMUI_BROADCAST)
+        assertEquals("native-bluetooth", QuickControlsContract.BACKEND_NATIVE_BLUETOOTH)
+        assertEquals("native-settings-service", QuickControlsContract.BACKEND_NATIVE_SETTINGS_SERVICE)
+        assertEquals("native-settings-activity", QuickControlsContract.BACKEND_NATIVE_SETTINGS_ACTIVITY)
+        assertEquals("native-rotation-policy", QuickControlsContract.BACKEND_NATIVE_ROTATION_POLICY)
+        assertEquals("native-power", QuickControlsContract.BACKEND_NATIVE_POWER)
+        assertEquals("native-camera", QuickControlsContract.BACKEND_NATIVE_CAMERA)
+        assertEquals("native-connectivity", QuickControlsContract.BACKEND_NATIVE_CONNECTIVITY)
+        assertEquals("native-activity", QuickControlsContract.BACKEND_NATIVE_ACTIVITY)
+        assertEquals("root", QuickControlsContract.BACKEND_ROOT)
+        assertEquals(0, QuickControlsContract.EXIT_SUCCESS)
+        assertEquals(1, QuickControlsContract.EXIT_REJECTED)
+        assertEquals(2, QuickControlsContract.EXIT_USAGE)
+        assertEquals(124, QuickControlsContract.EXIT_TIMEOUT)
+        assertEquals(125, QuickControlsContract.EXIT_ERROR)
+    }
+
+    @Test
+    fun keepsGoldenActionMatrixBackendExitAndOutputTogether() {
+        val exception = "java.lang.IllegalStateException: boom"
+        val actual = linkedMapOf(
+            "unknown" to Triple(
+                QuickControlsContract.BACKEND_NATIVE_SETTINGS,
+                QuickControlsContract.EXIT_USAGE,
+                QuickControlsContract.unknownQuickToggle("unknown"),
+            ),
+            "unhandled" to Triple(
+                QuickControlsContract.BACKEND_NATIVE_SETTINGS,
+                QuickControlsContract.EXIT_USAGE,
+                QuickControlsContract.unhandledQuickToggle("wifi"),
+            ),
+            "wifi-native" to Triple(
+                QuickControlsContract.BACKEND_NATIVE_WIFI,
+                QuickControlsContract.EXIT_SUCCESS,
+                QuickControlsContract.wifiOutput(true),
+            ),
+            "mobile-native" to Triple(
+                QuickControlsContract.BACKEND_NATIVE_TELEPHONY,
+                QuickControlsContract.EXIT_SUCCESS,
+                QuickControlsContract.mobileDataOutput(true),
+            ),
+            "mobile-airplane" to Triple(
+                QuickControlsContract.BACKEND_NATIVE_TELEPHONY,
+                QuickControlsContract.EXIT_USAGE,
+                QuickControlsContract.AIRPLANE_MODE_ON_OUTPUT,
+            ),
+            "mobile-keyguard" to Triple(
+                QuickControlsContract.BACKEND_NATIVE_SYSTEMUI_BROADCAST,
+                QuickControlsContract.EXIT_SUCCESS,
+                QuickControlsContract.mobileDataKeyguardOutput(true),
+            ),
+            "bluetooth-missing" to Triple(
+                QuickControlsContract.BACKEND_NATIVE_BLUETOOTH,
+                QuickControlsContract.EXIT_USAGE,
+                QuickControlsContract.BLUETOOTH_UNAVAILABLE_OUTPUT,
+            ),
+            "bluetooth-accepted" to Triple(
+                QuickControlsContract.BACKEND_NATIVE_BLUETOOTH,
+                QuickControlsContract.EXIT_SUCCESS,
+                QuickControlsContract.bluetoothOutput(true, true),
+            ),
+            "bluetooth-rejected" to Triple(
+                QuickControlsContract.BACKEND_NATIVE_BLUETOOTH,
+                QuickControlsContract.EXIT_REJECTED,
+                QuickControlsContract.bluetoothOutput(true, false),
+            ),
+            "location" to Triple(
+                QuickControlsContract.BACKEND_NATIVE_SETTINGS,
+                QuickControlsContract.EXIT_SUCCESS,
+                QuickControlsContract.locationOutput(true),
+            ),
+            "auto-brightness" to Triple(
+                QuickControlsContract.BACKEND_NATIVE_SETTINGS,
+                QuickControlsContract.EXIT_SUCCESS,
+                QuickControlsContract.autoBrightnessOutput(true),
+            ),
+            "keep-screen" to Triple(
+                QuickControlsContract.BACKEND_NATIVE_SETTINGS,
+                QuickControlsContract.EXIT_SUCCESS,
+                QuickControlsContract.keepScreenOnOutput(true),
+            ),
+            "protect-eyes" to Triple(
+                QuickControlsContract.BACKEND_NATIVE_SETTINGS_SERVICE,
+                QuickControlsContract.EXIT_SUCCESS,
+                QuickControlsContract.protectEyesOutput(true),
+            ),
+            "reading" to Triple(
+                QuickControlsContract.BACKEND_NATIVE_SETTINGS,
+                QuickControlsContract.EXIT_SUCCESS,
+                QuickControlsContract.readingModeOutput(true),
+            ),
+            "hotspot-airplane" to Triple(
+                QuickControlsContract.BACKEND_NATIVE_WIFI,
+                QuickControlsContract.EXIT_USAGE,
+                QuickControlsContract.AIRPLANE_MODE_ON_OUTPUT,
+            ),
+            "hotspot-native" to Triple(
+                QuickControlsContract.BACKEND_NATIVE_WIFI,
+                QuickControlsContract.EXIT_SUCCESS,
+                QuickControlsContract.hotspotOutput(true),
+            ),
+            "hotspot-error" to Triple(
+                QuickControlsContract.BACKEND_NATIVE_WIFI,
+                QuickControlsContract.EXIT_ERROR,
+                exception,
+            ),
+            "tnt-enable" to Triple(
+                QuickControlsContract.BACKEND_NATIVE_SETTINGS_ACTIVITY,
+                QuickControlsContract.EXIT_SUCCESS,
+                QuickControlsContract.WIRELESS_TNT_OPENED_OUTPUT,
+            ),
+            "tnt-disable" to Triple(
+                QuickControlsContract.BACKEND_NATIVE_SETTINGS,
+                QuickControlsContract.EXIT_SUCCESS,
+                QuickControlsContract.WIRELESS_TNT_DISABLED_OUTPUT,
+            ),
+            "rotate-native" to Triple(
+                QuickControlsContract.BACKEND_NATIVE_ROTATION_POLICY,
+                QuickControlsContract.EXIT_SUCCESS,
+                QuickControlsContract.autoRotateOutput(true),
+            ),
+            "rotate-fallback" to Triple(
+                QuickControlsContract.BACKEND_NATIVE_SETTINGS,
+                QuickControlsContract.EXIT_SUCCESS,
+                QuickControlsContract.autoRotateFallbackOutput(true, exception),
+            ),
+            "dnd" to Triple(
+                QuickControlsContract.BACKEND_NATIVE_SETTINGS,
+                QuickControlsContract.EXIT_SUCCESS,
+                QuickControlsContract.dndOutput(true),
+            ),
+            "power-native" to Triple(
+                QuickControlsContract.BACKEND_NATIVE_POWER,
+                QuickControlsContract.EXIT_SUCCESS,
+                QuickControlsContract.powerSaveOutput(true),
+            ),
+            "vibrate" to Triple(
+                QuickControlsContract.BACKEND_NATIVE_SETTINGS,
+                QuickControlsContract.EXIT_SUCCESS,
+                QuickControlsContract.vibrateOutput(true),
+            ),
+            "mute" to Triple(
+                QuickControlsContract.BACKEND_NATIVE_SETTINGS,
+                QuickControlsContract.EXIT_SUCCESS,
+                QuickControlsContract.muteOutput(true),
+            ),
+            "flashlight-native" to Triple(
+                QuickControlsContract.BACKEND_NATIVE_CAMERA,
+                QuickControlsContract.EXIT_SUCCESS,
+                QuickControlsContract.flashlightOutput(true),
+            ),
+            "flashlight-error" to Triple(
+                QuickControlsContract.BACKEND_NATIVE_CAMERA,
+                QuickControlsContract.EXIT_ERROR,
+                exception,
+            ),
+            "airplane-keyguard" to Triple(
+                QuickControlsContract.BACKEND_NATIVE_SYSTEMUI_BROADCAST,
+                QuickControlsContract.EXIT_SUCCESS,
+                QuickControlsContract.airplaneKeyguardOutput(true),
+            ),
+            "airplane-native" to Triple(
+                QuickControlsContract.BACKEND_NATIVE_CONNECTIVITY,
+                QuickControlsContract.EXIT_SUCCESS,
+                QuickControlsContract.airplaneOutput(true),
+            ),
+            "airplane-fallback" to Triple(
+                QuickControlsContract.BACKEND_NATIVE_SETTINGS,
+                QuickControlsContract.EXIT_SUCCESS,
+                QuickControlsContract.airplaneFallbackOutput(true, exception),
+            ),
+            "recorder-locked" to Triple(
+                QuickControlsContract.BACKEND_NATIVE_ACTIVITY,
+                QuickControlsContract.EXIT_USAGE,
+                QuickControlsContract.USER_LOCKED_OUTPUT,
+            ),
+            "recorder-missing" to Triple(
+                QuickControlsContract.BACKEND_NATIVE_ACTIVITY,
+                QuickControlsContract.EXIT_USAGE,
+                QuickControlsContract.RECORDER_NOT_INSTALLED_OUTPUT,
+            ),
+            "recorder-external" to Triple(
+                QuickControlsContract.BACKEND_NATIVE_ACTIVITY,
+                QuickControlsContract.EXIT_USAGE,
+                QuickControlsContract.RECORDER_EXTERNAL_MODE_OUTPUT,
+            ),
+            "recorder-running" to Triple(
+                QuickControlsContract.BACKEND_NATIVE_ACTIVITY,
+                QuickControlsContract.EXIT_SUCCESS,
+                QuickControlsContract.RECORDER_ALREADY_RUNNING_OUTPUT,
+            ),
+            "recorder-launch" to Triple(
+                QuickControlsContract.BACKEND_NATIVE_ACTIVITY,
+                QuickControlsContract.EXIT_SUCCESS,
+                QuickControlsContract.recordScreenOutput(true),
+            ),
+            "uncaught-controller" to Triple(
+                QuickControlsContract.BACKEND_NATIVE_SETTINGS,
+                QuickControlsContract.EXIT_ERROR,
+                exception,
+            ),
+        )
+
+        assertEquals(
+            linkedMapOf(
+                "unknown" to Triple("native-settings", 2, "unknown_quick_toggle=unknown"),
+                "unhandled" to Triple("native-settings", 2, "unhandled_quick_toggle=wifi"),
+                "wifi-native" to Triple("native-wifi", 0, "wifi=true"),
+                "mobile-native" to Triple("native-telephony", 0, "mobile_data=true"),
+                "mobile-airplane" to Triple("native-telephony", 2, "airplane_mode_on"),
+                "mobile-keyguard" to Triple(
+                    "native-systemui-broadcast",
+                    0,
+                    "mobile_data_keyguard_broadcast=true",
+                ),
+                "bluetooth-missing" to Triple("native-bluetooth", 2, "bluetooth_adapter_unavailable"),
+                "bluetooth-accepted" to Triple("native-bluetooth", 0, "bluetooth=true accepted=true"),
+                "bluetooth-rejected" to Triple("native-bluetooth", 1, "bluetooth=true accepted=false"),
+                "location" to Triple("native-settings", 0, "location=true"),
+                "auto-brightness" to Triple("native-settings", 0, "auto_brightness=true"),
+                "keep-screen" to Triple("native-settings", 0, "keep_screen_on=true"),
+                "protect-eyes" to Triple("native-settings-service", 0, "protect_eyes=true"),
+                "reading" to Triple("native-settings", 0, "reading_mode=true"),
+                "hotspot-airplane" to Triple("native-wifi", 2, "airplane_mode_on"),
+                "hotspot-native" to Triple("native-wifi", 0, "hotspot=true"),
+                "hotspot-error" to Triple("native-wifi", 125, exception),
+                "tnt-enable" to Triple("native-settings-activity", 0, "wireless_tnt_settings_opened"),
+                "tnt-disable" to Triple("native-settings", 0, "wireless_tnt=false"),
+                "rotate-native" to Triple("native-rotation-policy", 0, "auto_rotate=true"),
+                "rotate-fallback" to Triple(
+                    "native-settings",
+                    0,
+                    "auto_rotate=true\nrotation_policy_fallback=$exception",
+                ),
+                "dnd" to Triple("native-settings", 0, "dnd=true"),
+                "power-native" to Triple("native-power", 0, "power_save=true"),
+                "vibrate" to Triple("native-settings", 0, "vibrate=true"),
+                "mute" to Triple("native-settings", 0, "mute=true"),
+                "flashlight-native" to Triple("native-camera", 0, "flashlight=true"),
+                "flashlight-error" to Triple("native-camera", 125, exception),
+                "airplane-keyguard" to Triple(
+                    "native-systemui-broadcast",
+                    0,
+                    "airplane_keyguard_broadcast=true",
+                ),
+                "airplane-native" to Triple("native-connectivity", 0, "airplane=true"),
+                "airplane-fallback" to Triple(
+                    "native-settings",
+                    0,
+                    "airplane=true\nconnectivity_fallback=$exception",
+                ),
+                "recorder-locked" to Triple("native-activity", 2, "user_locked"),
+                "recorder-missing" to Triple("native-activity", 2, "screen_recorder_not_installed"),
+                "recorder-external" to Triple("native-activity", 2, "screen_recorder_external_mode"),
+                "recorder-running" to Triple("native-activity", 0, "screen_recorder_already_running"),
+                "recorder-launch" to Triple("native-activity", 0, "record_screen=true"),
+                "uncaught-controller" to Triple("native-settings", 125, exception),
+            ),
+            actual,
+        )
+    }
+
+    @Test
+    fun keepsExactExceptionAndRootFallbackComposition() {
+        val exception = "java.lang.IllegalStateException: boom"
+        assertEquals(
+            "auto_rotate=true\nrotation_policy_fallback=$exception",
+            QuickControlsContract.autoRotateFallbackOutput(true, exception),
+        )
+        assertEquals(
+            "airplane=false\nconnectivity_fallback=$exception",
+            QuickControlsContract.airplaneFallbackOutput(false, exception),
+        )
+        assertEquals(
+            "native-wifi[125] $exception\nroot[7] fallback failed\n",
+            QuickControlsContract.mergeFallbackOutput(
+                nativeBackend = QuickControlsContract.BACKEND_NATIVE_WIFI,
+                nativeError = exception,
+                rootExit = 7,
+                rootOutput = "fallback failed\n",
+            ),
+        )
+        assertEquals(
+            "native-power[125] $exception\nroot[124] partial\ntimeout",
+            QuickControlsContract.mergeFallbackOutput(
+                nativeBackend = QuickControlsContract.BACKEND_NATIVE_POWER,
+                nativeError = exception,
+                rootExit = QuickControlsContract.EXIT_TIMEOUT,
+                rootOutput = "partial\ntimeout",
+            ),
+        )
+    }
 }

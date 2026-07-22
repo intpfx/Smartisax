@@ -26,6 +26,26 @@ internal object QuickControlsContract {
 
     val MOMENTARY_KEYS: Set<String> = setOf("screenshot", "lockScreen")
 
+    const val EXIT_SUCCESS = 0
+    const val EXIT_REJECTED = 1
+    const val EXIT_USAGE = 2
+    const val EXIT_TIMEOUT = 124
+    const val EXIT_ERROR = 125
+
+    const val BACKEND_NATIVE_SETTINGS = "native-settings"
+    const val BACKEND_NATIVE_WIFI = "native-wifi"
+    const val BACKEND_NATIVE_TELEPHONY = "native-telephony"
+    const val BACKEND_NATIVE_SYSTEMUI_BROADCAST = "native-systemui-broadcast"
+    const val BACKEND_NATIVE_BLUETOOTH = "native-bluetooth"
+    const val BACKEND_NATIVE_SETTINGS_SERVICE = "native-settings-service"
+    const val BACKEND_NATIVE_SETTINGS_ACTIVITY = "native-settings-activity"
+    const val BACKEND_NATIVE_ROTATION_POLICY = "native-rotation-policy"
+    const val BACKEND_NATIVE_POWER = "native-power"
+    const val BACKEND_NATIVE_CAMERA = "native-camera"
+    const val BACKEND_NATIVE_CONNECTIVITY = "native-connectivity"
+    const val BACKEND_NATIVE_ACTIVITY = "native-activity"
+    const val BACKEND_ROOT = "root"
+
     const val MOBILE_DATA_SETTING = "mobile_data"
     const val SCREEN_BRIGHTNESS_MODE_SETTING = "screen_brightness_mode"
     const val SCREEN_BRIGHTNESS_FLOAT_SETTING = "screen_brightness_float"
@@ -96,6 +116,15 @@ internal object QuickControlsContract {
     const val SET_AIRPLANE_MODE_METHOD = "setAirplaneMode"
     const val USER_ACTIVITY_METHOD = "userActivity"
 
+    const val AIRPLANE_MODE_ON_OUTPUT = "airplane_mode_on"
+    const val BLUETOOTH_UNAVAILABLE_OUTPUT = "bluetooth_adapter_unavailable"
+    const val WIRELESS_TNT_OPENED_OUTPUT = "wireless_tnt_settings_opened"
+    const val WIRELESS_TNT_DISABLED_OUTPUT = "wireless_tnt=false"
+    const val USER_LOCKED_OUTPUT = "user_locked"
+    const val RECORDER_NOT_INSTALLED_OUTPUT = "screen_recorder_not_installed"
+    const val RECORDER_EXTERNAL_MODE_OUTPUT = "screen_recorder_external_mode"
+    const val RECORDER_ALREADY_RUNNING_OUTPUT = "screen_recorder_already_running"
+
     const val WIFI_ENABLE_SCRIPT = "svc wifi enable"
     const val WIFI_DISABLE_SCRIPT = "svc wifi disable"
     const val DATA_ENABLE_SCRIPT = "svc data enable"
@@ -108,4 +137,60 @@ internal object QuickControlsContract {
         "cmd power set-mode 0 >/dev/null 2>&1 || true; settings put global low_power 0; " +
             "settings put global feature_phone_mode 0; settings put system low_power 0; " +
             "settings put system feature_phone_mode 0"
+
+    fun unknownQuickToggle(key: String): String = "unknown_quick_toggle=$key"
+
+    fun unhandledQuickToggle(key: String): String = "unhandled_quick_toggle=$key"
+
+    fun wifiOutput(enabled: Boolean): String = "wifi=$enabled"
+
+    fun mobileDataOutput(enabled: Boolean): String = "mobile_data=$enabled"
+
+    fun mobileDataKeyguardOutput(enabled: Boolean): String = "mobile_data_keyguard_broadcast=$enabled"
+
+    fun bluetoothOutput(enabled: Boolean, accepted: Boolean): String =
+        "bluetooth=$enabled accepted=$accepted"
+
+    fun locationOutput(enabled: Boolean): String = "location=$enabled"
+
+    fun autoBrightnessOutput(enabled: Boolean): String = "auto_brightness=$enabled"
+
+    fun keepScreenOnOutput(enabled: Boolean): String = "keep_screen_on=$enabled"
+
+    fun protectEyesOutput(enabled: Boolean): String = "protect_eyes=$enabled"
+
+    fun readingModeOutput(enabled: Boolean): String = "reading_mode=$enabled"
+
+    fun hotspotOutput(enabled: Boolean): String = "hotspot=$enabled"
+
+    fun autoRotateOutput(enabled: Boolean): String = "auto_rotate=$enabled"
+
+    fun autoRotateFallbackOutput(enabled: Boolean, nativeError: String): String =
+        "${autoRotateOutput(enabled)}\nrotation_policy_fallback=$nativeError"
+
+    fun dndOutput(enabled: Boolean): String = "dnd=$enabled"
+
+    fun powerSaveOutput(enabled: Boolean): String = "power_save=$enabled"
+
+    fun vibrateOutput(enabled: Boolean): String = "vibrate=$enabled"
+
+    fun muteOutput(enabled: Boolean): String = "mute=$enabled"
+
+    fun flashlightOutput(enabled: Boolean): String = "flashlight=$enabled"
+
+    fun airplaneKeyguardOutput(enabled: Boolean): String = "airplane_keyguard_broadcast=$enabled"
+
+    fun airplaneOutput(enabled: Boolean): String = "airplane=$enabled"
+
+    fun airplaneFallbackOutput(enabled: Boolean, nativeError: String): String =
+        "${airplaneOutput(enabled)}\nconnectivity_fallback=$nativeError"
+
+    fun recordScreenOutput(enabled: Boolean): String = "record_screen=$enabled"
+
+    fun mergeFallbackOutput(
+        nativeBackend: String,
+        nativeError: String,
+        rootExit: Int,
+        rootOutput: String,
+    ): String = "$nativeBackend[$EXIT_ERROR] $nativeError\nroot[$rootExit] $rootOutput"
 }
