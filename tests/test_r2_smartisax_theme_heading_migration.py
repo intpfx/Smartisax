@@ -8,6 +8,10 @@ SOURCE = ROOT / "apps/SmartisaxShell/src/com/smartisax/browser"
 SHELL_BRIDGE = SOURCE / "ShellBridge.java"
 SHELL_ACTIVITY = SOURCE / "ShellActivity.java"
 THEME_HEADING_CONTRACT = SOURCE / "controls/ThemeHeadingContract.kt"
+THEME_CONTROLLER = SOURCE / "controls/ThemeController.kt"
+HEADING_CONTROLLER = SOURCE / "controls/HeadingController.kt"
+SYSTEM_THEME_GATEWAY = SOURCE / "platform/SystemThemeGateway.kt"
+HEADING_SENSOR_GATEWAY = SOURCE / "platform/HeadingSensorGateway.kt"
 
 TOKEN = re.compile(
     r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|//[^\n]*|/\*[\s\S]*?\*/',
@@ -65,97 +69,61 @@ class SmartisaxThemeHeadingMigrationTest(unittest.TestCase):
     def test_contract_seam_exists_before_runtime_migration(self):
         self.assertTrue(THEME_HEADING_CONTRACT.is_file(), THEME_HEADING_CONTRACT)
 
-    def test_java_characterization_freezes_theme_and_heading(self):
+    def test_kotlin_owns_theme_heading_and_java_is_thin(self):
         bridge = SHELL_BRIDGE.read_text("utf-8")
         activity = SHELL_ACTIVITY.read_text("utf-8")
-        self.assertLess(
-            bridge.index('"dark".equals(mode)'),
-            bridge.index("UiModeManager.MODE_NIGHT_YES"),
-        )
-        self.assertLess(
-            bridge.index("getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)"),
-            bridge.index("getDefaultSensor(Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR)"),
-        )
-        self.assertLess(
-            bridge.index("getDefaultSensor(Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR)"),
-            bridge.index("getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)"),
-        )
-        self.assertIn("SensorManager.SENSOR_DELAY_UI", bridge)
-        self.assertIn("new Handler(Looper.getMainLooper())", bridge)
-        self.assertIn(
-            "if (absoluteDelta >= HEADING_SMALL_DELTA_DEGREES)",
-            bridge,
-        )
-        self.assertIn("absoluteDelta > 45f", bridge)
-        self.assertIn("return delta == -180f ? 180f : delta;", bridge)
-        self.assertIn("bridge.startHeadingProvider();", activity)
-        self.assertGreaterEqual(activity.count("bridge.stopHeadingProvider();"), 2)
-
-        for exact in (
-            "private static final float HEADING_SMALL_DELTA_DEGREES = 0.7f;",
-            "private static final float HEADING_NORMAL_SMOOTHING = 0.18f;",
-            "private static final float HEADING_LARGE_DELTA_SMOOTHING = 0.34f;",
-            "private final SensorManager sensorManager;",
-            "private final Handler sensorHandler;",
-            "private final Object headingLock = new Object();",
-            "private Sensor headingSensor;",
-            'private String headingSource = "";',
-            "private float headingDegrees = Float.NaN;",
-            "private float rawHeadingDegrees = Float.NaN;",
-            "headingActive = sensorManager.registerListener(",
-            "SensorManager.AXIS_Y;",
-            "SensorManager.AXIS_MINUS_X;",
-            "SensorManager.AXIS_MINUS_Y;",
+        for path in (
+            THEME_CONTROLLER,
+            HEADING_CONTROLLER,
+            SYSTEM_THEME_GATEWAY,
+            HEADING_SENSOR_GATEWAY,
         ):
-            self.assertIn(exact, bridge)
-        for signature in (
-            "private String systemThemeJson(boolean ok, String actionOrError)",
-            "private String currentThemeMode()",
-            "private String headingStatusJson()",
-            "private float headingFromRotationVector(float[] values)",
-            "private int displayRotation()",
-            "private static float normalizeHeading(float value)",
-            "private static float shortestHeadingDelta(float from, float to)",
+            self.assertTrue(path.is_file(), path)
+        for expected in (
+            "private final ThemeController themeController;",
+            "private final HeadingController headingController;",
+            "ThemeController.create(context)",
+            "HeadingController.create(context)",
+            "ShellJsonAdapter.theme(themeController.status())",
+            "ShellJsonAdapter.theme(themeController.setMode(mode))",
+            "ShellJsonAdapter.heading(headingController.status())",
+            "headingController.start();",
+            "headingController.stop();",
         ):
-            self.assertIn(signature, bridge)
+            self.assertIn(expected, bridge)
+        for removed in (
+            "implements SensorEventListener",
+            "SensorManager",
+            "SensorEvent",
+            "headingLock",
+            "headingSensor",
+            "headingStatusJson(",
+            "headingFromRotationVector(",
+            "displayRotation(",
+            "systemThemeJson(",
+            "currentThemeMode(",
+            "normalizeHeading(",
+            "shortestHeadingDelta(",
+        ):
+            self.assertNotIn(removed, bridge)
+        self.assertEqual(13, len(list(SOURCE.rglob("*.java"))))
+        self.assertEqual(21, len(list(SOURCE.rglob("*.kt"))))
 
-        start = extract_method_body(bridge, "public void startHeadingProvider()")
+        heading_status = extract_method_body(bridge, "public String getHeadingStatus()")
         self.assertRegex(
-            start,
-            r"headingSensor\s*=\s*sensor;\s*headingSource\s*=\s*source;\s*"
-            r"headingActive\s*=\s*sensorManager\.registerListener\(\s*this,\s*sensor,\s*"
-            r"SensorManager\.SENSOR_DELAY_UI,\s*sensorHandler\s*\);",
+            heading_status,
+            r"\A\s*headingController\.start\(\);\s*"
+            r"return ShellJsonAdapter\.heading\(headingController\.status\(\)\);\s*\Z",
         )
-        status = extract_method_body(bridge, "private String headingStatusJson()")
-        self.assertIn("boolean available = headingSensor != null;", status)
-        self.assertIn(
-            'json.put("ok", sensorManager != null && available);',
-            status,
-        )
-        self.assertNotIn("headingActive &&", status)
-        for rotation_pattern in (
-            r"rotation == Surface\.ROTATION_90\)\s*\{\s*"
-            r"axisX = SensorManager\.AXIS_Y;\s*axisY = SensorManager\.AXIS_MINUS_X;",
-            r"rotation == Surface\.ROTATION_180\)\s*\{\s*"
-            r"axisX = SensorManager\.AXIS_MINUS_X;\s*axisY = SensorManager\.AXIS_MINUS_Y;",
-            r"rotation == Surface\.ROTATION_270\)\s*\{\s*"
-            r"axisX = SensorManager\.AXIS_MINUS_Y;\s*axisY = SensorManager\.AXIS_X;",
+        controller = HEADING_CONTROLLER.read_text("utf-8")
+        for signature in (
+            "fun start()",
+            "fun stop()",
+            "fun status(): HeadingState",
+            "override fun onSensorChanged(",
+            "override fun onAccuracyChanged(",
         ):
-            self.assertRegex(bridge, rotation_pattern)
-
-        stop = extract_method_body(bridge, "public void stopHeadingProvider()")
-        self.assertIn("sensorManager.unregisterListener(this);", stop)
-        self.assertIn("headingActive = false;", stop)
-        for retained in (
-            "headingSensor =",
-            "headingSource =",
-            "headingAccuracy =",
-            "headingSamples =",
-            "headingUpdatedAtMs =",
-            "headingDegrees =",
-            "rawHeadingDegrees =",
-        ):
-            self.assertNotIn(retained, stop)
+            assert_entire_method_uses_lock(self, controller, signature)
 
         base_activity = subprocess.run(
             [
@@ -169,5 +137,3 @@ class SmartisaxThemeHeadingMigrationTest(unittest.TestCase):
             stdout=subprocess.PIPE,
         ).stdout
         self.assertEqual(base_activity, activity)
-        self.assertEqual(13, len(list(SOURCE.rglob("*.java"))))
-        self.assertEqual(17, len(list(SOURCE.rglob("*.kt"))))

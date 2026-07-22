@@ -9,6 +9,29 @@ import java.lang.reflect.Modifier
 
 class ShellBridgeCompatibilityTest {
     @Test
+    fun themeHeadingInteropAndLifecycleWrappersStayExact() {
+        val type = ShellBridge::class.java
+        mapOf(
+            "getSystemThemeStatus" to emptyArray<Class<*>>(),
+            "getHeadingStatus" to emptyArray<Class<*>>(),
+            "setSystemThemeMode" to arrayOf(String::class.java),
+        ).forEach { (name, parameters) ->
+            val method = type.getDeclaredMethod(name, *parameters)
+            assertTrue(method.isAnnotationPresent(JavascriptInterface::class.java))
+            assertEquals(String::class.java, method.returnType)
+            assertTrue(Modifier.isPublic(method.modifiers))
+            assertFalse(Modifier.isStatic(method.modifiers))
+        }
+        listOf("startHeadingProvider", "stopHeadingProvider").forEach { name ->
+            val method = type.getDeclaredMethod(name)
+            assertFalse(method.isAnnotationPresent(JavascriptInterface::class.java))
+            assertEquals(Void.TYPE, method.returnType)
+            assertTrue(Modifier.isPublic(method.modifiers))
+            assertFalse(Modifier.isStatic(method.modifiers))
+        }
+    }
+
+    @Test
     fun bridgeKeepsExactJavascriptContract() {
         val expected: Map<String, Array<Class<*>>> = mapOf(
             "getWirelessAdbStatus" to emptyArray<Class<*>>(),

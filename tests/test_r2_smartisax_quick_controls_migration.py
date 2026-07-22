@@ -54,14 +54,9 @@ class SmartisaxQuickControlsMigrationTest(unittest.TestCase):
         ):
             self.assertNotIn(migrated, bridge)
 
-    def test_java_keeps_theme_heading_and_momentary_but_not_root_process(self):
+    def test_java_keeps_momentary_delegates_theme_heading_and_not_root_process(self):
         bridge = SHELL_BRIDGE.read_text("utf-8")
         for retained in (
-            "getSystemThemeStatus()",
-            "setSystemThemeMode(String mode)",
-            "getHeadingStatus()",
-            "startHeadingProvider()",
-            "stopHeadingProvider()",
             "scheduleScreenshotChord()",
             "lockScreen()",
             "goToSleepForLockScreen()",
@@ -71,6 +66,16 @@ class SmartisaxQuickControlsMigrationTest(unittest.TestCase):
             "LOCK_SCREEN_DELAY_MS",
         ):
             self.assertIn(retained, bridge)
+        for delegated in (
+            "private final ThemeController themeController;",
+            "private final HeadingController headingController;",
+            "ShellJsonAdapter.theme(themeController.status())",
+            "ShellJsonAdapter.theme(themeController.setMode(mode))",
+            "headingController.start();",
+            "ShellJsonAdapter.heading(headingController.status())",
+            "headingController.stop();",
+        ):
+            self.assertIn(delegated, bridge)
         for removed in (
             'private static final String KP = "/system/bin/kp";',
             "new ProcessBuilder(",
@@ -79,6 +84,12 @@ class SmartisaxQuickControlsMigrationTest(unittest.TestCase):
             "ByteArrayOutputStream",
             "StandardCharsets",
             "TimeUnit",
+            "implements SensorEventListener",
+            "headingLock",
+            "headingStatusJson(",
+            "headingFromRotationVector(",
+            "systemThemeJson(",
+            "currentThemeMode(",
         ):
             self.assertNotIn(removed, bridge)
 
@@ -92,7 +103,7 @@ class SmartisaxQuickControlsMigrationTest(unittest.TestCase):
         java_sources = list(SOURCE.rglob("*.java"))
         kotlin_sources = list(SOURCE.rglob("*.kt"))
         self.assertEqual(13, len(java_sources))
-        self.assertEqual(16, len(kotlin_sources))
+        self.assertEqual(21, len(kotlin_sources))
 
     def test_java_keeps_exact_momentary_input_and_sleep_contract(self):
         bridge = SHELL_BRIDGE.read_text("utf-8")

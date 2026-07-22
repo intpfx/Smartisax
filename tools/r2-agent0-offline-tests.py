@@ -2181,6 +2181,11 @@ def main() -> None:
     input_controller = (SRC / "SmartisaxInputController.java").read_text(encoding="utf-8")
     shell_activity = (SRC / "ShellActivity.java").read_text(encoding="utf-8")
     shell_bridge = (SRC / "ShellBridge.java").read_text(encoding="utf-8")
+    theme_heading_contract = (SRC / "controls" / "ThemeHeadingContract.kt").read_text(encoding="utf-8")
+    theme_controller = (SRC / "controls" / "ThemeController.kt").read_text(encoding="utf-8")
+    heading_controller = (SRC / "controls" / "HeadingController.kt").read_text(encoding="utf-8")
+    system_theme_gateway = (SRC / "platform" / "SystemThemeGateway.kt").read_text(encoding="utf-8")
+    heading_sensor_gateway = (SRC / "platform" / "HeadingSensorGateway.kt").read_text(encoding="utf-8")
     quick_controls_contract = (SRC / "controls" / "QuickControlsContract.kt").read_text(encoding="utf-8")
     brightness_controller = (SRC / "controls" / "BrightnessController.kt").read_text(encoding="utf-8")
     quick_controls_controller = (SRC / "controls" / "QuickControlsController.kt").read_text(encoding="utf-8")
@@ -2296,6 +2301,66 @@ def main() -> None:
         and "quickControlsController.setBrightness(value)" in shell_bridge,
         "ShellBridge Quick Controls Kotlin controller delegation",
     )
+    require(
+        shell_bridge.count("ShellJsonAdapter.theme(") == 2
+        and "ShellJsonAdapter.theme(themeController.status())" in shell_bridge
+        and "ShellJsonAdapter.theme(themeController.setMode(mode))" in shell_bridge
+        and shell_bridge.count("ShellJsonAdapter.heading(") == 1
+        and re.search(
+            r"public String getHeadingStatus\(\)\s*\{\s*headingController\.start\(\);\s*"
+            r"return ShellJsonAdapter\.heading\(headingController\.status\(\)\);\s*\}",
+            shell_bridge,
+        ),
+        "Theme and Heading controller delegation/order",
+    )
+    require(
+        'fun requestsDark(mode: String?): Boolean = mode == DARK' in theme_heading_contract
+        and "const val SMALL_DELTA_DEGREES = 0.7f" in theme_heading_contract
+        and "const val NORMAL_SMOOTHING = 0.18f" in theme_heading_contract
+        and "const val LARGE_DELTA_DEGREES = 45f" in theme_heading_contract
+        and "const val LARGE_DELTA_SMOOTHING = 0.34f" in theme_heading_contract
+        and "if (delta == -180f) 180f else delta" in theme_heading_contract,
+        "Theme Heading frozen strict-input and circular-math contract",
+    )
+    require(
+        "gateway.requestNightMode(ThemeHeadingContract.requestsDark(mode))" in theme_controller
+        and theme_controller.count("gateway.snapshot()") >= 3
+        and "gateway.snapshot().toState(ok = false, error = error.toString())" in theme_controller,
+        "Theme immediate snapshot and second-snapshot error semantics",
+    )
+    require(
+        "private val lock = Any()" in heading_controller
+        and heading_controller.count("synchronized(lock)") == 5
+        and "gateway.headingFromRotationVector(values)" in heading_controller
+        and "ThemeHeadingContract.smoothHeading" in heading_controller
+        and "samples += 1" in heading_controller,
+        "Heading single-lock sample/state ownership",
+    )
+    require(
+        "access.uiModeService() as UiModeManager?" in system_theme_gateway
+        and system_theme_gateway.index("access::readNightMode")
+            < system_theme_gateway.index("access.configurationUiMode()"),
+        "Theme legacy cast and snapshot read order",
+    )
+    require(
+        "context.getSystemService(Context.SENSOR_SERVICE) as SensorManager?" in heading_sensor_gateway
+        and heading_sensor_gateway.index("access.sensorManager() as SensorManager?")
+            < heading_sensor_gateway.index("access.mainHandler()")
+        and "SensorManager.SENSOR_DELAY_UI" in heading_sensor_gateway
+        and "Sensor.TYPE_ROTATION_VECTOR" in heading_sensor_gateway
+        and "Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR" in heading_sensor_gateway
+        and "Sensor.TYPE_GAME_ROTATION_VECTOR" in heading_sensor_gateway
+        and "SensorManager.AXIS_Y" in heading_sensor_gateway
+        and "SensorManager.AXIS_MINUS_X" in heading_sensor_gateway
+        and "SensorManager.AXIS_MINUS_Y" in heading_sensor_gateway,
+        "Heading cached manager-handler order sensor order delay and display remap",
+    )
+    for migrated_owner in (
+        "implements SensorEventListener", "SensorManager", "SensorEvent", "headingLock",
+        "headingSensor", "headingStatusJson(", "headingFromRotationVector(", "displayRotation(",
+        "systemThemeJson(", "currentThemeMode(", "normalizeHeading(", "shortestHeadingDelta(",
+    ):
+        require(migrated_owner not in shell_bridge, f"ShellBridge no longer owns {migrated_owner}")
     require(
         "RootCommandRunner.create()" in shell_bridge
         and 'rootCommandRunner.execute("input keyevent 26")' in shell_bridge
