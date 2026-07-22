@@ -55,6 +55,9 @@ import org.robolectric.shadows.ShadowSystemClock;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 30, shadows = SmartisaxInputControllerCompatibilityTest.RecordingInputManagerShadow.class)
 public final class SmartisaxInputControllerCompatibilityTest {
+    private static final long OBSERVER_TIMEOUT_SECONDS = 5;
+    private static final long HOLDER_TIMEOUT_SECONDS = 30;
+
     @Implements(className = "android.hardware.input.InputManager", isInAndroidSdk = false)
     public static final class RecordingInputManagerShadow {
         private static Object instance;
@@ -86,7 +89,7 @@ public final class SmartisaxInputControllerCompatibilityTest {
         protected static Object getInstance() {
             GET_INSTANCE_CALLS.incrementAndGet();
             signal(getInstanceEntered);
-            await(releaseGetInstance);
+            awaitRelease(releaseGetInstance);
             if (getInstanceFailure != null) throw getInstanceFailure;
             if (instance == null) instance = newInputManager();
             return instance;
@@ -96,7 +99,7 @@ public final class SmartisaxInputControllerCompatibilityTest {
         protected boolean injectInputEvent(InputEvent event, int mode) {
             EVENTS.add(RecordedEvent.capture(event, mode));
             signal(injectEntered);
-            await(releaseInject);
+            awaitRelease(releaseInject);
             if (injectionFailure != null) throw injectionFailure;
             Boolean result;
             synchronized (RESULTS) {
@@ -109,10 +112,12 @@ public final class SmartisaxInputControllerCompatibilityTest {
             if (latch != null) latch.countDown();
         }
 
-        private static void await(CountDownLatch latch) {
+        private static void awaitRelease(CountDownLatch latch) {
             if (latch == null) return;
             try {
-                if (!latch.await(2, TimeUnit.SECONDS)) fail("timed out waiting for test latch");
+                if (!latch.await(HOLDER_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+                    fail("timed out waiting for test release latch");
+                }
             } catch (InterruptedException error) {
                 Thread.currentThread().interrupt();
                 throw new AssertionError(error);
@@ -120,6 +125,8 @@ public final class SmartisaxInputControllerCompatibilityTest {
         }
 
         private static void reset() {
+            release(releaseGetInstance);
+            release(releaseInject);
             instance = null;
             EVENTS.clear();
             synchronized (RESULTS) {
@@ -230,6 +237,8 @@ public final class SmartisaxInputControllerCompatibilityTest {
 
     @After
     public void tearDown() {
+        release(RecordingInputManagerShadow.releaseGetInstance);
+        release(RecordingInputManagerShadow.releaseInject);
         RecordingInputManagerShadow.releaseGetInstance = null;
         RecordingInputManagerShadow.releaseInject = null;
     }
@@ -688,31 +697,35 @@ public final class SmartisaxInputControllerCompatibilityTest {
         RecordingInputManagerShadow.getInstanceEntered = new CountDownLatch(1);
         RecordingInputManagerShadow.releaseGetInstance = new CountDownLatch(1);
         ExecutorService pool = Executors.newFixedThreadPool(2);
+        Thread initializerThread = null;
         try {
             Future<JSONObject> tap = pool.submit(() -> call(new JSONObject().put("type", "tap")
                     .put("x", 1).put("y", 1).put("marker", false)));
-            assertTrue(RecordingInputManagerShadow.getInstanceEntered.await(2, TimeUnit.SECONDS));
+            assertTrue(RecordingInputManagerShadow.getInstanceEntered.await(
+                    OBSERVER_TIMEOUT_SECONDS, TimeUnit.SECONDS));
             CountDownLatch secondInitializationStarted = new CountDownLatch(1);
-            AtomicReference<JSONObject> keyResult = new AtomicReference<>();
-            AtomicReference<Throwable> keyFailure = new AtomicReference<>();
-            Thread key = new Thread(() -> {
+            AtomicReference<JSONObject> secondTapResult = new AtomicReference<>();
+            AtomicReference<Throwable> secondInitializationFailure = new AtomicReference<>();
+            initializerThread = new Thread(() -> {
                 secondInitializationStarted.countDown();
                 try {
-                    keyResult.set(call(new JSONObject().put("type", "key").put("key", "BACK")));
+                    secondTapResult.set(call(new JSONObject().put("type", "tap")
+                            .put("x", 2).put("y", 2).put("marker", false)));
                 } catch (Throwable error) {
-                    keyFailure.set(error);
+                    secondInitializationFailure.set(error);
                 }
             }, "InputControllerSecondInitializer");
-            key.start();
-            assertTrue(secondInitializationStarted.await(2, TimeUnit.SECONDS));
-            awaitBlockedOnInjectLock(key);
+            initializerThread.start();
+            assertTrue(secondInitializationStarted.await(
+                    OBSERVER_TIMEOUT_SECONDS, TimeUnit.SECONDS));
+            awaitBlockedOnInjectLock(initializerThread);
             assertEquals(1, RecordingInputManagerShadow.GET_INSTANCE_CALLS.get());
             RecordingInputManagerShadow.releaseGetInstance.countDown();
-            tap.get(2, TimeUnit.SECONDS);
-            key.join(2000);
-            assertFalse(key.isAlive());
-            assertNull(keyFailure.get());
-            assertNotNull(keyResult.get());
+            tap.get(OBSERVER_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            initializerThread.join(TimeUnit.SECONDS.toMillis(OBSERVER_TIMEOUT_SECONDS));
+            assertFalse(initializerThread.isAlive());
+            assertNull(secondInitializationFailure.get());
+            assertNotNull(secondTapResult.get());
             assertEquals(1, RecordingInputManagerShadow.GET_INSTANCE_CALLS.get());
 
             clearEvents();
@@ -722,12 +735,25 @@ public final class SmartisaxInputControllerCompatibilityTest {
                     .put("x", 2).put("y", 2).put("marker", false)));
             Future<JSONObject> key2 = pool.submit(() -> call(new JSONObject().put("type", "key")
                     .put("key", "HOME")));
-            assertTrue(RecordingInputManagerShadow.injectEntered.await(2, TimeUnit.SECONDS));
+            assertTrue(RecordingInputManagerShadow.injectEntered.await(
+                    OBSERVER_TIMEOUT_SECONDS, TimeUnit.SECONDS));
             RecordingInputManagerShadow.releaseInject.countDown();
-            tap2.get(2, TimeUnit.SECONDS);
-            key2.get(2, TimeUnit.SECONDS);
+            tap2.get(OBSERVER_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            key2.get(OBSERVER_TIMEOUT_SECONDS, TimeUnit.SECONDS);
         } finally {
-            pool.shutdownNow();
+            release(RecordingInputManagerShadow.releaseGetInstance);
+            release(RecordingInputManagerShadow.releaseInject);
+            try {
+                if (initializerThread != null) {
+                    initializerThread.join(TimeUnit.SECONDS.toMillis(OBSERVER_TIMEOUT_SECONDS));
+                    assertFalse("second initializer did not terminate",
+                            initializerThread.isAlive());
+                }
+            } finally {
+                pool.shutdownNow();
+                assertTrue("executor did not terminate", pool.awaitTermination(
+                        OBSERVER_TIMEOUT_SECONDS, TimeUnit.SECONDS));
+            }
         }
         resetControllerState();
         RecordingInputManagerShadow.reset();
@@ -884,23 +910,43 @@ public final class SmartisaxInputControllerCompatibilityTest {
     }
 
     private static void awaitBlockedOnTouchLock(Thread thread) {
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+        long deadline = System.nanoTime()
+                + TimeUnit.SECONDS.toNanos(OBSERVER_TIMEOUT_SECONDS);
         while (thread.isAlive() && thread.getState() != Thread.State.BLOCKED
                 && System.nanoTime() < deadline) {
-            Thread.yield();
+            joinForStateObservation(thread);
         }
-        assertTrue("second channel did not block on TOUCH_LOCK: " + thread.getState(),
+        assertTrue("second channel did not block on TOUCH_LOCK: " + threadDiagnostic(thread),
                 thread.isAlive() && thread.getState() == Thread.State.BLOCKED);
     }
 
     private static void awaitBlockedOnInjectLock(Thread thread) {
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+        long deadline = System.nanoTime()
+                + TimeUnit.SECONDS.toNanos(OBSERVER_TIMEOUT_SECONDS);
         while (thread.isAlive() && thread.getState() != Thread.State.BLOCKED
                 && System.nanoTime() < deadline) {
-            Thread.yield();
+            joinForStateObservation(thread);
         }
-        assertTrue("second initializer did not block on INJECT_LOCK: " + thread.getState(),
+        assertTrue("second initializer did not block on INJECT_LOCK: " + threadDiagnostic(thread),
                 thread.isAlive() && thread.getState() == Thread.State.BLOCKED);
+    }
+
+    private static void joinForStateObservation(Thread thread) {
+        try {
+            thread.join(1);
+        } catch (InterruptedException error) {
+            Thread.currentThread().interrupt();
+            throw new AssertionError(error);
+        }
+    }
+
+    private static String threadDiagnostic(Thread thread) {
+        return "state=" + thread.getState() + ", stack="
+                + Arrays.toString(thread.getStackTrace());
+    }
+
+    private static void release(CountDownLatch latch) {
+        if (latch != null) latch.countDown();
     }
 
     private static void assertEndStateCleared(long priorDiagnostic) throws Exception {

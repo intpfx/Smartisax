@@ -193,6 +193,33 @@ class SmartisaxInputControllerMigrationTest(unittest.TestCase):
         )
         missing = [token for token in coverage_tokens if token not in text]
         self.assertEqual([], missing, f"missing reviewed coverage: {missing}")
+        observer_timeout = re.search(
+            r"OBSERVER_TIMEOUT_SECONDS\s*=\s*(\d+)", text
+        )
+        holder_timeout = re.search(
+            r"HOLDER_TIMEOUT_SECONDS\s*=\s*(\d+)", text
+        )
+        self.assertIsNotNone(observer_timeout)
+        self.assertIsNotNone(holder_timeout)
+        self.assertGreaterEqual(
+            int(holder_timeout.group(1)),
+            int(observer_timeout.group(1)) * 4,
+            "holder deadline must be materially longer than the observer deadline",
+        )
+        inject_lock_test = method_body(
+            text,
+            "public void injectLockOnlyInitializesAndConcurrentTapKeyInvocationsOverlap()",
+        )
+        ordered(inject_lock_test, [
+            'secondTapResult.set(call(new JSONObject().put("type", "tap")',
+            "finally {",
+            "release(RecordingInputManagerShadow.releaseGetInstance)",
+            "release(RecordingInputManagerShadow.releaseInject)",
+            "initializerThread.join(",
+            "pool.shutdownNow()",
+            "pool.awaitTermination(",
+        ])
+        self.assertIn("thread.join(1)", text)
         lint = ROOT / "apps/SmartisaxShell/lint-baseline.xml"
         lint_text = lint.read_text("utf-8")
         self.assertEqual(60, len(ET.parse(lint).getroot().findall("issue")))
