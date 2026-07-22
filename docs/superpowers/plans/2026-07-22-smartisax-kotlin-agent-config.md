@@ -173,8 +173,8 @@ public final class SmartisaxAgentConfigCompatibilityTest {
                 "{\"provider\":\"auto\",\"selectedProvider\":\"\","
                         + "\"mimoKeySet\":false,\"deepSeekKeySet\":false,"
                         + "\"mimoModel\":\"mimo-v2.5\",\"deepSeekModel\":\"deepseek-v4-flash\","
-                        + "\"mimoChatUrl\":\"https://api.xiaomimimo.com/v1/chat/completions\","
-                        + "\"deepSeekBaseUrl\":\"https://api.deepseek.com\"}",
+                        + "\"mimoChatUrl\":\"https:\\/\\/api.xiaomimimo.com\\/v1\\/chat\\/completions\","
+                        + "\"deepSeekBaseUrl\":\"https:\\/\\/api.deepseek.com\"}",
                 config.redactedJson().toString());
     }
 
@@ -243,8 +243,8 @@ public final class SmartisaxAgentConfigCompatibilityTest {
                 "{\"provider\":\"deepseek_text\",\"selectedProvider\":\"deepseek_text\","
                         + "\"mimoKeySet\":true,\"deepSeekKeySet\":true,"
                         + "\"mimoModel\":\"m-model\",\"deepSeekModel\":\"d-model\","
-                        + "\"mimoChatUrl\":\"https://mimo.example/chat\","
-                        + "\"deepSeekBaseUrl\":\" https://deep.example/// \"}",
+                        + "\"mimoChatUrl\":\"https:\\/\\/mimo.example\\/chat\","
+                        + "\"deepSeekBaseUrl\":\" https:\\/\\/deep.example\\/\\/\\/ \"}",
                 config.redactedJson().toString());
         assertEquals(
                 "x [mimo-api-key] y [deepseek-api-key] z",
