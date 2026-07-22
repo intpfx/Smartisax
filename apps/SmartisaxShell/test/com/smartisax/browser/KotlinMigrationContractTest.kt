@@ -15,8 +15,11 @@ class KotlinMigrationContractTest {
         assertTrue(Modifier.isAbstract(type.modifiers))
         assertEquals(String::class.java, type.getMethod("id").returnType)
         assertEquals(Boolean::class.javaPrimitiveType, type.getMethod("needsVision").returnType)
+        val actionType = Class.forName("com.smartisax.browser.SmartisaxAgentAction")
+        assertFalse(Modifier.isPublic(actionType.modifiers))
+        assertTrue(Modifier.isFinal(actionType.modifiers))
         val plan = type.getMethod("plan", SmartisaxAgentRuntime.StepRequest::class.java)
-        assertEquals(SmartisaxAgentAction::class.java, plan.returnType)
+        assertEquals(actionType, plan.returnType)
         assertTrue(plan.exceptionTypes.contains(Exception::class.java))
     }
 }

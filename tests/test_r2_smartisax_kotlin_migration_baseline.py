@@ -46,9 +46,9 @@ class SmartisaxKotlinMigrationBaselineTest(unittest.TestCase):
             "package": "com.smartisax.browser", "version_name": "0.7.19",
             "version_code": 70, "min_sdk": 30, "target_sdk": 30,
         })
-        self.assertEqual(baseline["java"]["file_count"], 15)
-        self.assertEqual(baseline["java"]["line_count"], 10306)
-        self.assertGreaterEqual(baseline["kotlin"]["file_count"], 1)
+        self.assertEqual(baseline["java"]["file_count"], 14)
+        self.assertEqual(baseline["java"]["line_count"], 9971)
+        self.assertEqual(baseline["kotlin"]["file_count"], 3)
         self.assertGreater(baseline["kotlin"]["line_count"], 0)
         production = sorted(
             path.relative_to(ROOT).as_posix()
@@ -67,11 +67,16 @@ class SmartisaxKotlinMigrationBaselineTest(unittest.TestCase):
         self.assertIn("apps/SmartisaxShell/assets-src/shell.ts", baseline["sha256"])
         json.dumps(baseline, sort_keys=True)
 
-    def test_first_production_interface_is_kotlin(self):
+    def test_agent_action_and_provider_are_co_located_in_kotlin(self):
         source = ROOT / "apps/SmartisaxShell/src/com/smartisax/browser"
+        provider = source / "SmartisaxAgentProvider.kt"
         self.assertFalse((source / "SmartisaxAgentProvider.java").exists())
-        self.assertTrue((source / "SmartisaxAgentProvider.kt").exists())
-        self.assertEqual(len(list(source.glob("*.java"))), 15)
+        self.assertFalse((source / "SmartisaxAgentAction.java").exists())
+        self.assertTrue(provider.exists())
+        text = provider.read_text("utf-8")
+        self.assertEqual(text.count("private interface SmartisaxAgentProvider"), 1)
+        self.assertEqual(text.count("private class SmartisaxAgentAction"), 1)
+        self.assertEqual(len(list(source.glob("*.java"))), 14)
 
     def test_gradle_toolchain_is_pinned(self):
         launcher = (ROOT / "gradlew").read_text("utf-8")
