@@ -51,4 +51,41 @@ class QuickControlsSettingsGatewayTest {
         gateway.setWirelessDisplayEnabled(true)
         assertTrue(gateway.isWirelessDisplayEnabled())
     }
+
+    @Test fun everyQuickSettingUsesItsExactNamespaceAndKeepScreenOrder() {
+        val resolver = context.contentResolver
+
+        Settings.System.putInt(resolver, QuickControlsContract.SCREEN_OFF_TIMEOUT_SETTING, 60_000)
+        gateway.setKeepScreenOnEnabled(true)
+        assertEquals(60_000, Settings.Secure.getInt(resolver, QuickControlsContract.SCREEN_OFF_TIMEOUT_BACKUP_SETTING))
+        assertEquals(1, Settings.Global.getInt(resolver, QuickControlsContract.STAY_ON_ALLTIME_SETTING))
+        Settings.System.putInt(resolver, QuickControlsContract.SCREEN_OFF_TIMEOUT_SETTING, Int.MAX_VALUE)
+        gateway.setKeepScreenOnEnabled(false)
+        assertEquals(0, Settings.Global.getInt(resolver, QuickControlsContract.STAY_ON_ALLTIME_SETTING))
+        assertEquals(60_000, Settings.System.getInt(resolver, QuickControlsContract.SCREEN_OFF_TIMEOUT_SETTING))
+
+        Settings.Global.putInt(resolver, QuickControlsContract.PROTECT_EYES_SETTING, 1)
+        assertTrue(gateway.isProtectEyesEnabled())
+        gateway.setReadingModeEnabled(true)
+        assertEquals(1, Settings.Global.getInt(resolver, QuickControlsContract.READ_MODE_SETTING))
+        Settings.Global.putString(resolver, QuickControlsContract.WIRELESS_CAST_NAME_SETTING, "Desk")
+        assertEquals("Desk", gateway.wirelessCastName())
+        gateway.clearWirelessCastName()
+        assertEquals(null, Settings.Global.getString(resolver, QuickControlsContract.WIRELESS_CAST_NAME_SETTING))
+
+        gateway.setDndEnabled(true)
+        assertEquals(1, Settings.Secure.getInt(resolver, QuickControlsContract.DND_SETTING))
+        gateway.setVibrateEnabled(true)
+        assertEquals(1, Settings.Global.getInt(resolver, QuickControlsContract.VIBRATION_SETTING))
+        gateway.setMuteEnabled(true)
+        assertEquals(1, Settings.Global.getInt(resolver, QuickControlsContract.MUTE_SETTING))
+        assertEquals(1, Settings.System.getInt(resolver, QuickControlsContract.MUTE_SETTING))
+
+        gateway.setAirplaneModeEnabled(true)
+        assertEquals(1, Settings.Global.getInt(resolver, QuickControlsContract.AIRPLANE_MODE_SETTING))
+        Settings.Global.putInt(resolver, QuickControlsContract.MOBILE_DATA_SETTING, 1)
+        assertTrue(gateway.mobileDataFallbackEnabled())
+        gateway.setAutoRotateFallbackEnabled(true)
+        assertEquals(1, Settings.System.getInt(resolver, QuickControlsContract.ACCELEROMETER_ROTATION_SETTING))
+    }
 }

@@ -1,11 +1,32 @@
 package com.smartisax.browser.platform
 
+import android.content.Context
+import android.net.wifi.WifiManager
+import androidx.test.core.app.ApplicationProvider
 import com.smartisax.browser.controls.QuickControlsContract
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 
+@RunWith(RobolectricTestRunner::class)
 class QuickControlsHardwareGatewayTest {
+    @Test fun realGatewayReadsAndWritesWifiThroughLegacyHiddenMethod() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val manager = context.getSystemService(Context.WIFI_SERVICE) as WifiManager
+        val shadow = shadowOf(manager)
+        val gateway = AndroidQuickControlsHardwareGateway(context)
+        shadow.setWifiState(WifiManager.WIFI_STATE_ENABLED)
+        assertEquals(true, gateway.wifiStateEnabled())
+
+        gateway.setWifiEnabled(false)
+
+        assertEquals(WifiManager.WIFI_STATE_DISABLED, manager.wifiState)
+        assertEquals(false, gateway.wifiStateEnabled())
+    }
+
     @Test fun wifiLabelKeepsLegacyQuoteAndUnknownFiltering() {
         assertEquals("Office", AndroidQuickControlsHardwareGateway.cleanWifiLabel("\"Office\""))
         assertEquals(" Office ", AndroidQuickControlsHardwareGateway.cleanWifiLabel(" Office "))

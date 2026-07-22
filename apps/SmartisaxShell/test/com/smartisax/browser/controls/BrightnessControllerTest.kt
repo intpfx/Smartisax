@@ -43,6 +43,7 @@ class BrightnessControllerTest {
 
     @Test
     fun stateUsesSystemOrGlobalAutoModeAndLevelBounds() {
+        assertEquals(BrightnessState(1, automatic = false), Harness(value = Float.NaN).controller.state())
         assertEquals(BrightnessState(1, automatic = true), Harness(value = -2f, automatic = true).controller.state())
         assertEquals(BrightnessState(255, automatic = false), Harness(value = 4f).controller.state())
         assertEquals(BrightnessState(115, automatic = false), Harness(value = .45f).controller.state())

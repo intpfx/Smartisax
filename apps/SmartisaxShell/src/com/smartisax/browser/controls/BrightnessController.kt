@@ -1,7 +1,5 @@
 package com.smartisax.browser.controls
 
-import kotlin.math.roundToInt
-
 internal interface BrightnessSettingsGateway {
     fun brightnessFloat(): Float
     fun putBrightnessFloat(value: Float): Boolean
@@ -17,9 +15,9 @@ internal class BrightnessController(
     private val hardware: BrightnessHardwareGateway,
 ) {
     fun state(): BrightnessState {
-        val level = (settings.brightnessFloat().coerceIn(0f, 1f) * 255f)
-            .roundToInt()
-            .coerceIn(1, 255)
+        val rawValue = settings.brightnessFloat()
+        val clampedValue = java.lang.Math.min(1f, java.lang.Math.max(0f, rawValue))
+        val level = java.lang.Math.round(clampedValue * 255f).coerceIn(1, 255)
         return BrightnessState(level = level, automatic = settings.isAutoBrightnessEnabled())
     }
 

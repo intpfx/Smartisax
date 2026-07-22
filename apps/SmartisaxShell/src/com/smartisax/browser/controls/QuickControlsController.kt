@@ -95,7 +95,7 @@ class QuickControlsController internal constructor(
             "vibrate" -> available(key, settings.isVibrateEnabled())
             "mute" -> available(key, settings.isMuteEnabled())
             "flashlight" -> hardware.torchState().let { state ->
-                QuickToggleState(key, state.enabled, state.available, false)
+                available(key, state.enabled, isAvailable = state.available)
             }
             "airplane" -> available(key, settings.isAirplaneModeEnabled())
             "recordScreen" -> available(key, settings.isRecorderRunning())
@@ -380,10 +380,15 @@ class QuickControlsController internal constructor(
         QuickControlsContract.mergeFallbackOutput(backend, error.toString(), rootAction.exitCode, rootAction.output),
     )
 
-    private fun available(key: String, enabled: Boolean, detail: String = "") = QuickToggleState(
+    private fun available(
+        key: String,
+        enabled: Boolean,
+        detail: String = "",
+        isAvailable: Boolean = true,
+    ) = QuickToggleState(
         key = key,
         enabled = enabled,
-        available = true,
+        available = isAvailable,
         momentary = key in QuickControlsContract.MOMENTARY_KEYS,
         detail = detail,
     )

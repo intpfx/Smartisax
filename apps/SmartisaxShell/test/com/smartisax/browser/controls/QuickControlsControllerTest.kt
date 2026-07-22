@@ -75,6 +75,64 @@ class QuickControlsControllerTest {
     }
 
     @Test
+    fun mobileNativeAndEveryRootExitKeepExactScriptBackendExitAndOutput() {
+        val native = Harness()
+        assertEquals(
+            ControlAction("native-telephony", 0, "mobile_data=true"),
+            native.controller.toggle("mobileData").action,
+        )
+        assertEquals(emptyList<String>(), native.root.scripts)
+
+        for ((exit, rootOutput) in listOf(0 to "", 7 to "failed\n", 124 to "partial\ntimeout", 125 to "java.io.IOException: kp")) {
+            val harness = Harness()
+            harness.hardware.mobileWriteFailure = IllegalStateException("data")
+            harness.root.answer = ControlAction("root", exit, rootOutput)
+
+            val action = harness.controller.toggle("mobileData").action
+
+            assertEquals(listOf(QuickControlsContract.DATA_ENABLE_SCRIPT), harness.root.scripts)
+            assertEquals(
+                ControlAction(
+                    "root",
+                    exit,
+                    "native-telephony[125] java.lang.IllegalStateException: data\nroot[$exit] $rootOutput",
+                ),
+                action,
+            )
+        }
+    }
+
+    @Test
+    fun powerNativeAndEveryRootExitResynchronizeOnlyOnSuccess() {
+        val native = Harness()
+        assertEquals(
+            ControlAction("native-power", 0, "power_save=true"),
+            native.controller.toggle("powerSave").action,
+        )
+        assertEquals(listOf(true), native.settings.powerSyncCalls)
+        assertEquals(emptyList<String>(), native.root.scripts)
+
+        for ((exit, rootOutput) in listOf(0 to "", 7 to "failed\n", 124 to "partial\ntimeout", 125 to "java.io.IOException: kp")) {
+            val harness = Harness()
+            harness.hardware.powerWriteFailure = IllegalStateException("power")
+            harness.root.answer = ControlAction("root", exit, rootOutput)
+
+            val action = harness.controller.toggle("powerSave").action
+
+            assertEquals(listOf(QuickControlsContract.POWER_SAVE_ON_SCRIPT), harness.root.scripts)
+            assertEquals(if (exit == 0) listOf(true) else emptyList(), harness.settings.powerSyncCalls)
+            assertEquals(
+                ControlAction(
+                    "root",
+                    exit,
+                    "native-power[125] java.lang.IllegalStateException: power\nroot[$exit] $rootOutput",
+                ),
+                action,
+            )
+        }
+    }
+
+    @Test
     fun airplaneGatesBluetoothHotspotTntAndRecorderBranchesRemainExact() {
         val harness = Harness()
         harness.settings.airplane = true
@@ -203,6 +261,7 @@ class QuickControlsControllerTest {
     private class FakeSettings(private val events: MutableList<String>) : QuickControlsSettingsGateway {
         var airplane = false
         var powerSynchronized = false
+        val powerSyncCalls = mutableListOf<Boolean>()
         var recorderExternal = false
         var recorderRunning = false
         private val states = mutableMapOf<String, Boolean>()
@@ -226,7 +285,11 @@ class QuickControlsControllerTest {
         override fun isDndEnabled() = read("dnd")
         override fun setDndEnabled(enabled: Boolean) = write("dnd", enabled)
         override fun isPowerSaveEnabled() = read("powerSave")
-        override fun synchronizePowerSave(enabled: Boolean) { powerSynchronized = true; write("powerSave", enabled) }
+        override fun synchronizePowerSave(enabled: Boolean) {
+            powerSynchronized = true
+            powerSyncCalls += enabled
+            write("powerSave", enabled)
+        }
         override fun isVibrateEnabled() = read("vibrate")
         override fun setVibrateEnabled(enabled: Boolean) = write("vibrate", enabled)
         override fun isMuteEnabled() = read("mute")
