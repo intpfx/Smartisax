@@ -133,6 +133,274 @@ class QuickControlsControllerTest {
     }
 
     @Test
+    fun nativeAndSettingsRoutesReturnGoldenActionsAndCallExactGateways() {
+        val wifi = Harness()
+        assertEquals(
+            ControlAction("native-wifi", 0, "wifi=true"),
+            wifi.controller.toggle("wifi").action,
+        )
+        assertTrue(wifi.events.contains("action:wifi:true"))
+
+        data class SettingsCase(
+            val key: String,
+            val expected: ControlAction,
+            val requiredEvents: List<String>,
+        )
+
+        val cases = listOf(
+            SettingsCase(
+                "location",
+                ControlAction("native-settings", 0, "location=true"),
+                listOf("action:location:true"),
+            ),
+            SettingsCase(
+                "autoBrightness",
+                ControlAction("native-settings", 0, "auto_brightness=true"),
+                listOf("action:autoBrightness:true"),
+            ),
+            SettingsCase(
+                "keepScreenOn",
+                ControlAction("native-settings", 0, "keep_screen_on=true"),
+                listOf("action:keepScreenOn:true", "notification:790"),
+            ),
+            SettingsCase(
+                "protectEyes",
+                ControlAction("native-settings-service", 0, "protect_eyes=true"),
+                listOf("action:protectEyes:true"),
+            ),
+            SettingsCase(
+                "readingMode",
+                ControlAction("native-settings", 0, "reading_mode=true"),
+                listOf("action:readingMode:true", "provider:true", "inversion:off", "notification:791"),
+            ),
+            SettingsCase(
+                "dnd",
+                ControlAction("native-settings", 0, "dnd=true"),
+                listOf("action:dnd:true", "broadcast:${QuickControlsContract.DND_UPDATE_ACTION}"),
+            ),
+            SettingsCase(
+                "vibrate",
+                ControlAction("native-settings", 0, "vibrate=true"),
+                listOf("action:vibrate:true"),
+            ),
+            SettingsCase(
+                "mute",
+                ControlAction("native-settings", 0, "mute=true"),
+                listOf("action:mute:true"),
+            ),
+        )
+
+        for (case in cases) {
+            val harness = Harness()
+            assertEquals(case.key, case.expected, harness.controller.toggle(case.key).action)
+            for (event in case.requiredEvents) assertTrue("${case.key}: $event", harness.events.contains(event))
+        }
+    }
+
+    @Test
+    fun hardwareAndSystemBranchesReturnGoldenActionsAndCallExactGateways() {
+        val mobileKeyguard = Harness().also { it.system.secureKeyguard = true }
+        assertEquals(
+            ControlAction("native-systemui-broadcast", 0, "mobile_data_keyguard_broadcast=true"),
+            mobileKeyguard.controller.toggle("mobileData").action,
+        )
+        assertTrue(
+            mobileKeyguard.events.contains(
+                "broadcastState:${QuickControlsContract.STATUSBAR_SWITCH_MOBILE_MODE}:true",
+            ),
+        )
+
+        for ((accepted, expected) in listOf(
+            null to ControlAction("native-bluetooth", 2, "bluetooth_adapter_unavailable"),
+            true to ControlAction("native-bluetooth", 0, "bluetooth=true accepted=true"),
+            false to ControlAction("native-bluetooth", 1, "bluetooth=true accepted=false"),
+        )) {
+            val bluetooth = Harness().also { it.hardware.bluetoothAccepted = accepted }
+            assertEquals(expected, bluetooth.controller.toggle("bluetooth").action)
+            assertTrue(bluetooth.events.contains("action:bluetooth:true"))
+        }
+
+        val hotspotGate = Harness().also { it.settings.airplane = true }
+        assertEquals(
+            ControlAction("native-wifi", 2, "airplane_mode_on"),
+            hotspotGate.controller.toggle("hotspot").action,
+        )
+        assertFalse(hotspotGate.events.contains("action:hotspot:true"))
+        val hotspotNative = Harness()
+        assertEquals(
+            ControlAction("native-wifi", 0, "hotspot=true"),
+            hotspotNative.controller.toggle("hotspot").action,
+        )
+        assertTrue(hotspotNative.events.contains("action:hotspot:true"))
+        val hotspotError = Harness().also {
+            it.hardware.hotspotWriteFailure = IllegalStateException("hotspot")
+        }
+        assertEquals(
+            ControlAction("native-wifi", 125, "java.lang.IllegalStateException: hotspot"),
+            hotspotError.controller.toggle("hotspot").action,
+        )
+
+        val tntEnable = Harness()
+        assertEquals(
+            ControlAction("native-settings-activity", 0, "wireless_tnt_settings_opened"),
+            tntEnable.controller.toggle("wirelessTnt").action,
+        )
+        assertTrue(tntEnable.events.contains("action:wirelessTnt:true"))
+        val tntDisable = Harness().also {
+            it.settings.prime("wirelessTnt", true)
+            it.hardware.prime("wifi", true)
+        }
+        assertEquals(
+            ControlAction("native-settings", 0, "wireless_tnt=false"),
+            tntDisable.controller.toggle("wirelessTnt").action,
+        )
+        assertTrue(tntDisable.events.contains("action:wirelessDisplay:disconnect"))
+        assertTrue(tntDisable.events.contains("action:wirelessCastName:clear"))
+        assertTrue(tntDisable.events.contains("action:wirelessTnt:false"))
+
+        val rotationNative = Harness()
+        assertEquals(
+            ControlAction("native-rotation-policy", 0, "auto_rotate=true"),
+            rotationNative.controller.toggle("autoRotate").action,
+        )
+        assertTrue(rotationNative.events.contains("action:autoRotate:true"))
+        val rotationFallback = Harness().also {
+            it.hardware.rotationWriteFailure = IllegalStateException("rotation")
+        }
+        assertEquals(
+            ControlAction(
+                "native-settings",
+                0,
+                "auto_rotate=true\nrotation_policy_fallback=java.lang.IllegalStateException: rotation",
+            ),
+            rotationFallback.controller.toggle("autoRotate").action,
+        )
+        assertTrue(rotationFallback.events.contains("action:autoRotate:true"))
+
+        val flashlight = Harness()
+        assertEquals(
+            ControlAction("native-camera", 0, "flashlight=true"),
+            flashlight.controller.toggle("flashlight").action,
+        )
+        assertTrue(flashlight.events.contains("action:flashlight:true"))
+        val flashlightError = Harness().also {
+            it.hardware.torchWriteFailure = IllegalStateException("torch")
+        }
+        assertEquals(
+            ControlAction("native-camera", 125, "java.lang.IllegalStateException: torch"),
+            flashlightError.controller.toggle("flashlight").action,
+        )
+
+        val airplaneKeyguard = Harness().also { it.system.secureKeyguard = true }
+        assertEquals(
+            ControlAction("native-systemui-broadcast", 0, "airplane_keyguard_broadcast=true"),
+            airplaneKeyguard.controller.toggle("airplane").action,
+        )
+        assertTrue(
+            airplaneKeyguard.events.contains(
+                "broadcastState:${QuickControlsContract.STATUSBAR_SWITCH_AIRPLANE_MODE}:true",
+            ),
+        )
+        val airplaneNative = Harness()
+        assertEquals(
+            ControlAction("native-connectivity", 0, "airplane=true"),
+            airplaneNative.controller.toggle("airplane").action,
+        )
+        assertTrue(airplaneNative.events.contains("action:airplane:true"))
+        val airplaneFallback = Harness().also {
+            it.hardware.airplaneWriteFailure = IllegalStateException("connectivity")
+        }
+        assertEquals(
+            ControlAction(
+                "native-settings",
+                0,
+                "airplane=true\nconnectivity_fallback=java.lang.IllegalStateException: connectivity",
+            ),
+            airplaneFallback.controller.toggle("airplane").action,
+        )
+        assertTrue(airplaneFallback.events.contains("action:airplane:true"))
+        assertTrue(airplaneFallback.events.contains("broadcastAirplaneChanged:true"))
+    }
+
+    @Test
+    fun recorderMomentaryAndDefensiveBranchesPreserveExactActionsAndCalls() {
+        data class RecorderCase(
+            val configure: (Harness) -> Unit,
+            val expected: ControlAction,
+            val launchExpected: Boolean,
+        )
+        val recorderCases = listOf(
+            RecorderCase(
+                { it.system.userUnlocked = false },
+                ControlAction("native-activity", 2, "user_locked"),
+                false,
+            ),
+            RecorderCase(
+                { it.system.packageInstalled = false },
+                ControlAction("native-activity", 2, "screen_recorder_not_installed"),
+                false,
+            ),
+            RecorderCase(
+                { it.settings.recorderExternal = true },
+                ControlAction("native-activity", 2, "screen_recorder_external_mode"),
+                false,
+            ),
+            RecorderCase(
+                { it.settings.recorderRunning = true },
+                ControlAction("native-activity", 0, "screen_recorder_already_running"),
+                false,
+            ),
+            RecorderCase(
+                {},
+                ControlAction("native-activity", 0, "record_screen=true"),
+                true,
+            ),
+        )
+        for (case in recorderCases) {
+            val harness = Harness().also(case.configure)
+            assertEquals(case.expected, harness.controller.toggle("recordScreen").action)
+            assertEquals(case.launchExpected, harness.events.contains("action:recordScreen:true"))
+        }
+
+        val momentary = Harness()
+        val expectedMomentary = mapOf(
+            "screenshot" to ControlAction("native-inputmanager", 1, "screenshot_gate"),
+            "lockScreen" to ControlAction("native-power", 125, "lock_failed"),
+        )
+        momentary.momentary.screenshotAnswer = expectedMomentary.getValue("screenshot")
+        momentary.momentary.lockAnswer = expectedMomentary.getValue("lockScreen")
+        for ((key, expected) in expectedMomentary) {
+            momentary.events.clear()
+            val state = momentary.controller.toggle(key)
+            assertEquals(expected, state.action)
+            assertEquals("action:$key", momentary.events.first())
+            assertEquals(QuickControlsContract.ORDERED_KEYS, state.toggles.map { it.key })
+            assertTrue(momentary.events.drop(1).contains("state:wifi"))
+            assertTrue(momentary.events.drop(1).contains("state:recordScreen"))
+        }
+
+        val generic = Harness().also { it.settings.writeFailureKey = "location" }
+        assertEquals(
+            ControlAction("native-settings", 125, "java.lang.IllegalStateException: setting location"),
+            generic.controller.toggle("location").action,
+        )
+        assertTrue(generic.events.contains("action:location:true"))
+
+        @Suppress("UNCHECKED_CAST")
+        val orderedKeys = QuickControlsContract.ORDERED_KEYS as MutableList<String>
+        val original = orderedKeys[0]
+        orderedKeys[0] = "knownButUnhandled"
+        try {
+            assertEquals(
+                ControlAction("native-settings", 2, "unhandled_quick_toggle=knownButUnhandled"),
+                Harness().controller.toggle("knownButUnhandled").action,
+            )
+        } finally {
+            orderedKeys[0] = original
+        }
+    }
+
+    @Test
     fun airplaneGatesBluetoothHotspotTntAndRecorderBranchesRemainExact() {
         val harness = Harness()
         harness.settings.airplane = true
@@ -250,10 +518,12 @@ class QuickControlsControllerTest {
 
     private class FakeMomentary(private val events: MutableList<String>) : MomentaryActionGateway {
         val calls = mutableListOf<String>()
-        override fun scheduleScreenshot() = ControlAction("native-inputmanager", 0, "momentary:screenshot").also {
+        var screenshotAnswer = ControlAction("native-inputmanager", 0, "momentary:screenshot")
+        var lockAnswer = ControlAction("native-power", 0, "momentary:lockScreen")
+        override fun scheduleScreenshot() = screenshotAnswer.also {
             calls += "screenshot"; events += "action:screenshot"
         }
-        override fun scheduleLockScreen() = ControlAction("native-power", 0, "momentary:lockScreen").also {
+        override fun scheduleLockScreen() = lockAnswer.also {
             calls += "lockScreen"; events += "action:lockScreen"
         }
     }
@@ -264,9 +534,15 @@ class QuickControlsControllerTest {
         val powerSyncCalls = mutableListOf<Boolean>()
         var recorderExternal = false
         var recorderRunning = false
+        var writeFailureKey: String? = null
         private val states = mutableMapOf<String, Boolean>()
+        fun prime(key: String, enabled: Boolean) { states[key] = enabled }
         private fun read(key: String): Boolean { events += "state:$key"; return states[key] ?: false }
-        private fun write(key: String, value: Boolean) { events += "action:$key:$value"; states[key] = value }
+        private fun write(key: String, value: Boolean) {
+            events += "action:$key:$value"
+            if (writeFailureKey == key) throw IllegalStateException("setting $key")
+            states[key] = value
+        }
         override fun brightnessFloat() = .45f
         override fun putBrightnessFloat(value: Float) = true
         override fun isAutoBrightnessEnabled() = read("autoBrightness")
@@ -281,7 +557,7 @@ class QuickControlsControllerTest {
         override fun wirelessCastName() = "cast"
         override fun isWirelessDisplayEnabled() = read("wirelessTnt")
         override fun setWirelessDisplayEnabled(enabled: Boolean) = write("wirelessTnt", enabled)
-        override fun clearWirelessCastName() = Unit
+        override fun clearWirelessCastName() { events += "action:wirelessCastName:clear" }
         override fun isDndEnabled() = read("dnd")
         override fun setDndEnabled(enabled: Boolean) = write("dnd", enabled)
         override fun isPowerSaveEnabled() = read("powerSave")
@@ -308,10 +584,13 @@ class QuickControlsControllerTest {
         var wifiWriteFailure: RuntimeException? = null
         var mobileWriteFailure: RuntimeException? = null
         var powerWriteFailure: RuntimeException? = null
+        var hotspotWriteFailure: RuntimeException? = null
         var rotationWriteFailure: RuntimeException? = null
+        var torchWriteFailure: RuntimeException? = null
         var airplaneWriteFailure: RuntimeException? = null
         var bluetoothAccepted: Boolean? = true
         private val states = mutableMapOf<String, Boolean>()
+        fun prime(key: String, enabled: Boolean) { states[key] = enabled }
         private fun state(key: String): Boolean { events += "state:$key"; return states[key] ?: false }
         private fun action(key: String, enabled: Boolean) { events += "action:$key:$enabled"; states[key] = enabled }
         override fun wifiStateEnabled(): Boolean { events += "state:wifi"; wifiFailure?.let { throw it }; return states["wifi"] ?: false }
@@ -322,14 +601,20 @@ class QuickControlsControllerTest {
         override fun bluetoothEnabled() = state("bluetooth")
         override fun setBluetoothEnabled(enabled: Boolean): Boolean? { action("bluetooth", enabled); return bluetoothAccepted }
         override fun hotspotEnabled() = state("hotspot")
-        override fun setHotspotEnabled(enabled: Boolean) = action("hotspot", enabled)
+        override fun setHotspotEnabled(enabled: Boolean) {
+            action("hotspot", enabled)
+            hotspotWriteFailure?.let { throw it }
+        }
         override fun autoRotateNativeEnabled() = state("autoRotate")
         override fun setAutoRotateNativeEnabled(enabled: Boolean) { action("autoRotate", enabled); rotationWriteFailure?.let { throw it } }
         override fun setTemporaryBrightness(value: Float) = Unit
-        override fun disconnectWirelessDisplay() = Unit
+        override fun disconnectWirelessDisplay() { events += "action:wirelessDisplay:disconnect" }
         override fun setPowerSaveEnabled(enabled: Boolean) { action("powerSave", enabled); powerWriteFailure?.let { throw it } }
         override fun torchState() = TorchPlatformState(state("flashlight"), true)
-        override fun setTorchEnabled(enabled: Boolean) = action("flashlight", enabled)
+        override fun setTorchEnabled(enabled: Boolean) {
+            action("flashlight", enabled)
+            torchWriteFailure?.let { throw it }
+        }
         override fun setAirplaneModeEnabled(enabled: Boolean) { action("airplane", enabled); airplaneWriteFailure?.let { throw it } }
         override fun userActivity() = Unit
     }
@@ -340,10 +625,13 @@ class QuickControlsControllerTest {
         var packageInstalled = true
         override fun isSecureKeyguardLocked() = secureKeyguard
         override fun isUserUnlocked() = userUnlocked
-        override fun isPackageInstalled(packageName: String) = packageInstalled
-        override fun broadcastState(action: String, enabled: Boolean) { events += "action:broadcast:$enabled" }
+        override fun isPackageInstalled(packageName: String): Boolean {
+            events += "package:$packageName"
+            return packageInstalled
+        }
+        override fun broadcastState(action: String, enabled: Boolean) { events += "broadcastState:$action:$enabled" }
         override fun broadcast(action: String) { events += "broadcast:$action" }
-        override fun broadcastAirplaneChanged(enabled: Boolean) = Unit
+        override fun broadcastAirplaneChanged(enabled: Boolean) { events += "broadcastAirplaneChanged:$enabled" }
         override fun startProtectEyes(enabled: Boolean) { events += "action:protectEyes:$enabled" }
         override fun callReadMode(enabled: Boolean) { events += "provider:$enabled" }
         override fun setColorInversionDisabled() { events += "inversion:off" }
