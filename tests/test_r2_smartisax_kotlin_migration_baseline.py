@@ -54,12 +54,15 @@ class SmartisaxKotlinMigrationBaselineTest(unittest.TestCase):
             "package": "com.smartisax.browser", "version_name": "0.7.19",
             "version_code": 70, "min_sdk": 30, "target_sdk": 30,
         })
-        self.assertEqual(baseline["java"]["file_count"], 12)
-        self.assertEqual(baseline["java"]["line_count"], 8062)
-        self.assertEqual(baseline["kotlin"]["file_count"], 24)
+        self.assertEqual(baseline["java"]["file_count"], 11)
+        self.assertEqual(baseline["java"]["line_count"], 7617)
+        self.assertEqual(baseline["kotlin"]["file_count"], 25)
         bridge = shell_bridge_source(ROOT / "apps/SmartisaxShell/src/com/smartisax/browser")
         self.assertEqual(bridge.name, "ShellBridge.kt")
         self.assertFalse(bridge.with_suffix(".java").exists())
+        controller = ROOT / "apps/SmartisaxShell/src/com/smartisax/browser/SmartisaxInputController.kt"
+        self.assertTrue(controller.is_file())
+        self.assertFalse(controller.with_suffix(".java").exists())
         self.assertGreater(baseline["kotlin"]["line_count"], 0)
         production = sorted(
             path.relative_to(ROOT).as_posix()
@@ -87,7 +90,7 @@ class SmartisaxKotlinMigrationBaselineTest(unittest.TestCase):
         text = provider.read_text("utf-8")
         self.assertEqual(text.count("private interface SmartisaxAgentProvider"), 1)
         self.assertEqual(text.count("private class SmartisaxAgentAction"), 1)
-        self.assertEqual(len(list(source.glob("*.java"))), 12)
+        self.assertEqual(len(list(source.glob("*.java"))), 11)
 
     def test_agent_config_is_kotlin_and_offline_guard_tracks_it(self):
         source = ROOT / "apps/SmartisaxShell/src/com/smartisax/browser"
@@ -96,7 +99,7 @@ class SmartisaxKotlinMigrationBaselineTest(unittest.TestCase):
         self.assertTrue(config.exists())
         text = config.read_text("utf-8")
         self.assertEqual(text.count("private class SmartisaxAgentConfig"), 1)
-        self.assertEqual(len(list(source.glob("*.java"))), 12)
+        self.assertEqual(len(list(source.glob("*.java"))), 11)
         offline = (ROOT / "tools/r2-agent0-offline-tests.py").read_text("utf-8")
         self.assertIn('SRC / "SmartisaxAgentConfig.kt"', offline)
         self.assertNotIn('SRC / "SmartisaxAgentConfig.java"', offline)

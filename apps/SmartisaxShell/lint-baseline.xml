@@ -136,23 +136,23 @@
     <issue
         id="DiscouragedPrivateApi"
         message="Reflective access to getInstance, which is not part of the public SDK and therefore likely to change in future Android releases"
-        errorLine1="                    Method getInstance = inputManager.getDeclaredMethod(&quot;getInstance&quot;);"
-        errorLine2="                                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        errorLine1="                        val getInstance = inputManager.getDeclaredMethod(&quot;getInstance&quot;)"
+        errorLine2="                                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/com/smartisax/browser/SmartisaxInputController.java"
-            line="418"
-            column="42"/>
+            file="src/com/smartisax/browser/SmartisaxInputController.kt"
+            line="487"
+            column="43"/>
     </issue>
 
     <issue
         id="DiscouragedPrivateApi"
         message="Reflective access to injectInputEvent, which is not part of the public SDK and therefore likely to change in future Android releases"
-        errorLine1="                    injectInputEventMethod = inputManager.getDeclaredMethod(&quot;injectInputEvent&quot;, InputEvent.class, int.class);"
-        errorLine2="                                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        errorLine1="                        injectInputEventMethod = inputManager.getDeclaredMethod(&quot;injectInputEvent&quot;, InputEvent::class.java, Int::class.javaPrimitiveType)"
+        errorLine2="                                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/com/smartisax/browser/SmartisaxInputController.java"
-            line="420"
-            column="46"/>
+            file="src/com/smartisax/browser/SmartisaxInputController.kt"
+            line="489"
+            column="50"/>
     </issue>
 
     <issue

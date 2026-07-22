@@ -10,7 +10,6 @@ CONTROLS = SOURCE / "controls/MomentaryControls.kt"
 QUICK = SOURCE / "controls/QuickControlsController.kt"
 FROZEN = {
     "ShellActivity.java": "9086655f3031c25647d64aee55540c96c8d0f225ad6610c3c2665cfb5585c478",
-    "SmartisaxInputController.java": "8f7521d02d33527768ab8f497575eab27a9ec7da37b4ff91512ed298d59de62f",
     "SmartisaxScreenCapture.java": "890a169837ea5eec20e76e22122f7a1df2b4446376a1fe97df099eac430c1d89",
 }
 
@@ -87,9 +86,9 @@ class SmartisaxMomentaryBridgeMigrationTest(unittest.TestCase):
             self.assertIn(expected, bridge)
         self.assertEqual(1, bridge.count("private val context = context.applicationContext"))
         self.assertIn("internal object SmartisaxAgentConfigFacade", config)
-        self.assertEqual(12, len(list(SOURCE.rglob("*.java"))))
-        self.assertEqual(24, len(list(SOURCE.rglob("*.kt"))))
-        self.assertEqual(8062, sum(len(p.read_text("utf-8").splitlines()) for p in SOURCE.rglob("*.java")))
+        self.assertEqual(11, len(list(SOURCE.rglob("*.java"))))
+        self.assertEqual(25, len(list(SOURCE.rglob("*.kt"))))
+        self.assertEqual(7617, sum(len(p.read_text("utf-8").splitlines()) for p in SOURCE.rglob("*.java")))
 
     def test_portal_agent_and_heading_source_order_is_frozen(self):
         bridge = (SOURCE / "ShellBridge.kt").read_text("utf-8")

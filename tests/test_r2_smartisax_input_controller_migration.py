@@ -2,12 +2,12 @@ import hashlib
 import pathlib
 import re
 import unittest
+import xml.etree.ElementTree as ET
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "apps/SmartisaxShell/src/com/smartisax/browser"
 TEST_SOURCE = ROOT / "apps/SmartisaxShell/test/com/smartisax/browser"
-INPUT_HASH = "8f7521d02d33527768ab8f497575eab27a9ec7da37b4ff91512ed298d59de62f"
 FROZEN = {
     "ShellActivity.java": "9086655f3031c25647d64aee55540c96c8d0f225ad6610c3c2665cfb5585c478",
     "ShellBridge.kt": "b95a18ec3dcf9799bf3160bf1ed6c85c6a950e11ccad17db733415d19ad0cee1",
@@ -56,12 +56,11 @@ def ordered(source, values):
 
 
 class SmartisaxInputControllerMigrationTest(unittest.TestCase):
-    def test_task1_java_owner_callers_and_nine_neighbors_are_frozen(self):
+    def test_task2_kotlin_owner_callers_and_nine_neighbors_are_frozen(self):
         java = SOURCE / "SmartisaxInputController.java"
         kotlin = SOURCE / "SmartisaxInputController.kt"
-        self.assertTrue(java.is_file())
-        self.assertFalse(kotlin.exists())
-        self.assertEqual(INPUT_HASH, hashlib.sha256(java.read_bytes()).hexdigest())
+        self.assertFalse(java.exists())
+        self.assertTrue(kotlin.is_file())
         for name, expected in FROZEN.items():
             self.assertEqual(expected, hashlib.sha256((SOURCE / name).read_bytes()).hexdigest(), name)
         for caller in ("DevicePortalService.java", "SmartisaxAgentRuntime.java", "SmartisaxOneStepController.java"):
@@ -70,8 +69,24 @@ class SmartisaxInputControllerMigrationTest(unittest.TestCase):
             self.assertNotIn("InputControllerGateway", text)
             self.assertNotIn("AlternateInputController", text)
 
-    def test_task1_source_contract_freezes_actions_state_json_timing_and_errors(self):
-        source = (SOURCE / "SmartisaxInputController.java").read_text("utf-8")
+    def test_task2_source_contract_freezes_actions_state_json_timing_and_errors(self):
+        source = (SOURCE / "SmartisaxInputController.kt").read_text("utf-8")
+        self.assertEqual(1, len(re.findall(r"(?m)^private class SmartisaxInputController private constructor\(\)", source)))
+        self.assertEqual(1, len(re.findall(r"(?m)^\s*companion object\s*\{", source)))
+        self.assertEqual(1, source.count("private class MoveResult"))
+        self.assertEqual(1, source.count("@JvmStatic"))
+        self.assertIn("@Throws(IOException::class, JSONException::class)", source)
+        self.assertRegex(source, r"fun handle\(body: JSONObject\?\): JSONObject")
+        handle = method_body(source, "fun handle(body: JSONObject?): JSONObject")
+        ordered(handle, [
+            "val receivedElapsedMs = SystemClock.elapsedRealtime()",
+            "val request = body!!",
+            'val type = request.optString("type", "")',
+        ])
+        self.assertEqual(1, handle.count("body!!"))
+        self.assertNotRegex(handle.replace("body!!", ""), r"\bbody\b")
+        self.assertNotIn("fun handle(body: JSONObject): JSONObject", source)
+        self.assertNotIn("handle$default", source)
         for literal in (
             '"tap"', '"swipe"', '"key"', '"touchStart"', '"pointerDown"', '"down"',
             '"touchMove"', '"pointerMove"', '"move"', '"touchMoveBatch"', '"moveBatch"',
@@ -84,12 +99,11 @@ class SmartisaxInputControllerMigrationTest(unittest.TestCase):
         ):
             self.assertIn(literal, source)
         for declaration in (
-            "private static final Object TOUCH_LOCK", "private static final Object INJECT_LOCK",
-            "private static Object inputManagerInstance", "private static Method injectInputEventMethod",
-            "private static volatile long lastInjectedMotionEventTimeUptimeMs",
+            "private val TOUCH_LOCK = Any()", "private val INJECT_LOCK = Any()",
+            "private var inputManagerInstance", "private var injectInputEventMethod",
+            "@Volatile private var lastInjectedMotionEventTimeUptimeMs",
         ):
             self.assertIn(declaration, source)
-        handle = method_body(source, "static JSONObject handle(JSONObject body)")
         ordered(handle, [
             'json.put("ok", true)', 'json.put("type", normalizedType)', 'json.put("requestType", type)',
             'json.put("backend", "privileged-inputmanager")',
@@ -97,57 +111,57 @@ class SmartisaxInputControllerMigrationTest(unittest.TestCase):
             'json.put("eventTimeMode",', 'json.put("injectedEvents", injectedEvents)',
             'json.put("lastMotionEventTimeUptimeMs",', 'json.put("pointCount",',
             'json.put("inputReceiveElapsedMs",', 'json.put("injectionDoneElapsedMs",',
-            'json.put("injectionElapsedMs",', 'json.put("seq",', 'json.put("clientElapsedMs",',
+            '"injectionElapsedMs",', 'json.put("seq",', 'json.put("clientElapsedMs",',
         ])
         for exact in (
-            "MotionEvent.obtain(downTime, eventTime, action, x, y, 0)",
+            "MotionEvent.obtain(downTime, eventTime, action, x.toFloat(), y.toFloat(), 0)",
             "event.setSource(InputDevice.SOURCE_TOUCHSCREEN)",
             "inject.invoke(manager, event, 0)",
-            "body.optInt(\"duration\", 240)", "body.optLong(\"pointerId\", streamPointerId)",
-            "Math.round(clientEventElapsedMs - streamClientBaseElapsedMs)",
+            "request.optInt(\"duration\", 240)", "request.optLong(\"pointerId\", 1L)",
+            "java.lang.Math.round(clientEventElapsedMs - streamClientBaseElapsedMs)",
             "clampLong(deltaMs, 0L, 60000L)",
             'SmartisaxTouchMarker.flash(', 'requestInputFrameBoost("touch-marker-injected")',
             'requestInputFrameBoost("input-" + normalizedType)',
         ):
             self.assertIn(exact, source)
-        ordered(handle, ["long receivedElapsedMs", "String type = body.optString"])
-        ordered(handle, ["long injectionDoneElapsedMs", "if (!ok)", "new JSONObject()"])
-        self.assertIn("return injectMotion(MotionEvent.ACTION_DOWN", method_body(source, "private static boolean injectTap"))
-        self.assertIn("&& injectMotion(MotionEvent.ACTION_UP", method_body(source, "private static boolean injectTap"))
-        key = method_body(source, "private static boolean injectKey")
+        ordered(handle, ["val receivedElapsedMs", "val request = body!!", "val type = request.optString"])
+        ordered(handle, ["val injectionDoneElapsedMs", "if (!ok)", "JSONObject()"])
+        tap = method_body(source, "private fun injectTap")
+        ordered(tap, ["return injectMotion(MotionEvent.ACTION_DOWN", "&&", "injectMotion(MotionEvent.ACTION_UP"])
+        key = method_body(source, "private fun injectKey")
         ordered(key, [
             "downTime,", "downTime,", "KeyEvent.ACTION_DOWN", "keyCode", "0,", "0,",
             "KeyCharacterMap.VIRTUAL_KEYBOARD", "0,", "KeyEvent.FLAG_FROM_SYSTEM",
-            "InputDevice.SOURCE_KEYBOARD", "))", "&& injectInputEvent(new KeyEvent(",
+            "InputDevice.SOURCE_KEYBOARD", "),", ") && injectInputEvent(", "KeyEvent(",
             "KeyEvent.ACTION_UP", "keyCode", "KeyCharacterMap.VIRTUAL_KEYBOARD",
             "KeyEvent.FLAG_FROM_SYSTEM", "InputDevice.SOURCE_KEYBOARD",
         ])
-        swipe = method_body(source, "private static int injectSwipe")
-        self.assertIn("for (int i = 1; i < steps; i++)", swipe)
-        self.assertIn("} else {\n                ok = false;", swipe)
+        swipe = method_body(source, "private fun injectSwipe")
+        self.assertIn("for (i in 1 until steps)", swipe)
+        self.assertIn("} else {\n                    ok = false", swipe)
         self.assertIn("if (injectMotion(MotionEvent.ACTION_UP", swipe)
-        timing = method_body(source, "private static double clientEventElapsedMs")
+        timing = method_body(source, "private fun clientEventElapsedMs")
         ordered(timing, [
             'body.has("clientEventElapsedMs")', 'body.optDouble("clientEventElapsedMs"',
             'body.has("eventElapsedMs")', 'body.optDouble("eventElapsedMs"',
             'body.has("e")', 'body.optDouble("e"', "return Double.NaN",
         ])
-        end = method_body(source, "private static boolean injectTouchEnd")
+        end = method_body(source, "private fun injectTouchEnd")
         ordered(end, [
-            "boolean ok = injectMotion", "streamLastX = x", "streamLastY = y",
+            "val ok = injectMotion", "streamLastX = x", "streamLastY = y",
             "streamActive = false", "streamPointerId = 0L", "streamDownTime = 0L",
-            "streamClientTimingActive = false", "streamClientBaseElapsedMs = 0.0d",
+            "streamClientTimingActive = false", "streamClientBaseElapsedMs = 0.0",
             "streamDeviceBaseUptimeMs = 0L", "streamLastEventTimeUptimeMs = 0L",
         ])
         ordered(handle, [
-            'json.put("marker", SmartisaxTouchMarker.flash(',
+            '"marker",', 'SmartisaxTouchMarker.flash(',
             'requestInputFrameBoost("touch-marker-injected")',
             'requestInputFrameBoost("input-" + normalizedType)',
-            'body.optBoolean("markerStatus", false)',
+            'request.optBoolean("markerStatus", false)',
             'json.put("marker", SmartisaxTouchMarker.statusJson())',
         ])
 
-    def test_task1_counts_and_recording_suite_are_exact(self):
+    def test_task2_counts_lint_and_recording_suite_are_exact(self):
         compatibility = TEST_SOURCE / "SmartisaxInputControllerCompatibilityTest.java"
         text = compatibility.read_text("utf-8")
         methods = set(re.findall(r"@Test\s+public void\s+(\w+)\s*\(", text))
@@ -178,9 +192,27 @@ class SmartisaxInputControllerMigrationTest(unittest.TestCase):
         )
         missing = [token for token in coverage_tokens if token not in text]
         self.assertEqual([], missing, f"missing reviewed coverage: {missing}")
-        self.assertEqual(12, len(list(SOURCE.rglob("*.java"))))
-        self.assertEqual(24, len(list(SOURCE.rglob("*.kt"))))
-        self.assertEqual(8062, sum(len(path.read_text("utf-8").splitlines()) for path in SOURCE.rglob("*.java")))
+        lint = ROOT / "apps/SmartisaxShell/lint-baseline.xml"
+        lint_text = lint.read_text("utf-8")
+        self.assertEqual(60, len(ET.parse(lint).getroot().findall("issue")))
+        controller_issues = re.findall(
+            r'<issue\s+id="DiscouragedPrivateApi"(?:(?!</issue>).)*SmartisaxInputController\.(?:java|kt)(?:(?!</issue>).)*</issue>',
+            lint_text,
+            re.S,
+        )
+        self.assertEqual(2, len(controller_issues))
+        for issue in controller_issues:
+            self.assertIn("SmartisaxInputController.kt", issue)
+            self.assertNotIn("SmartisaxInputController.java", issue)
+            error_line2 = re.search(r'errorLine2="([^"]+)"', issue)
+            self.assertIsNotNone(error_line2)
+            self.assertIn("~", error_line2.group(1))
+        messages = "\n".join(controller_issues)
+        self.assertIn("Reflective access to getInstance", messages)
+        self.assertIn("Reflective access to injectInputEvent", messages)
+        self.assertEqual(11, len(list(SOURCE.rglob("*.java"))))
+        self.assertEqual(25, len(list(SOURCE.rglob("*.kt"))))
+        self.assertEqual(7617, sum(len(path.read_text("utf-8").splitlines()) for path in SOURCE.rglob("*.java")))
 
 
 if __name__ == "__main__":
