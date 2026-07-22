@@ -33,3 +33,14 @@ internal class KpRootCommandExecutor(
         }
     }
 }
+
+class RootCommandRunner private constructor(
+    private val executor: RootCommandExecutor,
+) {
+    fun execute(script: String): ControlAction = executor.execute(script)
+
+    companion object {
+        @JvmStatic
+        fun create(): RootCommandRunner = RootCommandRunner(KpRootCommandExecutor())
+    }
+}

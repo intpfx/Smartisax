@@ -325,7 +325,10 @@ def function_body(text: str, name: str) -> str:
 
 
 def method_body(text: str, name: str) -> str:
-    match = re.search(rf"\b(?:void|boolean|int|long|String)\s+{re.escape(name)}\s*\(", code_mask(text))
+    match = re.search(
+        rf"\b(?:(?:void|boolean|int|long|String)\s+|(?:override\s+)?fun\s+){re.escape(name)}\s*\(",
+        code_mask(text),
+    )
     return extract_block_after(text, match.start()) if match else ""
 
 
@@ -1462,21 +1465,26 @@ def has_camera_truth_only(shell_bridge: str) -> bool:
             break
     callback_truth = False
     masked_source = code_mask(source)
-    for callback_match in re.finditer(r"\bnew\s+CameraManager\.TorchCallback\s*\(\s*\)\s*\{", masked_source):
+    callback_pattern = (
+        r"(?:\bnew\s+CameraManager\.TorchCallback|\bobject\s*:\s*CameraManager\.TorchCallback)"
+        r"\s*\(\s*\)\s*\{"
+    )
+    for callback_match in re.finditer(callback_pattern, masked_source):
         opening = masked_source.find("{", callback_match.start())
         callback_class = source[opening + 1 : matching_brace(source, opening)]
         signature = re.search(
-            r"\bvoid\s+onTorchModeChanged\s*\(\s*String\s+[A-Za-z_$][\w$]*\s*,\s*boolean\s+([A-Za-z_$][\w$]*)\s*\)",
+            r"(?:\bvoid\s+onTorchModeChanged\s*\(\s*String\s+[A-Za-z_$][\w$]*\s*,\s*boolean\s+([A-Za-z_$][\w$]*)\s*\)"
+            r"|\boverride\s+fun\s+onTorchModeChanged\s*\(\s*[A-Za-z_$][\w$]*\s*:\s*String\s*,\s*([A-Za-z_$][\w$]*)\s*:\s*Boolean\s*\))",
             code_mask(callback_class),
         )
         if not signature:
             continue
-        enabled_name = signature.group(1)
+        enabled_name = signature.group(1) or signature.group(2)
         method = method_body(callback_class, "onTorchModeChanged")
         assignments = [
             match
             for match in re.finditer(
-                rf"\btorchEnabled\s*=\s*{re.escape(enabled_name)}\s*;",
+                rf"\btorchEnabled\s*=\s*{re.escape(enabled_name)}\s*;?",
                 code_mask(method),
             )
             if source_depth_at(method, match.start()) == 0
@@ -2173,6 +2181,12 @@ def main() -> None:
     input_controller = (SRC / "SmartisaxInputController.java").read_text(encoding="utf-8")
     shell_activity = (SRC / "ShellActivity.java").read_text(encoding="utf-8")
     shell_bridge = (SRC / "ShellBridge.java").read_text(encoding="utf-8")
+    quick_controls_contract = (SRC / "controls" / "QuickControlsContract.kt").read_text(encoding="utf-8")
+    brightness_controller = (SRC / "controls" / "BrightnessController.kt").read_text(encoding="utf-8")
+    quick_controls_controller = (SRC / "controls" / "QuickControlsController.kt").read_text(encoding="utf-8")
+    quick_settings_gateway = (SRC / "platform" / "QuickControlsSettingsGateway.kt").read_text(encoding="utf-8")
+    quick_hardware_gateway = (SRC / "platform" / "QuickControlsHardwareGateway.kt").read_text(encoding="utf-8")
+    quick_system_gateway = (SRC / "platform" / "QuickControlsSystemGateway.kt").read_text(encoding="utf-8")
     wireless_adb_controller = (SRC / "controls" / "WirelessAdbController.kt").read_text(encoding="utf-8")
     wireless_adb_contract = (SRC / "platform" / "WirelessAdbContract.kt").read_text(encoding="utf-8")
     root_command_executor = (SRC / "platform" / "RootCommandExecutor.kt").read_text(encoding="utf-8")
@@ -2275,8 +2289,61 @@ def main() -> None:
         "ShellBridge Wireless ADB Kotlin controller delegation",
     )
     require(
-        "private static ActionResult runRootAction(String script)" in shell_bridge,
-        "Quick Controls retain ShellBridge root fallback",
+        shell_bridge.count("ShellJsonAdapter.quickControls(") == 3
+        and "QuickControlsController.create(context" in shell_bridge
+        and "quickControlsController.status()" in shell_bridge
+        and "quickControlsController.toggle(key)" in shell_bridge
+        and "quickControlsController.setBrightness(value)" in shell_bridge,
+        "ShellBridge Quick Controls Kotlin controller delegation",
+    )
+    require(
+        "RootCommandRunner.create()" in shell_bridge
+        and 'rootCommandRunner.execute("input keyevent 26")' in shell_bridge
+        and "private static ActionResult runRootAction(String script)" not in shell_bridge,
+        "Quick Controls and lock fallback share Kotlin root runner",
+    )
+    require(
+        '"wifi",' in quick_controls_contract
+        and '"recordScreen",' in quick_controls_contract
+        and 'setOf("screenshot", "lockScreen")' in quick_controls_contract
+        and 'const val WIFI_ENABLE_SCRIPT = "svc wifi enable"' in quick_controls_contract
+        and 'const val NOTIFICATION_CHANNEL = "smartisax_quick_controls"' in quick_controls_contract,
+        "Quick Controls frozen ordered constants remain centralized",
+    )
+    require(
+        "fun set(rawValue: String?): ControlAction" in brightness_controller
+        and "legacyTrim(rawValue).toInt().coerceIn(1, 255)" in brightness_controller
+        and "settings.putBrightnessFloat(value)" in brightness_controller
+        and "hardware.setTemporaryBrightness(value)" in brightness_controller,
+        "Kotlin brightness controller preserves clamp and persistent-first order",
+    )
+    require(
+        "QuickControlsContract.ORDERED_KEYS.map(::toggleState)" in quick_controls_controller
+        and "momentary.scheduleScreenshot()" in quick_controls_controller
+        and "momentary.scheduleLockScreen()" in quick_controls_controller
+        and "mergeFallback(" in quick_controls_controller,
+        "Kotlin Quick Controls controller preserves order momentary seam and fallback composition",
+    )
+    require(
+        "Settings.Global.getInt" in quick_settings_gateway
+        and "Settings.System.putFloat" in quick_settings_gateway
+        and "QuickControlsContract.SCREEN_BRIGHTNESS_FLOAT_SETTING" in quick_settings_gateway
+        and "QuickControlsContract.FEATURE_PHONE_MODE_SETTING" in quick_settings_gateway,
+        "Quick Controls Settings gateway owns frozen namespaces",
+    )
+    require(
+        "QuickControlsContract.SET_WIFI_ENABLED_METHOD" in quick_hardware_gateway
+        and "QuickControlsContract.SET_POWER_SAVE_ENABLED_METHOD" in quick_hardware_gateway
+        and "QuickControlsContract.SET_AIRPLANE_MODE_METHOD" in quick_hardware_gateway
+        and "manager.setTorchMode(cameraId, enabled)" in quick_hardware_gateway,
+        "Quick Controls hardware gateway owns native and hidden operations",
+    )
+    require(
+        "QuickControlsContract.PROTECT_EYES_ACTION" in quick_system_gateway
+        and "QuickControlsContract.READ_MODE_URI" in quick_system_gateway
+        and "QuickControlsContract.NOTIFICATION_CHANNEL" in quick_system_gateway
+        and "QuickControlsContract.SCREEN_RECORDER_ACTIVITY" in quick_system_gateway,
+        "Quick Controls system gateway owns Smartisan intents providers and notifications",
     )
     for removed_wireless_adb_owner in (
         "ADB_DESCRIPTOR",
@@ -2408,7 +2475,7 @@ def main() -> None:
         contract_failures,
     )
     collect_contract_failure(
-        has_camera_truth_only(shell_bridge),
+        has_camera_truth_only(shell_bridge + "\n" + quick_hardware_gateway),
         "Camera callback is the sole Smartisax flashlight state truth",
         contract_failures,
     )

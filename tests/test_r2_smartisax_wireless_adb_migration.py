@@ -88,8 +88,10 @@ class SmartisaxWirelessAdbMigrationTest(unittest.TestCase):
         ):
             self.assertNotIn(removed, bridge)
 
-        self.assertIn("private static ActionResult runRootAction(String script)", bridge)
-        self.assertGreaterEqual(bridge.count("runRootAction("), 2)
+        self.assertIn("RootCommandRunner.create()", bridge)
+        self.assertIn('rootCommandRunner.execute("input keyevent 26")', bridge)
+        self.assertNotIn("private static ActionResult runRootAction(String script)", bridge)
+        self.assertNotIn("runRootAction(", bridge)
 
 
 if __name__ == "__main__":

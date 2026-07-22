@@ -7,9 +7,93 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "apps/SmartisaxShell/src/com/smartisax/browser"
 SHELL_BRIDGE = SOURCE / "ShellBridge.java"
 QUICK_CONTROLS_CONTRACT = SOURCE / "controls/QuickControlsContract.kt"
+BRIGHTNESS_CONTROLLER = SOURCE / "controls/BrightnessController.kt"
+QUICK_CONTROLS_CONTROLLER = SOURCE / "controls/QuickControlsController.kt"
+SETTINGS_GATEWAY = SOURCE / "platform/QuickControlsSettingsGateway.kt"
+HARDWARE_GATEWAY = SOURCE / "platform/QuickControlsHardwareGateway.kt"
+SYSTEM_GATEWAY = SOURCE / "platform/QuickControlsSystemGateway.kt"
+ROOT_EXECUTOR = SOURCE / "platform/RootCommandExecutor.kt"
 
 
 class SmartisaxQuickControlsMigrationTest(unittest.TestCase):
+    def test_kotlin_owns_non_momentary_quick_controls_and_java_delegates(self):
+        bridge = SHELL_BRIDGE.read_text("utf-8")
+        for path in (
+            QUICK_CONTROLS_CONTRACT,
+            BRIGHTNESS_CONTROLLER,
+            QUICK_CONTROLS_CONTROLLER,
+            SETTINGS_GATEWAY,
+            HARDWARE_GATEWAY,
+            SYSTEM_GATEWAY,
+        ):
+            self.assertTrue(path.is_file(), path)
+
+        self.assertEqual(bridge.count("private final QuickControlsController quickControlsController;"), 1)
+        self.assertEqual(bridge.count("QuickControlsController.create("), 1)
+        self.assertEqual(bridge.count("private final RootCommandRunner rootCommandRunner;"), 1)
+        self.assertEqual(bridge.count("RootCommandRunner.create()"), 1)
+        for expected in (
+            "ShellJsonAdapter.quickControls(quickControlsController.status())",
+            "ShellJsonAdapter.quickControls(quickControlsController.toggle(key))",
+            "ShellJsonAdapter.quickControls(quickControlsController.setBrightness(value))",
+            'rootCommandRunner.execute("input keyevent 26")',
+        ):
+            self.assertIn(expected, bridge)
+
+        for migrated in (
+            "QUICK_TOGGLE_KEYS",
+            "QUICK_NOTIFICATION_CHANNEL",
+            "quickToggleStatusJson(",
+            "quickToggleState(",
+            "performQuickToggle(",
+            "setWifiEnabledQuick(",
+            "setMobileDataEnabled(",
+            "setBrightnessLevel(",
+            "setPowerSaveEnabled(",
+            "setRecordScreenEnabled(",
+        ):
+            self.assertNotIn(migrated, bridge)
+
+    def test_java_keeps_theme_heading_and_momentary_but_not_root_process(self):
+        bridge = SHELL_BRIDGE.read_text("utf-8")
+        for retained in (
+            "getSystemThemeStatus()",
+            "setSystemThemeMode(String mode)",
+            "getHeadingStatus()",
+            "startHeadingProvider()",
+            "stopHeadingProvider()",
+            "scheduleScreenshotChord()",
+            "lockScreen()",
+            "goToSleepForLockScreen()",
+            "injectKeyEvent(",
+            "SCREENSHOT_CHORD_DELAY_MS",
+            "SCREENSHOT_KEYGUARD_DELAY_MS",
+            "LOCK_SCREEN_DELAY_MS",
+        ):
+            self.assertIn(retained, bridge)
+        for removed in (
+            'private static final String KP = "/system/bin/kp";',
+            "new ProcessBuilder(",
+            "runRootAction(",
+            "readAll(",
+            "ByteArrayOutputStream",
+            "StandardCharsets",
+            "TimeUnit",
+        ):
+            self.assertNotIn(removed, bridge)
+
+        root = ROOT_EXECUTOR.read_text("utf-8")
+        self.assertIn("class RootCommandRunner private constructor", root)
+        self.assertIn("fun execute(script: String): ControlAction", root)
+        self.assertIn("@JvmStatic", root)
+        self.assertIn("fun create(): RootCommandRunner", root)
+
+    def test_source_counts_match_task_two_boundary(self):
+        java_sources = list(SOURCE.rglob("*.java"))
+        kotlin_sources = list(SOURCE.rglob("*.kt"))
+        self.assertEqual(13, len(java_sources))
+        self.assertEqual(16, len(kotlin_sources))
+
     def test_java_keeps_exact_momentary_input_and_sleep_contract(self):
         bridge = SHELL_BRIDGE.read_text("utf-8")
 
@@ -31,7 +115,7 @@ class SmartisaxQuickControlsMigrationTest(unittest.TestCase):
             "injectKeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_POWER, 0, downTime, SystemClock.uptimeMillis(), true);",
             "finalFlags |= KeyEvent.FLAG_FROM_SYSTEM | KeyEvent.FLAG_VIRTUAL_HARD_KEY;",
             "inject.invoke(manager, event, INPUT_INJECT_MODE_ASYNC);",
-            'runRootAction("input keyevent 26")',
+            'rootCommandRunner.execute("input keyevent 26")',
             'new ActionResult("native-inputmanager", 2, "user_locked")',
             'new ActionResult("native-inputmanager", 1, "screenshot_already_running")',
             '"screenshot_chord_scheduled delay_ms=" + chordDelayMs',
