@@ -363,8 +363,13 @@ public final class SmartisaxInputControllerCompatibilityTest {
             RecordingInputManagerShadow.reset();
             call(start(5, 10, 20).put("marker", false));
             clearEvents();
-            JSONArray points = new JSONArray().put("skip")
-                    .put(new JSONObject().put("x", 30).put("y", 40))
+            synchronized (RecordingInputManagerShadow.RESULTS) {
+                RecordingInputManagerShadow.RESULTS.add(true);
+                RecordingInputManagerShadow.RESULTS.add(false);
+                RecordingInputManagerShadow.RESULTS.add(true);
+            }
+            JSONArray points = new JSONArray().put(new JSONObject().put("x", 30).put("y", 40))
+                    .put("skip").put(new JSONObject().put("x", 45).put("y", 55))
                     .put(new JSONObject().put("x", 50).put("y", 60));
             JSONObject result = call(new JSONObject().put("type", alias).put("points", points)
                     .put("x", 999).put("y", 999).put("marker", false));
@@ -372,24 +377,26 @@ public final class SmartisaxInputControllerCompatibilityTest {
                     ? "touchMoveBatch" : "touchMove", result.getString("type"));
             assertEquals(alias, result.getString("requestType"));
             assertEquals(2, result.getInt("injectedEvents"));
-            assertEquals(2, events().size());
-            assertEquals(50f, events().get(1).x, 0f);
-            if (alias.contains("Batch")) assertEquals(3, result.getInt("pointCount"));
-            else assertFalse(result.has("pointCount"));
+            assertEquals(3, events().size());
+            assertEquals(30f, events().get(0).x, 0f);
+            assertEquals(45f, events().get(1).x, 0f);
+            assertEquals(50f, events().get(2).x, 0f);
+            assertMoveResponseShape(result, alias, alias.contains("Batch") ? 4 : -1);
         }
-        for (String alias : Arrays.asList("move", "moveBatch")) {
-            for (Object points : Arrays.asList(new JSONArray(), "wrong")) {
+        for (String alias : Arrays.asList("touchMove", "pointerMove", "move", "touchMoveBatch", "moveBatch")) {
+            for (int pointsMode = 0; pointsMode < 3; pointsMode++) {
                 resetControllerState();
                 RecordingInputManagerShadow.reset();
                 call(start(1, 1, 1).put("marker", false));
                 clearEvents();
-                JSONObject body = new JSONObject().put("type", alias).put("points", points)
+                JSONObject body = new JSONObject().put("type", alias)
                         .put("x", 7).put("y", 8).put("marker", false);
+                if (pointsMode == 1) body.put("points", new JSONArray());
+                if (pointsMode == 2) body.put("points", "wrong");
                 JSONObject result = call(body);
                 assertEquals(1, events().size());
                 assertEquals(7f, events().get(0).x, 0f);
-                if (alias.equals("moveBatch")) assertEquals(0, result.getInt("pointCount"));
-                else assertFalse(result.has("pointCount"));
+                assertMoveResponseShape(result, alias, alias.contains("Batch") ? 0 : -1);
             }
         }
     }
@@ -415,9 +422,13 @@ public final class SmartisaxInputControllerCompatibilityTest {
         try {
             Future<JSONObject> first = pool.submit(() -> call(start(9, 11, 12).put("marker", false)));
             assertTrue(RecordingInputManagerShadow.injectEntered.await(2, TimeUnit.SECONDS));
-            Future<JSONObject> second = pool.submit(() -> call(new JSONObject().put("type", "move")
-                    .put("x", 21).put("y", 22).put("marker", false)));
-            assertThrows(TimeoutException.class, () -> second.get(100, TimeUnit.MILLISECONDS));
+            CountDownLatch secondChannelAttempted = new CountDownLatch(1);
+            Future<JSONObject> second = pool.submit(() -> {
+                secondChannelAttempted.countDown();
+                return call(new JSONObject().put("type", "move")
+                        .put("x", 21).put("y", 22).put("marker", false));
+            });
+            assertTrue(secondChannelAttempted.await(2, TimeUnit.SECONDS));
             assertEquals(1, events().size());
             RecordingInputManagerShadow.releaseInject.countDown();
             first.get(2, TimeUnit.SECONDS);
@@ -445,18 +456,77 @@ public final class SmartisaxInputControllerCompatibilityTest {
         expectIOException("touch_stream_pointer_mismatch", () -> call(new JSONObject()
                 .put("type", "up").put("x", 1).put("y", 2).put("marker", false)));
         expectIOException("touch_stream_pointer_mismatch", () -> call(new JSONObject()
+                .put("type", "cancel").put("marker", false)));
+        expectIOException("touch_stream_pointer_mismatch", () -> call(new JSONObject()
                 .put("type", "move").put("pointerId", "1e100").put("x", 1).put("y", 2)
                 .put("marker", false)));
         call(new JSONObject().put("type", "move").put("pointerId", "9.9")
                 .put("x", 1.9).put("y", Long.MAX_VALUE).put("marker", false));
         assertEquals(1f, events().get(events().size() - 1).x, 0f);
         assertEquals(0f, events().get(events().size() - 1).y, 0f);
+        call(new JSONObject().put("type", "move").put("pointerId", 9.9)
+                .put("x", "bad").put("y", 2).put("marker", false));
+        assertEquals(0f, events().get(events().size() - 1).x, 0f);
+        call(new JSONObject().put("type", "move").put("pointerId", "bad")
+                .put("x", 3).put("y", 4).put("marker", false));
+        assertEquals(3f, events().get(events().size() - 1).x, 0f);
         int before = events().size();
         assertThrows(ArithmeticException.class, () -> call(new JSONObject().put("type", "move")
                 .put("pointerId", throwingLong()).put("x", 1).put("y", 2).put("marker", false)));
         assertEquals(before, events().size());
+        int xBefore = intState("streamLastX");
+        long timeBefore = longState("streamLastEventTimeUptimeMs");
+        assertThrows(ArithmeticException.class, () -> call(new JSONObject().put("type", "move")
+                .put("pointerId", 9).put("x", throwingInt()).put("y", 2).put("marker", false)));
+        assertEquals(before, events().size());
+        assertEquals(xBefore, intState("streamLastX"));
+        assertEquals(timeBefore, longState("streamLastEventTimeUptimeMs"));
         expectIOException("missing_coordinate_x", () -> call(new JSONObject()
                 .put("type", "move").put("pointerId", 9).put("y", 2).put("marker", false)));
+        assertEquals(before, events().size());
+
+        resetControllerState();
+        RecordingInputManagerShadow.reset();
+        for (JSONObject missing : Arrays.asList(
+                new JSONObject().put("type", "tap").put("y", 1),
+                new JSONObject().put("type", "tap").put("x", 1),
+                new JSONObject().put("type", "swipe").put("y1", 2).put("x2", 3).put("y2", 4),
+                new JSONObject().put("type", "swipe").put("x1", 1).put("x2", 3).put("y2", 4),
+                new JSONObject().put("type", "swipe").put("x1", 1).put("y1", 2).put("y2", 4),
+                new JSONObject().put("type", "swipe").put("x1", 1).put("y1", 2).put("x2", 3),
+                new JSONObject().put("type", "touchStart").put("y", 1),
+                new JSONObject().put("type", "touchStart").put("x", 1))) {
+            expectIOExceptionPrefix("missing_coordinate_", () -> call(missing));
+            assertEquals(0, events().size());
+            assertFalse(booleanState("streamActive"));
+        }
+        call(start(7, 6, 5).put("marker", false));
+        int activeEvents = events().size();
+        for (JSONObject missing : Arrays.asList(
+                new JSONObject().put("type", "move").put("pointerId", 7).put("y", 1),
+                new JSONObject().put("type", "move").put("pointerId", 7).put("x", 1),
+                new JSONObject().put("type", "touchEnd").put("pointerId", 7).put("y", 1),
+                new JSONObject().put("type", "touchEnd").put("pointerId", 7).put("x", 1))) {
+            expectIOExceptionPrefix("missing_coordinate_", () -> call(missing));
+            assertEquals(activeEvents, events().size());
+            assertTrue(booleanState("streamActive"));
+            assertEquals(7L, longState("streamPointerId"));
+        }
+
+        resetControllerState();
+        RecordingInputManagerShadow.reset();
+        call(new JSONObject().put("type", "touchStart").put("pointerId", 9.9)
+                .put("x", 1).put("y", 2).put("marker", false));
+        assertEquals(9L, longState("streamPointerId"));
+        expectIOException("touch_stream_pointer_mismatch", () -> call(new JSONObject()
+                .put("type", "touchCancel").put("pointerId", "bad").put("marker", false)));
+        call(new JSONObject().put("type", "touchCancel").put("pointerId", 9)
+                .put("marker", false));
+        call(new JSONObject().put("type", "touchStart").put("pointerId", "bad")
+                .put("x", 1).put("y", 2).put("marker", false));
+        assertEquals(1L, longState("streamPointerId"));
+        call(new JSONObject().put("type", "touchEnd").put("x", 1).put("y", 2)
+                .put("marker", false));
     }
 
     @Test
@@ -493,6 +563,37 @@ public final class SmartisaxInputControllerCompatibilityTest {
         assertTrue(longState("lastInjectedMotionEventTimeUptimeMs") >= successfulTime);
         assertEquals(13, intState("streamLastX"));
         assertTrue(booleanState("streamActive"));
+
+        synchronized (RecordingInputManagerShadow.RESULTS) {
+            RecordingInputManagerShadow.RESULTS.add(false);
+            RecordingInputManagerShadow.RESULTS.add(false);
+        }
+        JSONArray allFailed = new JSONArray()
+                .put(new JSONObject().put("x", 70).put("y", 80))
+                .put(new JSONObject().put("x", 71).put("y", 81));
+        expectIOException("input_injection_failed", () -> call(new JSONObject()
+                .put("type", "moveBatch").put("points", allFailed).put("marker", false)));
+        assertEquals(13, intState("streamLastX"));
+        assertEquals(23, intState("streamLastY"));
+        assertTrue(booleanState("streamActive"));
+
+        resetControllerState();
+        RecordingInputManagerShadow.reset();
+        call(start(2, 1, 2).put("clientEventElapsedMs", 100.0).put("marker", false));
+        clearEvents();
+        synchronized (RecordingInputManagerShadow.RESULTS) {
+            RecordingInputManagerShadow.RESULTS.add(false);
+            RecordingInputManagerShadow.RESULTS.add(true);
+        }
+        JSONArray nonRegressing = new JSONArray()
+                .put(new JSONObject().put("x", 8).put("y", 9).put("clientEventElapsedMs", 150.0))
+                .put(new JSONObject().put("x", 10).put("y", 11).put("clientEventElapsedMs", 125.0));
+        JSONObject nonRegressingResult = call(new JSONObject().put("type", "moveBatch")
+                .put("points", nonRegressing).put("marker", false));
+        assertEquals(1, nonRegressingResult.getInt("injectedEvents"));
+        assertEquals(2, events().size());
+        assertTrue(events().get(1).eventTime >= events().get(0).eventTime);
+        assertEquals(10, intState("streamLastX"));
     }
 
     @Test
@@ -500,20 +601,24 @@ public final class SmartisaxInputControllerCompatibilityTest {
         for (String type : Arrays.asList("touchEnd", "touchCancel")) {
             resetControllerState();
             RecordingInputManagerShadow.reset();
-            call(start(3, 1, 2).put("marker", false));
+            call(start(3, 1, 2).put("clientEventElapsedMs", 10.0).put("marker", false));
+            long priorDiagnostic = longState("lastInjectedMotionEventTimeUptimeMs");
             synchronized (RecordingInputManagerShadow.RESULTS) {
                 RecordingInputManagerShadow.RESULTS.add(false);
             }
             expectIOException("input_injection_failed", () -> call(new JSONObject().put("type", type)
                     .put("pointerId", 3).put("x", 7).put("y", 8).put("marker", false)));
-            assertFalse(booleanState("streamActive"));
-            assertEquals(0L, longState("streamPointerId"));
+            assertEndStateCleared(priorDiagnostic);
             assertEquals(7, intState("streamLastX"));
+            assertEquals(8, intState("streamLastY"));
         }
         for (String type : Arrays.asList("touchEnd", "touchCancel")) {
             resetControllerState();
             RecordingInputManagerShadow.reset();
             call(start(4, 5, 6).put("marker", false));
+            long downTime = longState("streamDownTime");
+            long priorEventTime = longState("streamLastEventTimeUptimeMs");
+            ShadowSystemClock.advanceBy(Duration.ofMillis(10));
             RecordingInputManagerShadow.injectionFailure = new IllegalStateException("boom");
             IOException error = expectIOException("inputmanager_reflection_failed", () -> call(
                     new JSONObject().put("type", type).put("pointerId", 4)
@@ -522,6 +627,10 @@ public final class SmartisaxInputControllerCompatibilityTest {
             RecordingInputManagerShadow.injectionFailure = null;
             assertTrue(booleanState("streamActive"));
             assertEquals(4L, longState("streamPointerId"));
+            assertEquals(downTime, longState("streamDownTime"));
+            assertTrue(longState("streamLastEventTimeUptimeMs") >= priorEventTime);
+            assertEquals(5, intState("streamLastX"));
+            assertEquals(6, intState("streamLastY"));
             call(new JSONObject().put("type", "move").put("pointerId", 4)
                     .put("x", 11).put("y", 12).put("marker", false));
         }
@@ -554,6 +663,7 @@ public final class SmartisaxInputControllerCompatibilityTest {
                 .put("marker", false);
         call(noFallback);
         assertEquals(SystemClock.uptimeMillis(), events().get(events().size() - 1).eventTime);
+        assertEventTimingFallbacks();
     }
 
     @Test
@@ -595,6 +705,7 @@ public final class SmartisaxInputControllerCompatibilityTest {
         assertTrue(reflection.getCause() instanceof InvocationTargetException);
         assertSame(RecordingInputManagerShadow.getInstanceFailure,
                 ((InvocationTargetException) reflection.getCause()).getTargetException());
+        assertReflectionAndShortCircuitMappings();
     }
 
     @Test
@@ -636,6 +747,174 @@ public final class SmartisaxInputControllerCompatibilityTest {
                 .put("x", 2).put("y", 2)));
         assertTrue(longState("lastInjectedMotionEventTimeUptimeMs") > 0L);
         assertEquals(beforeMarker, currentMarkerGeneration());
+        assertMarkerPolicy();
+    }
+
+    private static void assertMoveResponseShape(JSONObject result, String alias, int pointCount)
+            throws JSONException {
+        String normalized = pointCount >= 0 ? "touchMoveBatch" : "touchMove";
+        assertEquals(normalized, result.getString("type"));
+        assertEquals(alias, result.getString("requestType"));
+        assertEquals("down-move-up", result.getString("stream"));
+        List<String> expected = new ArrayList<>(Arrays.asList(
+                "ok", "type", "requestType", "backend", "transport", "stream",
+                "eventTimeMode", "injectedEvents", "lastMotionEventTimeUptimeMs"));
+        if (pointCount >= 0) expected.add("pointCount");
+        expected.addAll(Arrays.asList("inputReceiveElapsedMs", "injectionDoneElapsedMs",
+                "injectionElapsedMs"));
+        assertEquals(expected, keys(result));
+        if (pointCount >= 0) assertEquals(pointCount, result.getInt("pointCount"));
+        else assertFalse(result.has("pointCount"));
+    }
+
+    private static void assertEndStateCleared(long priorDiagnostic) throws Exception {
+        assertFalse(booleanState("streamActive"));
+        assertEquals(0L, longState("streamPointerId"));
+        assertEquals(0L, longState("streamDownTime"));
+        assertFalse(booleanState("streamClientTimingActive"));
+        assertEquals(0.0d, doubleState("streamClientBaseElapsedMs"), 0.0d);
+        assertEquals(0L, longState("streamDeviceBaseUptimeMs"));
+        assertEquals(0L, longState("streamLastEventTimeUptimeMs"));
+        assertEquals(priorDiagnostic, longState("lastInjectedMotionEventTimeUptimeMs"));
+    }
+
+    private static void assertEventTimingFallbacks() throws Exception {
+        resetControllerState();
+        RecordingInputManagerShadow.reset();
+        call(start(1, 1, 1).put("eventElapsedMs", 100.0).put("marker", false));
+        long eventDown = events().get(0).eventTime;
+        ShadowSystemClock.advanceBy(Duration.ofMillis(30));
+        call(new JSONObject().put("type", "move").put("x", 2).put("y", 2)
+                .put("eventElapsedMs", 125.0).put("marker", false));
+        assertEquals(eventDown + 25, events().get(1).eventTime);
+
+        resetControllerState();
+        RecordingInputManagerShadow.reset();
+        call(start(1, 1, 1).put("e", 200.0).put("marker", false));
+        long compactDown = events().get(0).eventTime;
+        ShadowSystemClock.advanceBy(Duration.ofMillis(40));
+        call(new JSONObject().put("type", "move").put("x", 2).put("y", 2)
+                .put("e", 235.0).put("marker", false));
+        assertEquals(compactDown + 35, events().get(1).eventTime);
+
+        resetControllerState();
+        RecordingInputManagerShadow.reset();
+        call(start(1, 1, 1).put("eventElapsedMs", 300.0).put("marker", false));
+        ShadowSystemClock.advanceBy(Duration.ofMillis(50));
+        call(new JSONObject().put("type", "move").put("x", 2).put("y", 2)
+                .put("clientEventElapsedMs", JSONObject.NULL).put("eventElapsedMs", 325.0)
+                .put("e", 325.0).put("marker", false));
+        assertEquals(SystemClock.uptimeMillis(), events().get(1).eventTime);
+
+        resetControllerState();
+        RecordingInputManagerShadow.reset();
+        call(start(1, 1, 1).put("clientEventElapsedMs", 0.0).put("marker", false));
+        long clampDown = events().get(0).eventTime;
+        ShadowSystemClock.advanceBy(Duration.ofMillis(60010));
+        call(new JSONObject().put("type", "move").put("x", 2).put("y", 2)
+                .put("clientEventElapsedMs", 70000.0).put("marker", false));
+        assertEquals(clampDown + 60000, events().get(1).eventTime);
+    }
+
+    private static void assertReflectionAndShortCircuitMappings() throws Exception {
+        resetControllerState();
+        RecordingInputManagerShadow.reset();
+        RecordingInputManagerShadow.injectionFailure = new IllegalStateException("inject");
+        IOException injected = expectIOException("inputmanager_reflection_failed", () -> call(
+                new JSONObject().put("type", "key").put("key", "BACK")));
+        assertTrue(injected.getCause() instanceof InvocationTargetException);
+        assertSame(RecordingInputManagerShadow.injectionFailure,
+                ((InvocationTargetException) injected.getCause()).getTargetException());
+
+        resetControllerState();
+        RecordingInputManagerShadow.reset();
+        Method inject = RecordingInputManagerShadow.inputManagerClass()
+                .getDeclaredMethod("injectInputEvent", InputEvent.class, int.class);
+        controllerField("inputManagerInstance").set(null, new Object());
+        controllerField("injectInputEventMethod").set(null, inject);
+        IOException runtime = expectIOException("inputmanager_runtime_failed", () -> call(
+                new JSONObject().put("type", "tap").put("x", 1).put("y", 1)));
+        assertTrue(runtime.getCause() instanceof IllegalArgumentException);
+
+        resetControllerState();
+        RecordingInputManagerShadow.reset();
+        synchronized (RecordingInputManagerShadow.RESULTS) {
+            RecordingInputManagerShadow.RESULTS.add(false);
+        }
+        expectIOException("input_injection_failed", () -> call(new JSONObject()
+                .put("type", "tap").put("x", 1).put("y", 1)));
+        assertEquals(1, events().size());
+        assertEquals(MotionEvent.ACTION_DOWN, events().get(0).action);
+
+        resetControllerState();
+        RecordingInputManagerShadow.reset();
+        synchronized (RecordingInputManagerShadow.RESULTS) {
+            RecordingInputManagerShadow.RESULTS.add(false);
+        }
+        expectIOException("input_injection_failed", () -> call(new JSONObject()
+                .put("type", "key").put("key", "HOME")));
+        assertEquals(1, events().size());
+        assertEquals(KeyEvent.ACTION_DOWN, events().get(0).action);
+
+        resetControllerState();
+        RecordingInputManagerShadow.reset();
+        synchronized (RecordingInputManagerShadow.RESULTS) {
+            RecordingInputManagerShadow.RESULTS.add(true);
+            RecordingInputManagerShadow.RESULTS.add(false);
+        }
+        expectIOException("input_injection_failed", () -> call(new JSONObject()
+                .put("type", "key").put("key", "BACK")));
+        assertEquals(2, events().size());
+    }
+
+    private static void assertMarkerPolicy() throws Exception {
+        long generation = currentMarkerGeneration();
+        resetControllerState();
+        RecordingInputManagerShadow.reset();
+        call(swipe(1, 2, 3, 4));
+        assertEquals(++generation, currentMarkerGeneration());
+
+        resetControllerState();
+        RecordingInputManagerShadow.reset();
+        call(start(1, 1, 1));
+        assertEquals(++generation, currentMarkerGeneration());
+        JSONObject move = call(new JSONObject().put("type", "move").put("x", 2).put("y", 2));
+        assertEquals(generation, currentMarkerGeneration());
+        assertFalse(move.has("marker"));
+        JSONObject batch = call(new JSONObject().put("type", "moveBatch")
+                .put("points", new JSONArray().put(new JSONObject().put("x", 3).put("y", 3))));
+        assertEquals(generation, currentMarkerGeneration());
+        assertFalse(batch.has("marker"));
+        call(new JSONObject().put("type", "touchCancel").put("pointerId", 1));
+        assertEquals(++generation, currentMarkerGeneration());
+
+        resetControllerState();
+        RecordingInputManagerShadow.reset();
+        call(new JSONObject().put("type", "tap").put("x", 1).put("y", 1)
+                .put("marker", false));
+        assertEquals(generation, currentMarkerGeneration());
+        call(start(1, 1, 1).put("marker", false));
+        call(new JSONObject().put("type", "move").put("x", 2).put("y", 2)
+                .put("marker", true));
+        assertEquals(++generation, currentMarkerGeneration());
+        call(new JSONObject().put("type", "moveBatch").put("x", 3).put("y", 3)
+                .put("marker", true));
+        assertEquals(++generation, currentMarkerGeneration());
+
+        call(new JSONObject().put("type", "move").put("x", 4).put("y", 4)
+                .put("marker", "wrong"));
+        assertEquals(generation, currentMarkerGeneration());
+        int beforeStatus = events().size();
+        JSONObject wrongStatus = call(new JSONObject().put("type", "move")
+                .put("x", 4).put("y", 4).put("marker", false)
+                .put("markerStatus", "wrong"));
+        assertEquals(beforeStatus + 1, events().size());
+        assertFalse(wrongStatus.has("marker"));
+        call(new JSONObject().put("type", "touchEnd").put("pointerId", 1)
+                .put("x", 5).put("y", 5).put("marker", "wrong"));
+        assertEquals(++generation, currentMarkerGeneration());
+        call(new JSONObject().put("type", "key").put("key", "BACK").put("marker", true));
+        assertEquals(generation, currentMarkerGeneration());
     }
 
     private static JSONObject call(JSONObject body) throws IOException, JSONException {
@@ -715,6 +994,17 @@ public final class SmartisaxInputControllerCompatibilityTest {
         }
     }
 
+    private static IOException expectIOExceptionPrefix(String prefix, ThrowingCall call) throws Exception {
+        try {
+            call.run();
+            fail("expected IOException starting with " + prefix);
+            return null;
+        } catch (IOException error) {
+            assertTrue(error.getMessage(), error.getMessage().startsWith(prefix));
+            return error;
+        }
+    }
+
     private static long currentMarkerGeneration() throws JSONException {
         return SmartisaxTouchMarker.statusJson().getLong("generation");
     }
@@ -763,6 +1053,10 @@ public final class SmartisaxInputControllerCompatibilityTest {
 
     private static int intState(String name) throws Exception {
         return controllerField(name).getInt(null);
+    }
+
+    private static double doubleState(String name) throws Exception {
+        return controllerField(name).getDouble(null);
     }
 
     private static Number throwingInt() {

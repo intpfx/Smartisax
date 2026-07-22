@@ -114,11 +114,38 @@ class SmartisaxInputControllerMigrationTest(unittest.TestCase):
         ordered(handle, ["long injectionDoneElapsedMs", "if (!ok)", "new JSONObject()"])
         self.assertIn("return injectMotion(MotionEvent.ACTION_DOWN", method_body(source, "private static boolean injectTap"))
         self.assertIn("&& injectMotion(MotionEvent.ACTION_UP", method_body(source, "private static boolean injectTap"))
+        key = method_body(source, "private static boolean injectKey")
+        ordered(key, [
+            "downTime,", "downTime,", "KeyEvent.ACTION_DOWN", "keyCode", "0,", "0,",
+            "KeyCharacterMap.VIRTUAL_KEYBOARD", "0,", "KeyEvent.FLAG_FROM_SYSTEM",
+            "InputDevice.SOURCE_KEYBOARD", "))", "&& injectInputEvent(new KeyEvent(",
+            "KeyEvent.ACTION_UP", "keyCode", "KeyCharacterMap.VIRTUAL_KEYBOARD",
+            "KeyEvent.FLAG_FROM_SYSTEM", "InputDevice.SOURCE_KEYBOARD",
+        ])
         swipe = method_body(source, "private static int injectSwipe")
         self.assertIn("for (int i = 1; i < steps; i++)", swipe)
+        self.assertIn("} else {\n                ok = false;", swipe)
         self.assertIn("if (injectMotion(MotionEvent.ACTION_UP", swipe)
+        timing = method_body(source, "private static double clientEventElapsedMs")
+        ordered(timing, [
+            'body.has("clientEventElapsedMs")', 'body.optDouble("clientEventElapsedMs"',
+            'body.has("eventElapsedMs")', 'body.optDouble("eventElapsedMs"',
+            'body.has("e")', 'body.optDouble("e"', "return Double.NaN",
+        ])
         end = method_body(source, "private static boolean injectTouchEnd")
-        ordered(end, ["boolean ok = injectMotion", "streamLastX = x", "streamActive = false", "streamPointerId = 0L"])
+        ordered(end, [
+            "boolean ok = injectMotion", "streamLastX = x", "streamLastY = y",
+            "streamActive = false", "streamPointerId = 0L", "streamDownTime = 0L",
+            "streamClientTimingActive = false", "streamClientBaseElapsedMs = 0.0d",
+            "streamDeviceBaseUptimeMs = 0L", "streamLastEventTimeUptimeMs = 0L",
+        ])
+        ordered(handle, [
+            'json.put("marker", SmartisaxTouchMarker.flash(',
+            'requestInputFrameBoost("touch-marker-injected")',
+            'requestInputFrameBoost("input-" + normalizedType)',
+            'body.optBoolean("markerStatus", false)',
+            'json.put("marker", SmartisaxTouchMarker.statusJson())',
+        ])
 
     def test_task1_counts_and_recording_suite_are_exact(self):
         compatibility = TEST_SOURCE / "SmartisaxInputControllerCompatibilityTest.java"
@@ -136,6 +163,16 @@ class SmartisaxInputControllerMigrationTest(unittest.TestCase):
             self.assertIn(expected, text)
         self.assertNotIn("import android.hardware.input.InputManager", text)
         self.assertNotIn("Thread.sleep", text)
+        coverage_tokens = (
+            "assertMoveResponseShape(",
+            "secondChannelAttempted",
+            "assertEndStateCleared(",
+            "assertEventTimingFallbacks(",
+            "assertReflectionAndShortCircuitMappings(",
+            "assertMarkerPolicy(",
+        )
+        missing = [token for token in coverage_tokens if token not in text]
+        self.assertEqual([], missing, f"missing reviewed coverage: {missing}")
         self.assertEqual(12, len(list(SOURCE.rglob("*.java"))))
         self.assertEqual(24, len(list(SOURCE.rglob("*.kt"))))
         self.assertEqual(8062, sum(len(path.read_text("utf-8").splitlines()) for path in SOURCE.rglob("*.java")))
