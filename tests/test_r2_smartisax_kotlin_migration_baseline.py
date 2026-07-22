@@ -46,9 +46,9 @@ class SmartisaxKotlinMigrationBaselineTest(unittest.TestCase):
             "package": "com.smartisax.browser", "version_name": "0.7.19",
             "version_code": 70, "min_sdk": 30, "target_sdk": 30,
         })
-        self.assertEqual(baseline["java"]["file_count"], 14)
-        self.assertEqual(baseline["java"]["line_count"], 9971)
-        self.assertEqual(baseline["kotlin"]["file_count"], 3)
+        self.assertEqual(baseline["java"]["file_count"], 13)
+        self.assertEqual(baseline["java"]["line_count"], 9816)
+        self.assertEqual(baseline["kotlin"]["file_count"], 4)
         self.assertGreater(baseline["kotlin"]["line_count"], 0)
         production = sorted(
             path.relative_to(ROOT).as_posix()
@@ -76,7 +76,19 @@ class SmartisaxKotlinMigrationBaselineTest(unittest.TestCase):
         text = provider.read_text("utf-8")
         self.assertEqual(text.count("private interface SmartisaxAgentProvider"), 1)
         self.assertEqual(text.count("private class SmartisaxAgentAction"), 1)
-        self.assertEqual(len(list(source.glob("*.java"))), 14)
+        self.assertEqual(len(list(source.glob("*.java"))), 13)
+
+    def test_agent_config_is_kotlin_and_offline_guard_tracks_it(self):
+        source = ROOT / "apps/SmartisaxShell/src/com/smartisax/browser"
+        config = source / "SmartisaxAgentConfig.kt"
+        self.assertFalse((source / "SmartisaxAgentConfig.java").exists())
+        self.assertTrue(config.exists())
+        text = config.read_text("utf-8")
+        self.assertEqual(text.count("private class SmartisaxAgentConfig"), 1)
+        self.assertEqual(len(list(source.glob("*.java"))), 13)
+        offline = (ROOT / "tools/r2-agent0-offline-tests.py").read_text("utf-8")
+        self.assertIn('SRC / "SmartisaxAgentConfig.kt"', offline)
+        self.assertNotIn('SRC / "SmartisaxAgentConfig.java"', offline)
 
     def test_gradle_toolchain_is_pinned(self):
         launcher = (ROOT / "gradlew").read_text("utf-8")

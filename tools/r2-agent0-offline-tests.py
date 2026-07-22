@@ -2165,7 +2165,7 @@ def validate_action(raw: str) -> dict:
 
 def main() -> None:
     runtime = (SRC / "SmartisaxAgentRuntime.java").read_text(encoding="utf-8")
-    config = (SRC / "SmartisaxAgentConfig.java").read_text(encoding="utf-8")
+    config = (SRC / "SmartisaxAgentConfig.kt").read_text(encoding="utf-8")
     providers = (SRC / "SmartisaxAgentProviders.java").read_text(encoding="utf-8")
     capture = (SRC / "SmartisaxScreenCapture.java").read_text(encoding="utf-8")
     one_step = (SRC / "SmartisaxOneStepController.java").read_text(encoding="utf-8")
