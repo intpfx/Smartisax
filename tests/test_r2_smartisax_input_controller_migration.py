@@ -170,6 +170,11 @@ class SmartisaxInputControllerMigrationTest(unittest.TestCase):
             "assertEventTimingFallbacks(",
             "assertReflectionAndShortCircuitMappings(",
             "assertMarkerPolicy(",
+            "assertExactTapAck(",
+            "assertExactSwipeSamples(",
+            "assertReplacementStartPartialState(",
+            "awaitBlockedOnTouchLock(",
+            'assertEquals(priorEventTime + 10, longState("streamLastEventTimeUptimeMs"))',
         )
         missing = [token for token in coverage_tokens if token not in text]
         self.assertEqual([], missing, f"missing reviewed coverage: {missing}")

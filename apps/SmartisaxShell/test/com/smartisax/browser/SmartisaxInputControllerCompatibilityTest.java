@@ -280,6 +280,7 @@ public final class SmartisaxInputControllerCompatibilityTest {
         assertEquals("legacy-gesture", result.getString("stream"));
         assertEquals(7L, result.getLong("seq"));
         assertEquals(4.5, result.getDouble("clientElapsedMs"), 0.0);
+        assertExactTapAck(result);
         clearEvents();
         JSONObject strings = call(new JSONObject().put("type", "tap").put("x", "12")
                 .put("y", 12.9).put("seq", "9").put("clientElapsedMs", "4.5")
@@ -287,6 +288,7 @@ public final class SmartisaxInputControllerCompatibilityTest {
         assertEquals(12f, events().get(0).x, 0f);
         assertEquals(12f, events().get(0).y, 0f);
         assertEquals(9L, strings.getLong("seq"));
+        assertEquals(4.5, strings.getDouble("clientElapsedMs"), 0.0d);
         clearEvents();
         call(new JSONObject().put("type", "tap").put("x", "bad").put("y", 1)
                 .put("marker", false));
@@ -324,6 +326,7 @@ public final class SmartisaxInputControllerCompatibilityTest {
         assertThrows(ArithmeticException.class, () -> call(swipe(0, 0, 1, 1)
                 .put("duration", throwingInt()).put("marker", false)));
         assertEquals(0, events().size());
+        assertExactSwipeSamples();
     }
 
     @Test
@@ -404,15 +407,18 @@ public final class SmartisaxInputControllerCompatibilityTest {
     @Test
     public void touchLockSerializesStreamsAndTwoChannelsShareGlobalState() throws Exception {
         call(start(4, 10, 20).put("marker", false));
+        ShadowSystemClock.advanceBy(Duration.ofMillis(10));
         synchronized (RecordingInputManagerShadow.RESULTS) {
             RecordingInputManagerShadow.RESULTS.add(true);
             RecordingInputManagerShadow.RESULTS.add(false);
         }
-        expectIOException("input_injection_failed", () -> call(start(8, 30, 40).put("marker", false)));
+        expectIOException("input_injection_failed", () -> call(start(8, 30, 40)
+                .put("clientEventElapsedMs", 500.0).put("marker", false)));
         assertEquals(MotionEvent.ACTION_CANCEL, events().get(1).action);
         assertEquals(MotionEvent.ACTION_DOWN, events().get(2).action);
         assertFalse(booleanState("streamActive"));
         assertEquals(8L, longState("streamPointerId"));
+        assertReplacementStartPartialState(events().get(2));
 
         resetControllerState();
         RecordingInputManagerShadow.reset();
@@ -423,16 +429,27 @@ public final class SmartisaxInputControllerCompatibilityTest {
             Future<JSONObject> first = pool.submit(() -> call(start(9, 11, 12).put("marker", false)));
             assertTrue(RecordingInputManagerShadow.injectEntered.await(2, TimeUnit.SECONDS));
             CountDownLatch secondChannelAttempted = new CountDownLatch(1);
-            Future<JSONObject> second = pool.submit(() -> {
+            AtomicReference<JSONObject> secondResult = new AtomicReference<>();
+            AtomicReference<Throwable> secondFailure = new AtomicReference<>();
+            Thread second = new Thread(() -> {
                 secondChannelAttempted.countDown();
-                return call(new JSONObject().put("type", "move")
-                        .put("x", 21).put("y", 22).put("marker", false));
-            });
+                try {
+                    secondResult.set(call(new JSONObject().put("type", "move")
+                            .put("x", 21).put("y", 22).put("marker", false)));
+                } catch (Throwable error) {
+                    secondFailure.set(error);
+                }
+            }, "InputControllerSecondChannel");
+            second.start();
             assertTrue(secondChannelAttempted.await(2, TimeUnit.SECONDS));
+            awaitBlockedOnTouchLock(second);
             assertEquals(1, events().size());
             RecordingInputManagerShadow.releaseInject.countDown();
             first.get(2, TimeUnit.SECONDS);
-            second.get(2, TimeUnit.SECONDS);
+            second.join(2000);
+            assertFalse(second.isAlive());
+            assertNull(secondFailure.get());
+            assertNotNull(secondResult.get());
             assertEquals(2, events().size());
             assertEquals(21, intState("streamLastX"));
             assertEquals(9L, longState("streamPointerId"));
@@ -628,7 +645,7 @@ public final class SmartisaxInputControllerCompatibilityTest {
             assertTrue(booleanState("streamActive"));
             assertEquals(4L, longState("streamPointerId"));
             assertEquals(downTime, longState("streamDownTime"));
-            assertTrue(longState("streamLastEventTimeUptimeMs") >= priorEventTime);
+            assertEquals(priorEventTime + 10, longState("streamLastEventTimeUptimeMs"));
             assertEquals(5, intState("streamLastX"));
             assertEquals(6, intState("streamLastY"));
             call(new JSONObject().put("type", "move").put("pointerId", 4)
@@ -765,6 +782,100 @@ public final class SmartisaxInputControllerCompatibilityTest {
         assertEquals(expected, keys(result));
         if (pointCount >= 0) assertEquals(pointCount, result.getInt("pointCount"));
         else assertFalse(result.has("pointCount"));
+    }
+
+    private static void assertExactTapAck(JSONObject result) throws Exception {
+        assertTrue(result.getBoolean("ok"));
+        assertEquals("tap", result.getString("type"));
+        assertEquals("tap", result.getString("requestType"));
+        assertEquals("privileged-inputmanager", result.getString("backend"));
+        assertEquals("webrtc-datachannel-input", result.getString("transport"));
+        assertEquals("client-event-elapsed-relative-uptime", result.getString("eventTimeMode"));
+        assertEquals(2, result.getInt("injectedEvents"));
+        long received = result.getLong("inputReceiveElapsedMs");
+        long done = result.getLong("injectionDoneElapsedMs");
+        long elapsed = result.getLong("injectionElapsedMs");
+        assertTrue(received >= 0L);
+        assertTrue(done >= 0L);
+        assertTrue(elapsed >= 0L);
+        assertEquals(Math.max(0L, done - received), elapsed);
+        JSONObject marker = result.getJSONObject("marker");
+        assertEquals("touch-photon-marker", marker.getString("mode"));
+        assertEquals(currentMarkerGeneration(), marker.getLong("generation"));
+        assertEquals(SmartisaxTouchMarker.statusJson().getLong("generation"),
+                marker.getLong("generation"));
+    }
+
+    private static void assertExactSwipeSamples() throws Exception {
+        assertSwipeCase(null, 240, new int[][] {
+                {MotionEvent.ACTION_DOWN, 0, 0, 0},
+                {MotionEvent.ACTION_MOVE, 25, 13, 60},
+                {MotionEvent.ACTION_MOVE, 50, 25, 120},
+                {MotionEvent.ACTION_MOVE, 75, 38, 180},
+                {MotionEvent.ACTION_UP, 100, 50, 240},
+        });
+        assertSwipeCase("50", 50, new int[][] {
+                {MotionEvent.ACTION_DOWN, 0, 0, 0},
+                {MotionEvent.ACTION_MOVE, 50, 25, 25},
+                {MotionEvent.ACTION_UP, 100, 50, 50},
+        });
+        assertSwipeCase(99.9, 99, new int[][] {
+                {MotionEvent.ACTION_DOWN, 0, 0, 0},
+                {MotionEvent.ACTION_MOVE, 50, 25, 49},
+                {MotionEvent.ACTION_UP, 100, 50, 99},
+        });
+        assertSwipeCase(Long.MAX_VALUE, 50, new int[][] {
+                {MotionEvent.ACTION_DOWN, 0, 0, 0},
+                {MotionEvent.ACTION_MOVE, 50, 25, 25},
+                {MotionEvent.ACTION_UP, 100, 50, 50},
+        });
+    }
+
+    private static void assertSwipeCase(Object duration, int expectedDuration, int[][] samples)
+            throws Exception {
+        resetControllerState();
+        RecordingInputManagerShadow.reset();
+        JSONObject request = swipe(0, 0, 100, 50).put("marker", false);
+        if (duration != null) request.put("duration", duration);
+        JSONObject result = call(request);
+        assertEquals(samples.length, result.getInt("injectedEvents"));
+        assertEquals(samples.length, events().size());
+        long downTime = events().get(0).downTime;
+        for (int index = 0; index < samples.length; index++) {
+            int[] sample = samples[index];
+            RecordedEvent event = events().get(index);
+            assertMotion(event, sample[0], sample[1], sample[2]);
+            assertEquals(downTime, event.downTime);
+            assertEquals(downTime + sample[3], event.eventTime);
+        }
+        assertEquals(expectedDuration,
+                events().get(events().size() - 1).eventTime - downTime);
+    }
+
+    private static void assertReplacementStartPartialState(RecordedEvent failedDown)
+            throws Exception {
+        assertEquals(MotionEvent.ACTION_DOWN, failedDown.action);
+        assertEquals(30f, failedDown.x, 0f);
+        assertEquals(40f, failedDown.y, 0f);
+        assertFalse(booleanState("streamActive"));
+        assertEquals(8L, longState("streamPointerId"));
+        assertEquals(30, intState("streamLastX"));
+        assertEquals(40, intState("streamLastY"));
+        assertEquals(failedDown.downTime, longState("streamDownTime"));
+        assertEquals(500.0d, doubleState("streamClientBaseElapsedMs"), 0.0d);
+        assertEquals(failedDown.downTime, longState("streamDeviceBaseUptimeMs"));
+        assertEquals(failedDown.downTime, longState("streamLastEventTimeUptimeMs"));
+        assertTrue(booleanState("streamClientTimingActive"));
+    }
+
+    private static void awaitBlockedOnTouchLock(Thread thread) {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+        while (thread.isAlive() && thread.getState() != Thread.State.BLOCKED
+                && System.nanoTime() < deadline) {
+            Thread.yield();
+        }
+        assertTrue("second channel did not block on TOUCH_LOCK: " + thread.getState(),
+                thread.isAlive() && thread.getState() == Thread.State.BLOCKED);
     }
 
     private static void assertEndStateCleared(long priorDiagnostic) throws Exception {
