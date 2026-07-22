@@ -48,6 +48,14 @@ class SmartisaxKotlinMigrationBaselineTest(unittest.TestCase):
         })
         self.assertEqual(baseline["java"]["file_count"], 15)
         self.assertEqual(baseline["java"]["line_count"], 10306)
+        self.assertGreaterEqual(baseline["kotlin"]["file_count"], 1)
+        self.assertGreater(baseline["kotlin"]["line_count"], 0)
+        production = sorted(
+            path.relative_to(ROOT).as_posix()
+            for suffix in ("*.java", "*.kt")
+            for path in (ROOT / "apps/SmartisaxShell/src").rglob(suffix)
+        )
+        self.assertTrue(all(path in baseline["sha256"] for path in production))
         self.assertEqual(baseline["javascript_interfaces"], [
             "disablePortal", "disablePortalAutoStart", "disableWirelessAdb",
             "enablePortal", "enablePortalAutoStart", "enableWirelessAdb",
