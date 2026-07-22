@@ -118,7 +118,7 @@ class WirelessAdbController internal constructor(
         return try {
             adb.allowWirelessDebugging(true, bssid)
             settings.setWirelessAdbEnabled(true)
-            sleeper(3_000L)
+            sleepPreservingLegacyInterrupt(3_000L)
             ControlAction(
                 "privileged",
                 0,
@@ -133,10 +133,18 @@ class WirelessAdbController internal constructor(
         return try {
             adb.denyWirelessDebugging()
             settings.setWirelessAdbEnabled(false)
-            sleeper(1_000L)
+            sleepPreservingLegacyInterrupt(1_000L)
             ControlAction("privileged", 0, "disabled=1")
         } catch (error: Exception) {
             ControlAction("privileged", 125, error.toString())
+        }
+    }
+
+    private fun sleepPreservingLegacyInterrupt(millis: Long) {
+        try {
+            sleeper(millis)
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
         }
     }
 

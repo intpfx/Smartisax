@@ -49,6 +49,44 @@ class WirelessAdbControllerTest {
     }
 
     @Test
+    fun enableInterruptedSleepReinterruptsAndContinuesPrivilegedFlow() {
+        Thread.interrupted()
+        try {
+            val harness = ControllerHarness(
+                sleepFailure = InterruptedException("sleep interrupted"),
+            )
+
+            val state = harness.controller.enable()
+
+            assertEquals(
+                listOf(
+                    "adb.allow:true:${WirelessAdbContract.CURRENT_WIFI_BSSID_SENTINEL}",
+                    "settings.set:true",
+                    "sleep:3000",
+                    "adb.port",
+                    "settings.get",
+                    "adb.port",
+                    "network.ip",
+                    "network.bssid",
+                ),
+                harness.events,
+            )
+            assertEquals(
+                ControlAction(
+                    "privileged",
+                    0,
+                    "enabled_bssid=${WirelessAdbContract.CURRENT_WIFI_BSSID_SENTINEL} port=37099",
+                ),
+                state.action,
+            )
+            assertTrue(harness.root.scripts.isEmpty())
+            assertTrue(Thread.currentThread().isInterrupted)
+        } finally {
+            Thread.interrupted()
+        }
+    }
+
+    @Test
     fun enableFailureUsesExactRootFallbackAndComposesActionLog() {
         val harness = ControllerHarness()
         harness.adb.allowFailure = IllegalStateException("allow failed")
@@ -91,6 +129,37 @@ class WirelessAdbControllerTest {
         )
         assertFalse(state.enabled)
         assertEquals(ControlAction("privileged", 0, "disabled=1"), state.action)
+    }
+
+    @Test
+    fun disableInterruptedSleepReinterruptsAndContinuesPrivilegedFlow() {
+        Thread.interrupted()
+        try {
+            val harness = ControllerHarness(
+                enabled = true,
+                sleepFailure = InterruptedException("sleep interrupted"),
+            )
+
+            val state = harness.controller.disable()
+
+            assertEquals(
+                listOf(
+                    "adb.deny",
+                    "settings.set:false",
+                    "sleep:1000",
+                    "settings.get",
+                    "adb.port",
+                    "network.ip",
+                    "network.bssid",
+                ),
+                harness.events,
+            )
+            assertEquals(ControlAction("privileged", 0, "disabled=1"), state.action)
+            assertTrue(harness.root.scripts.isEmpty())
+            assertTrue(Thread.currentThread().isInterrupted)
+        } finally {
+            Thread.interrupted()
+        }
     }
 
     @Test
@@ -225,7 +294,10 @@ class WirelessAdbControllerTest {
         )
     }
 
-    private class ControllerHarness(enabled: Boolean = true) {
+    private class ControllerHarness(
+        enabled: Boolean = true,
+        private val sleepFailure: InterruptedException? = null,
+    ) {
         val events = mutableListOf<String>()
         val settings = FakeSettings(events, enabled)
         val adb = FakeAdb(events)
@@ -233,6 +305,7 @@ class WirelessAdbControllerTest {
         val root = FakeRoot(events)
         val controller = WirelessAdbController(settings, adb, network, root) { millis: Long ->
             events += "sleep:$millis"
+            sleepFailure?.let { throw it }
         }
     }
 
