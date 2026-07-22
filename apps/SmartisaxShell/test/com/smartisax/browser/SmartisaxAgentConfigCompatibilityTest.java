@@ -129,6 +129,9 @@ public final class SmartisaxAgentConfigCompatibilityTest {
         assertEquals("mimo_v25_vision", autoBoth.selectedProviderId());
         assertTrue(autoBoth.hasMimoKey());
         assertTrue(autoBoth.hasDeepSeekKey());
+        assertEquals(
+                "deepseek_text",
+                config("auto", "", "deep", "m", "d", "m", "d").selectedProviderId());
         assertEquals("deepseek_text", config("deepseek_text", "", "", "m", "d", "m", "d").selectedProviderId());
         assertEquals("mock", config("mock", "", "", "m", "d", "m", "d").selectedProviderId());
         assertFalse(config("auto", "\u001f \u0020", "", "m", "d", "m", "d").hasMimoKey());
@@ -140,6 +143,10 @@ public final class SmartisaxAgentConfigCompatibilityTest {
         assertEquals("unchanged", nullSecrets.redact("unchanged"));
 
         preferences.edit().putString("provider", "not-supported").commit();
+        assertEquals("auto", SmartisaxAgentConfig.load(context).providerPreference);
+
+        SmartisaxAgentConfig.save(context, new JSONObject().put("provider", "\u00a0mock\u00a0"));
+        assertEquals("auto", preferences.getString("provider", null));
         assertEquals("auto", SmartisaxAgentConfig.load(context).providerPreference);
     }
 
@@ -171,6 +178,10 @@ public final class SmartisaxAgentConfigCompatibilityTest {
                 config("auto", "", "", "m", "   ", "m", "d").deepSeekChatUrl());
         assertEquals("/chat/completions", config("auto", "", "", "m", "/chat/completions", "m", "d").deepSeekChatUrl());
         assertEquals("//chat/completions", config("auto", "", "", "m", "/", "m", "d").deepSeekChatUrl());
+        assertEquals(
+                "\u00a0https://deep.example///\u00a0/chat/completions",
+                config("auto", "", "", "m", "\u00a0https://deep.example///\u00a0", "m", "d")
+                        .deepSeekChatUrl());
     }
 
     private static SmartisaxAgentConfig config(
