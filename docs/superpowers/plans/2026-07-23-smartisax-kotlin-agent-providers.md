@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use `superpowers:subagent-driven-development` to execute this plan task-by-task. Every implementation step follows `superpowers:test-driven-development`; every task uses a fresh implementer with model `gpt-5.6-sol` explicitly selected and an independent dual reviewer.
 
-**Goal:** Freeze the complete Java-facing factory, provider-selection, prompt/envelope, response-parsing, HTTP/error, default-locale and helper contract of `SmartisaxAgentProviders`, then migrate that 309-line Java owner into the existing Kotlin provider file without changing callers or protocol behavior.
+**Goal:** Freeze the complete Java-facing factory, provider-selection, prompt/envelope, response-parsing, HTTP/error, default-locale and helper contract of `SmartisaxAgentProviders`, then co-locate the private Config, Provider, Action and Providers types in the existing Kotlin provider file without changing callers or protocol behavior.
 
-**Architecture:** Keep the private top-level `SmartisaxAgentProvider` interface and `SmartisaxAgentAction` in `SmartisaxAgentProvider.kt`, and append one file-private `SmartisaxAgentProviders` class to that same file so the effective Java package boundary does not widen. A private constructor plus companion `@JvmStatic @Throws(IOException::class) create(String?)` preserves the unchanged same-package Java call. Kotlin emits one outer static bridge and one Companion instance helper; tests and `javap -v` inspect those blocks separately. Task 1 adds a complete characterization suite for the untouched Java owner; because no production behavior is introduced, it uses the explicit characterization exception instead of manufacturing a failing test. Task 2 first proves a genuine ownership/count RED, then performs the minimal co-located Kotlin transliteration.
+**Architecture:** Move the complete private top-level `SmartisaxAgentConfig` and its existing facade from `SmartisaxAgentConfig.kt` into `SmartisaxAgentProvider.kt`, keep the existing private Provider/Action declarations there, and append one private `SmartisaxAgentProviders` class. This is required because Kotlin file-private Config cannot be referenced from a different Kotlin file; co-location preserves the non-public JVM class and unchanged Java callers without widening it to `internal`. A private constructor plus companion `@JvmStatic @Throws(IOException::class) create(String?)` preserves the same-package Java call. Kotlin emits one outer static bridge and one Companion instance helper; tests and `javap -v` inspect those blocks separately. A private injectable resolver seam makes the DNS exception branch deterministic with `127.0.0.1` and no DNS packet. Task 1 adds a complete characterization suite for the untouched Java owner; because no production behavior is introduced, it uses the explicit characterization exception instead of manufacturing a failing test. Task 2 first proves a genuine ownership/count RED, then performs the minimal co-located Kotlin migration.
 
 **Tech Stack:** Gradle 8.13, AGP 8.13.2, Kotlin 2.3.21, JDK 21, compileSdk 35, minSdk/targetSdk 30, Robolectric 4.16.1, JUnit 4, `org.json`, `HttpURLConnection`, loopback `ServerSocket`, Python `unittest`.
 
@@ -13,21 +13,21 @@
 - Work only in `${HOME}/Documents/Smartisax/.worktrees/smartisax-kotlin-platform-controls` on `codex/kotlin-platform-controls`. The reviewed source base is `0c546aed2dd19bc8d17baf20cf7897b27a461bf3`; Task 1 starts from the later clean plan commit. Do not edit `main` or `origin/main`.
 - Keep the real package `com.smartisax.browser`. The Phase 4 audit's isolated `com.android.shell` phrase is a documentation error contradicted by the source, Manifest and compiled ABI; do not propagate it.
 - Keep versionName `0.7.19`, versionCode `70`, minSdk/targetSdk `30`, manifests, signing identity, assets, WebRTC AAR and all four packaged ABIs unchanged.
-- Task 2 may modify production only in `apps/SmartisaxShell/src/com/smartisax/browser/SmartisaxAgentProvider.kt` and delete only `SmartisaxAgentProviders.java`. Do not modify `SmartisaxAgentRuntime`, `SmartisaxAgentConfig`, `SmartisaxAgentAction`, `StepRequest`, `SmartisaxScreenCapture`, `DevicePortalService`, `ShellBridge`, `SmartisaxInputController`, One Step, Accessibility, WebRTC, Projection, Activity or any other production owner.
+- Task 2 may modify production only in `apps/SmartisaxShell/src/com/smartisax/browser/SmartisaxAgentProvider.kt` and delete only `SmartisaxAgentProviders.java` plus `SmartisaxAgentConfig.kt`. The complete Config class/facade moves byte-for-byte except imports/package into the provider file; do not change their declarations or behavior. The only additional tool edit is adding `--offline` to the existing Gradle command in `tools/r2-build-smartisax-shell-gradle.sh`; no other build-script line changes. Do not modify `SmartisaxAgentRuntime`, `SmartisaxAgentAction`, `StepRequest`, `SmartisaxScreenCapture`, `DevicePortalService`, `ShellBridge`, `SmartisaxInputController`, One Step, Accessibility, WebRTC, Projection, Activity or any other production owner.
 - Keep `SmartisaxAgentProvider` and `SmartisaxAgentProviders` non-public. Do not change the private provider interface to `internal` or public, do not create a second Kotlin provider file, and do not add a caller-visible `INSTANCE` path.
 - Preserve the Java call `SmartisaxAgentProviders.create(String)` returning `SmartisaxAgentProvider`, true outer static dispatch, descriptor `(Ljava/lang/String;)Lcom/smartisax/browser/SmartisaxAgentProvider;`, and declared `IOException`. The Kotlin outer remains non-public/final, so its compiler-public static bridge is still only source-accessible to the package, matching the effective accessibility of the original package-private Java class/factory. The public Companion class and its instance `create` are accepted compiler helpers, not a caller path. `SmartisaxAgentRuntime.java` must remain byte-identical and compile unchanged.
 - Preserve provider IDs, exact errors, JSON insertion order, prompt text, response fallback behavior, transport settings, exception types/causes, default-locale behavior and helper boundaries. This is language equivalence, not protocol cleanup.
 - Task 1 adds exactly 12 JUnit methods and exactly 3 Python methods. The machine-confirmed base is 143 JVM tests in 27 XML files and 37 Smartisax Python tests in eight modules; after Task 1 and Task 2 the exact totals are 155 JVM tests and 40 Smartisax Python tests.
-- Production counts remain `11 Java / 7,617 Java lines / 25 Kotlin files` after Task 1 and become exactly `10 Java / 7,308 Java lines / 25 Kotlin files` after Task 2.
+- Production counts remain `11 Java / 7,617 Java lines / 25 Kotlin files` after Task 1 and become exactly `10 Java / 7,308 Java lines / 24 Kotlin files` after Task 2.
 - The lint baseline currently contains exactly 60 `<issue>` elements and one provider-owned `DefaultLocale` lineage record. Final Kotlin must use `request.goal.lowercase(Locale.getDefault())`, retain Turkish/default-JVM-locale behavior, move only that record's path/source position to the final Kotlin expression, remove the deleted Java path, add no suppression and retain exactly 60 records.
 - Every fenced shell block begins with `set -euo pipefail`; a block that pipes through `tee` must run with pipefail in that same shell. An expected RED command explicitly fails if tests unexpectedly pass. Shell variables use the `smartisax_` prefix and never repurpose `HOME`, `CODEX_HOME` or system-option names.
 - Task 1 is an explicit characterization exception to the production TDD rule: write the complete test class, fixtures and assertions before the first run, then prove they pass against the reviewed Java owner. A missing test helper/fixture is a test compilation error, not a genuine RED, and must never be reported as one. Task 2 retains a genuine source-ownership RED before production migration.
 - Do not freeze private Java provider nested-class names. Reflection of implementation helpers must resolve either a Java outer static method with a `null` receiver or the Kotlin Companion instance method with the Companion receiver, unwrap `InvocationTargetException`, and assert the original exception/cause.
-- Accept only the Kotlin compiler's synthetic `DefaultConstructorMarker` constructor in addition to the real private zero-argument constructor. `javap -v` must prove its `ACC_SYNTHETIC` flag. No usable public zero-argument constructor, outer `INSTANCE`, default-argument bridge or caller rewrite is allowed.
+- The Providers outer has exactly one private zero-argument constructor. It has no `DefaultConstructorMarker` constructor, usable public constructor, outer `INSTANCE`, default-argument bridge or caller rewrite.
 - Every task records a base, generated brief, RED/characterization and GREEN logs, report and review package under `.superpowers/sdd/`. Only one implementer writes the shared worktree at a time.
 - After each task, a fresh independent read-only reviewer must separately conclude `Specification compliance: APPROVED|CHANGES_REQUIRED` and `Code quality: APPROVED|CHANGES_REQUIRED`. The same implementer fixes every Critical/Important issue in a non-amended repair commit, regenerates the package and obtains re-review before the next task.
 - Maintain `.superpowers/sdd/progress.md`; after compaction reconcile it with `git log --oneline 0c546ae..HEAD` and do not repeat approved work.
-- Offline only. Do not run `adb`, `fastboot`, USB/device commands, install, flash, reboot, erase, uninstall, clear-data, device screenshots, live preflight or any script that can touch a physical phone. Loopback tests bind only `127.0.0.1`; `.invalid` is the only DNS-failure name and no public network is contacted.
+- Offline only. Every Gradle invocation includes `--offline`. Do not run `adb`, `fastboot`, USB/device commands, install, flash, reboot, erase, uninstall, clear-data, device screenshots, live preflight or any script that can touch a physical phone. HTTP tests bind only `127.0.0.1`; DNS failure is injected through the private resolver seam while the URL host remains `127.0.0.1`. Do not resolve `.invalid`, any public hostname or any non-loopback test host.
 - Enforce 50 GiB before each task and at slice completion:
 
 ```bash
@@ -41,7 +41,7 @@ test "$smartisax_available_kib" -ge 52428800
 ```bash
 set -euo pipefail
 test "$PWD" = "${HOME}/Documents/Smartisax/.worktrees/smartisax-kotlin-platform-controls"
-./gradlew --stop || true
+./gradlew --offline --stop || true
 for smartisax_target in "$PWD/build" "$PWD/apps/SmartisaxShell/build"; do
   case "$smartisax_target" in
     "$PWD/build"|"$PWD/apps/SmartisaxShell/build") rm -rf -- "$smartisax_target" ;;
@@ -66,7 +66,7 @@ SmartisaxInputController.kt     0c51a676a5a4806913c45ab59ba91c76a971d69e67d3c271
 AndroidManifest.xml             652b6b7493038815829a2f18f7402b3f168cd3ef98f9b9603f194ceb8d90a22a
 ```
 
-`SmartisaxAgentProvider.kt` is the sole intentional production modification. The other seven neighbors remain byte-identical. The Python slice test freezes all nine base hashes in Task 1 and retains the seven neighbor hashes after Task 2.
+`SmartisaxAgentProvider.kt` is the sole modified production file; `SmartisaxAgentProviders.java` and `SmartisaxAgentConfig.kt` are deleted after their complete implementations are co-located there. The other six neighbors remain byte-identical. The Python slice test freezes all nine base hashes in Task 1 and retains the six unchanged neighbor hashes after Task 2.
 
 ## Exact Compatibility Contract
 
@@ -89,7 +89,7 @@ AndroidManifest.xml             652b6b7493038815829a2f18f7402b3f168cd3ef98f9b960
 
 ### HTTP and pure helpers
 
-- Run `networkPreflight` before opening provider HTTP. `hostOf` uses `URL.getHost`; malformed URL maps to `provider_network_invalid_url` with cause, empty host maps to `provider_network_invalid_host`, and `.invalid` maps to `provider_network_dns_unavailable host=<host>` with the original `UnknownHostException`.
+- Run `networkPreflight` before opening provider HTTP. `hostOf` uses `URL.getHost`; malformed URL maps to `provider_network_invalid_url` with cause and empty host maps to `provider_network_invalid_host`. Production resolution still delegates to `InetAddress.getByName`; the private HostResolver seam defaults to that exact delegate. Tests inject `UnknownHostException` while resolving `127.0.0.1`, then restore the system delegate in `finally`, proving `provider_network_dns_unavailable host=127.0.0.1` and the original cause without a DNS lookup.
 - POST, `doOutput=true`, connect timeout 6000 ms, read timeout 20000 ms, headers `Authorization: Bearer <key>` and `Content-Type: application/json; charset=utf-8`, UTF-8 bytes, fixed-length streaming, closed output, 2xx input stream/non-2xx error stream and `disconnect()` in `finally` remain exact.
 - Non-2xx is `provider_http_<status> <body-prefix-280>`. `UnknownHostException`, `SocketTimeoutException` and `SocketException` map respectively to DNS, timeout and network-unavailable messages while retaining causes; other `IOException` instances pass through unchanged.
 - `readBody(null)==""`; UTF-8 lines concatenate without newline reinsertion; exactly 131072 characters pass, 131073 throws `provider_response_too_large`; the reader/input closes on success and failure. `limit(null,n)==""`, short/equal values remain whole and long values use exact prefix truncation.
@@ -99,9 +99,10 @@ AndroidManifest.xml             652b6b7493038815829a2f18f7402b3f168cd3ef98f9b960
 - Task 1 create: `apps/SmartisaxShell/test/com/smartisax/browser/SmartisaxAgentProvidersCompatibilityTest.java`.
 - Task 1 create, Task 2 update ownership/count expectations: `tests/test_r2_smartisax_agent_providers_migration.py`.
 - Task 2 modify production: `apps/SmartisaxShell/src/com/smartisax/browser/SmartisaxAgentProvider.kt`.
-- Task 2 delete production: `apps/SmartisaxShell/src/com/smartisax/browser/SmartisaxAgentProviders.java`.
+- Task 2 delete production: `apps/SmartisaxShell/src/com/smartisax/browser/SmartisaxAgentProviders.java` and `apps/SmartisaxShell/src/com/smartisax/browser/SmartisaxAgentConfig.kt` after both implementations are present in the target.
 - Task 2 update counts/ownership only: `tests/test_r2_smartisax_kotlin_migration_baseline.py`, `tests/test_r2_smartisax_platform_controls_migration.py`, `tests/test_r2_smartisax_wireless_adb_migration.py`, `tests/test_r2_smartisax_quick_controls_migration.py`, `tests/test_r2_smartisax_theme_heading_migration.py`, `tests/test_r2_smartisax_momentary_bridge_migration.py`, `tests/test_r2_smartisax_input_controller_migration.py`.
 - Task 2 update provider source selection/tokens only: `tools/r2-agent0-offline-tests.py`.
+- Task 2 add the mandatory flag to the existing Gradle invocation only: `tools/r2-build-smartisax-shell-gradle.sh`.
 - Task 2 relocate one provider lineage record only: `apps/SmartisaxShell/lint-baseline.xml`.
 
 ## Execution and Review Loop
@@ -160,6 +161,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.lang.reflect.Proxy;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
@@ -204,14 +206,9 @@ public final class SmartisaxAgentProvidersCompatibilityTest {
     @Test public void factoryAbiAndNonPublicTypesStayJavaCompatible() throws Exception {
         assertFalse(Modifier.isPublic(OWNER.getModifiers()));
         assertTrue(Modifier.isFinal(OWNER.getModifiers()));
+        assertEquals(1, OWNER.getDeclaredConstructors().length);
         Constructor<?> real = OWNER.getDeclaredConstructor();
         assertTrue(Modifier.isPrivate(real.getModifiers()));
-        for (Constructor<?> constructor : OWNER.getDeclaredConstructors()) {
-            if (constructor.equals(real)) continue;
-            assertTrue(constructor.isSynthetic());
-            assertArrayEquals(new Class<?>[]{kotlin.jvm.internal.DefaultConstructorMarker.class},
-                    constructor.getParameterTypes());
-        }
         List<Method> outerCreate = methodsNamed(OWNER, "create");
         assertEquals(1, outerCreate.size());
         Method create = outerCreate.get(0);
@@ -351,7 +348,8 @@ public final class SmartisaxAgentProvidersCompatibilityTest {
         message.put("content", "");
         SmartisaxAgentAction fallback = parseChat(new JSONObject().put("choices", new JSONArray().put(
                 new JSONObject().put("message", message))).toString());
-        assertWait(fallback); assertEquals("tool", fallback.summary);
+        assertEquals("wait", fallback.type); assertEquals(500, fallback.durationMs);
+        assertEquals(0.7d, fallback.confidence, 0.0d); assertEquals("tool", fallback.summary);
     }
 
     @Test public void chatResponseMissingMalformedAndNestedToolCallFailuresStayExact() throws Throwable {
@@ -360,7 +358,7 @@ public final class SmartisaxAgentProvidersCompatibilityTest {
                 () -> parseChat("{\"choices\":[]}" )).getMessage());
         assertEquals("provider_response_missing_message", expectThrows(IOException.class,
                 () -> parseChat("{\"choices\":[{}]}" )).getMessage());
-        assertEquals("empty_model_response", expectThrows(IOException.class,
+        assertEquals("model_response_missing_json_object", expectThrows(IOException.class,
                 () -> parseChat("{\"choices\":[{\"message\":{\"content\":\"\"}}]}" )).getMessage());
         assertEquals("model_response_missing_json_object", expectThrows(IOException.class,
                 () -> parseChat("{\"choices\":[{\"message\":{\"content\":\"plain\"}}]}" )).getMessage());
@@ -393,10 +391,7 @@ public final class SmartisaxAgentProvidersCompatibilityTest {
         assertEquals("provider_network_invalid_url", invalid.getMessage()); assertNotNull(invalid.getCause());
         assertEquals("provider_network_invalid_host", expectThrows(IOException.class,
                 () -> invokeImplementation("networkPreflight", new Class<?>[]{String.class}, "file:/empty")).getMessage());
-        IOException dns = expectThrows(IOException.class, () -> invokeImplementation("networkPreflight",
-                new Class<?>[]{String.class}, "https://smartisax-provider.invalid/v1"));
-        assertEquals("provider_network_dns_unavailable host=smartisax-provider.invalid", dns.getMessage());
-        assertTrue(dns.getCause() instanceof UnknownHostException);
+        assertInjectedDnsFailureIfSupported();
         int closedPort; try (ServerSocket socket = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))) {
             closedPort = socket.getLocalPort();
         }
@@ -477,6 +472,29 @@ public final class SmartisaxAgentProvidersCompatibilityTest {
     }
     private static String limit(String value, int maximum) throws Throwable {
         return (String) invokeImplementation("limit", new Class<?>[]{String.class, int.class}, value, maximum);
+    }
+    private static void assertInjectedDnsFailureIfSupported() throws Throwable {
+        Class<?> resolverType = null;
+        for (Class<?> nested : OWNER.getDeclaredClasses()) {
+            if (nested.getSimpleName().equals("HostResolver")) resolverType = nested;
+        }
+        if (resolverType == null) return; // Java baseline has no seam; its exact source hash freezes this branch.
+        Object resolver = Proxy.newProxyInstance(resolverType.getClassLoader(), new Class<?>[]{resolverType},
+                (proxy, method, arguments) -> {
+                    if (method.getName().equals("resolve")) throw new UnknownHostException("injected_test_dns");
+                    if (method.getName().equals("toString")) return "InjectedHostResolver";
+                    return null;
+                });
+        invokeImplementation("setHostResolverForTests", new Class<?>[]{resolverType}, resolver);
+        try {
+            IOException dns = expectThrows(IOException.class, () -> invokeImplementation("networkPreflight",
+                    new Class<?>[]{String.class}, "http://127.0.0.1/injected-dns"));
+            assertEquals("provider_network_dns_unavailable host=127.0.0.1", dns.getMessage());
+            assertTrue(dns.getCause() instanceof UnknownHostException);
+            assertEquals("injected_test_dns", dns.getCause().getMessage());
+        } finally {
+            invokeImplementation("setHostResolverForTests", new Class<?>[]{resolverType}, new Object[]{null});
+        }
     }
     private static void assertWait(SmartisaxAgentAction action) {
         assertEquals("wait", action.type); assertEquals(500, action.durationMs);
@@ -631,7 +649,8 @@ class SmartisaxAgentProvidersMigrationTest(unittest.TestCase):
 
     def test_task1_provider_contract_and_transport_tokens_are_frozen(self):
         source = JAVA.read_text("utf-8")
-        for token in ("mimo_v25_vision", "deepseek_text", "unknown_agent_provider_", "missing_mimo_api_key",
+        for token in ("SmartisaxAgentConfig.PROVIDER_MIMO", "SmartisaxAgentConfig.PROVIDER_DEEPSEEK",
+                      "unknown_agent_provider_", "missing_mimo_api_key",
                       "missing_deepseek_api_key", "toLowerCase().contains(\"finish\")", "setConnectTimeout(6000)",
                       "setReadTimeout(20000)", "setFixedLengthStreamingMode", "disconnect()",
                       "provider_response_missing_choices", "provider_response_missing_message",
@@ -653,7 +672,8 @@ class SmartisaxAgentProvidersMigrationTest(unittest.TestCase):
         names = re.findall(r"@Test\s+public void\s+(\w+)\(", test)
         self.assertEqual(list(TEST_NAMES), names)
         self.assertIn('InetAddress.getByName("127.0.0.1")', test)
-        self.assertIn("smartisax-provider.invalid", test); self.assertNotIn("https://api.", test)
+        self.assertIn('"http://127.0.0.1/injected-dns"', test)
+        self.assertNotIn(".invalid", test); self.assertNotIn("https://api.", test)
         root = ET.parse(BASELINE).getroot(); self.assertEqual(60, len(root.findall("issue")))
         provider = [issue for issue in root.findall("issue") if issue.attrib.get("id") == "DefaultLocale"
                     and (issue.find("location") is not None)
@@ -674,10 +694,10 @@ export ANDROID_SDK_ROOT="$PWD/third_party/android-sdk"
 bash -euo pipefail -c '{
   python3 -m unittest tests.test_r2_smartisax_agent_providers_migration -v &&
   python3 -m unittest discover -s tests -p "test_r2_smartisax_*.py" -v &&
-  ./gradlew --no-daemon :apps:SmartisaxShell:testDebugUnitTest \
+  ./gradlew --offline --no-daemon :apps:SmartisaxShell:testDebugUnitTest \
     --tests com.smartisax.browser.SmartisaxAgentProvidersCompatibilityTest &&
-  ./gradlew --no-daemon :apps:SmartisaxShell:testDebugUnitTest --rerun-tasks &&
-  ./gradlew --no-daemon :apps:SmartisaxShell:lintDebug --rerun-tasks
+  ./gradlew --offline --no-daemon :apps:SmartisaxShell:testDebugUnitTest --rerun-tasks &&
+  ./gradlew --offline --no-daemon :apps:SmartisaxShell:lintDebug --rerun-tasks
 } 2>&1 | tee .superpowers/sdd/agent-providers-task-1-characterization.log'
 cp apps/SmartisaxShell/build/reports/lint-results-debug.xml \
   .superpowers/sdd/agent-providers-task-1-lint-results.xml
@@ -717,16 +737,18 @@ Create `.superpowers/sdd/agent-providers-task-1-report.md` with exact results, c
 
 - Modify: `apps/SmartisaxShell/src/com/smartisax/browser/SmartisaxAgentProvider.kt`
 - Delete: `apps/SmartisaxShell/src/com/smartisax/browser/SmartisaxAgentProviders.java`
+- Delete: `apps/SmartisaxShell/src/com/smartisax/browser/SmartisaxAgentConfig.kt`
 - Modify: `tests/test_r2_smartisax_agent_providers_migration.py`
 - Modify: the seven existing migration/count modules listed in the File Map
 - Modify: `tools/r2-agent0-offline-tests.py`
+- Modify: `tools/r2-build-smartisax-shell-gradle.sh`
 - Modify: `apps/SmartisaxShell/lint-baseline.xml`
 
 **Interfaces:**
 
 - The Task 1 Java compatibility suite is immutable and must compile/pass unchanged.
-- The seven frozen neighbors remain byte-identical; Runtime/Config/Action/StepRequest are not edited.
-- Only owner/count/source-selection and the one provider lint-lineage location change outside production.
+- The six frozen neighbors remain byte-identical; Runtime/Action/StepRequest are not edited. Config moves complete and unchanged into the target before its old file is deleted.
+- Only owner/count/source-selection, the one provider lint-lineage location and the mandatory `--offline` build-script flag change outside production.
 
 - [ ] **Step 1: Preflight, record base and generate a fresh Task 2 brief**
 
@@ -743,34 +765,39 @@ ${HOME}/.codex/plugins/cache/openai-curated-remote/superpowers/6.1.1/skills/suba
 
 - [ ] **Step 2: Change ownership/count/checker expectations first and prove genuine RED**
 
-In `FROZEN`, delete only the `JAVA` and `TARGET` entries so the remaining seven neighbor hashes stay exact. Replace the first two Python methods with the executable bodies below; leave the third Task 1 lint-lineage method byte-identical until Step 4 so the RED is not caused by a future baseline edit.
+In `FROZEN`, delete only the `JAVA`, `TARGET` and `SRC / "SmartisaxAgentConfig.kt"` entries so the remaining six neighbor hashes stay exact. Replace the first two Python methods with the executable bodies below; leave the third Task 1 lint-lineage method byte-identical until Step 4 so the RED is not caused by a future baseline edit.
 
 ```python
     def test_task2_kotlin_owner_counts_and_neighbors_are_exact(self):
-        self.assertFalse(JAVA.exists())
+        self.assertFalse(JAVA.exists(), f"deleted Java owner still present: {JAVA}")
+        self.assertFalse((SRC / "SmartisaxAgentConfig.kt").exists())
         self.assertFalse((SRC / "SmartisaxAgentProviders.kt").exists())
         for path, expected in FROZEN.items():
             self.assertEqual(expected, hashlib.sha256(path.read_bytes()).hexdigest(), path)
         source = TARGET.read_text("utf-8")
         self.assertEqual(1, source.count("private interface SmartisaxAgentProvider"))
         self.assertEqual(1, source.count("private class SmartisaxAgentAction"))
+        self.assertEqual(1, source.count("private class SmartisaxAgentConfig private constructor("))
+        self.assertEqual(1, source.count("internal object SmartisaxAgentConfigFacade"))
         self.assertEqual(1, source.count("private class SmartisaxAgentProviders private constructor()"))
-        self.assertEqual(1, source.count("companion object"))
+        providers = source[source.index("private class SmartisaxAgentProviders private constructor()") :]
+        self.assertEqual(1, providers.count("companion object"))
         self.assertRegex(source, r"@JvmStatic\s+@Throws\(IOException::class\)\s+fun create\(id: String\?\)")
         self.assertEqual(10, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.java"))))
         self.assertEqual(7308, sum(len(path.read_text("utf-8").splitlines()) for path in (ROOT / "apps/SmartisaxShell/src").rglob("*.java")))
-        self.assertEqual(25, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.kt"))))
+        self.assertEqual(24, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.kt"))))
         runtime = RUNTIME.read_text("utf-8")
         self.assertEqual(1, runtime.count("SmartisaxAgentProviders.create("))
 
     def test_task2_provider_contract_and_transport_tokens_are_exact(self):
         source = TARGET.read_text("utf-8")
-        for token in ("mimo_v25_vision", "deepseek_text", "unknown_agent_provider_", "missing_mimo_api_key",
+        for token in ("SmartisaxAgentConfig.PROVIDER_MIMO", "SmartisaxAgentConfig.PROVIDER_DEEPSEEK",
+                      "unknown_agent_provider_", "missing_mimo_api_key",
                       "missing_deepseek_api_key", "lowercase(Locale.getDefault()).contains(\"finish\")",
                       "connectTimeout = 6000", "readTimeout = 20000", "setFixedLengthStreamingMode",
                       "connection?.disconnect()", "provider_response_missing_choices",
                       "provider_response_missing_message", "provider_response_too_large",
-                      "128 * 1024", "limit(response, 280)"):
+                      "128 * 1024", "limit(response, 280)", "hostResolver.resolve(host)"):
             self.assertIn(token, source)
         for ordered in (("body.put(\"model\"", "body.put(\"temperature\"", "body.put(\"max_tokens\"",
                          "body.put(\"response_format\""),
@@ -782,7 +809,7 @@ In `FROZEN`, delete only the `JAVA` and `TARGET` entries so the remaining seven 
             self.assertEqual(sorted(positions), positions)
 ```
 
-Update the baseline/co-location module and all seven existing count modules from 11/7617/25 to 10/7308/25; leave the `FROZEN` maps in the Momentary and Input modules unchanged because neither map contains either provider owner. In `tools/r2-agent0-offline-tests.py`, replace the provider Java read with the already-loaded `SmartisaxAgentProvider.kt`, reject the deleted Java path, and change only the exact syntax tokens needed for Kotlin: `6000`, `20000`, `lowercase(Locale.getDefault())`, Kotlin string/HTTP calls. Keep all existing provider behavioral assertions. Do not edit `lint-baseline.xml` in this RED step.
+Update the baseline/co-location module and all seven existing count modules from 11/7617/25 to 10/7308/24. In the baseline module, require both Config and Providers exactly once in `SmartisaxAgentProvider.kt`, and require the old Config/Providers files absent. In the Momentary module, read the Config/facade contract from `SmartisaxAgentProvider.kt`. Leave the `FROZEN` maps in the Momentary and Input modules unchanged because neither map contains any moved owner. In `tools/r2-agent0-offline-tests.py`, read both `config` and `providers` from the already-loaded `SmartisaxAgentProvider.kt`, reject both deleted paths, and change only the exact syntax tokens needed for Kotlin: `6000`, `20000`, `lowercase(Locale.getDefault())`, Kotlin string/HTTP calls. Keep all existing Config/provider behavioral assertions. Do not edit `lint-baseline.xml` in this RED step.
 
 Run before production migration:
 
@@ -803,17 +830,20 @@ bash -euo pipefail -c '{
 smartisax_red_status=$?
 set -e
 test "$smartisax_red_status" -ne 0
-grep -Eq 'SmartisaxAgentProviders.java|10 != 11|7308 != 7617|SmartisaxAgentProviders' \
-  .superpowers/sdd/agent-providers-task-2-red.log
+grep -F 'deleted Java owner still present:' .superpowers/sdd/agent-providers-task-2-red.log
+grep -F 'SmartisaxAgentProviders.java' .superpowers/sdd/agent-providers-task-2-red.log
+grep -Eq '10 != 11|7308 != 7617|24 != 25' .superpowers/sdd/agent-providers-task-2-red.log
 ```
 
 Expected: nonzero solely because old Java ownership/counts remain; syntax/import/setup failures are invalid RED.
 
 - [ ] **Step 3: Perform the minimal same-file Kotlin transliteration**
 
-Add exactly these imports beside the existing imports, append the complete class below after `SmartisaxAgentAction`, then delete `SmartisaxAgentProviders.java`. The explicit `!!` on the malformed first tool call is intentional legacy-NPE preservation.
+Add exactly these imports beside the existing imports, move the complete Config/facade block below before the existing interface, append the complete Providers class after `SmartisaxAgentAction`, then delete `SmartisaxAgentConfig.kt` and `SmartisaxAgentProviders.java`. The explicit `!!` on the malformed first tool call is intentional legacy-NPE preservation.
 
 ```kotlin
+import android.content.Context
+import android.content.SharedPreferences
 import org.json.JSONArray
 import java.io.BufferedReader
 import java.io.InputStream
@@ -827,9 +857,156 @@ import java.net.URL
 import java.nio.charset.StandardCharsets
 ```
 
+Insert this complete Config/facade block immediately after imports and before the existing `SmartisaxAgentProvider` interface. It is the exact current implementation moved without visibility or behavior changes:
+
+```kotlin
+private class SmartisaxAgentConfig private constructor(
+    @JvmField val providerPreference: String,
+    @JvmField val mimoApiKey: String?,
+    @JvmField val deepSeekApiKey: String?,
+    @JvmField val mimoChatUrl: String,
+    @JvmField val deepSeekBaseUrl: String,
+    @JvmField val mimoModel: String,
+    @JvmField val deepSeekModel: String,
+) {
+    fun selectedProviderId(): String = when {
+        providerPreference != PROVIDER_AUTO -> providerPreference
+        hasMimoKey() -> PROVIDER_MIMO
+        hasDeepSeekKey() -> PROVIDER_DEEPSEEK
+        else -> ""
+    }
+
+    fun hasMimoKey(): Boolean = mimoApiKey?.trimLegacy()?.isNotEmpty() == true
+
+    fun hasDeepSeekKey(): Boolean = deepSeekApiKey?.trimLegacy()?.isNotEmpty() == true
+
+    fun deepSeekChatUrl(): String {
+        val base = trimTrailingSlash(deepSeekBaseUrl)
+        return if (base.endsWith("/chat/completions")) base else "$base/chat/completions"
+    }
+
+    @Throws(JSONException::class)
+    fun redactedJson(): JSONObject = JSONObject()
+        .put("provider", providerPreference)
+        .put("selectedProvider", selectedProviderId())
+        .put("mimoKeySet", hasMimoKey())
+        .put("deepSeekKeySet", hasDeepSeekKey())
+        .put("mimoModel", mimoModel)
+        .put("deepSeekModel", deepSeekModel)
+        .put("mimoChatUrl", mimoChatUrl)
+        .put("deepSeekBaseUrl", deepSeekBaseUrl)
+
+    fun redact(value: String?): String {
+        var result = value.orEmpty()
+        if (hasMimoKey()) result = result.replace(mimoApiKey!!, "[mimo-api-key]")
+        if (hasDeepSeekKey()) result = result.replace(deepSeekApiKey!!, "[deepseek-api-key]")
+        return result
+    }
+
+    companion object {
+        const val PROVIDER_AUTO = "auto"
+        const val PROVIDER_MIMO = "mimo_v25_vision"
+        const val PROVIDER_DEEPSEEK = "deepseek_text"
+        const val PROVIDER_MOCK = "mock"
+        const val DEFAULT_MIMO_MODEL = "mimo-v2.5"
+        const val DEFAULT_DEEPSEEK_MODEL = "deepseek-v4-flash"
+        const val DEFAULT_MIMO_CHAT_URL = "https://api.xiaomimimo.com/v1/chat/completions"
+        const val DEFAULT_DEEPSEEK_BASE_URL = "https://api.deepseek.com"
+        private const val PREFS = "smartisax_agent"
+        private const val KEY_PROVIDER = "provider"
+        private const val KEY_MIMO_API_KEY = "mimo_api_key"
+        private const val KEY_DEEPSEEK_API_KEY = "deepseek_api_key"
+
+        @JvmStatic
+        fun load(context: Context): SmartisaxAgentConfig {
+            val preferences = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            return SmartisaxAgentConfig(
+                normalizeProvider(preferences.getString(KEY_PROVIDER, PROVIDER_AUTO)),
+                preferences.getString(KEY_MIMO_API_KEY, ""),
+                preferences.getString(KEY_DEEPSEEK_API_KEY, ""),
+                DEFAULT_MIMO_CHAT_URL,
+                DEFAULT_DEEPSEEK_BASE_URL,
+                DEFAULT_MIMO_MODEL,
+                DEFAULT_DEEPSEEK_MODEL,
+            )
+        }
+
+        @JvmStatic
+        fun save(context: Context, json: JSONObject) {
+            val preferences = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val editor = preferences.edit()
+            editor.putString(KEY_PROVIDER, normalizeProvider(json.optString("provider", PROVIDER_AUTO)))
+            updateSecret(editor, KEY_MIMO_API_KEY, optionalString(json, "mimoApiKey"))
+            updateSecret(editor, KEY_DEEPSEEK_API_KEY, optionalString(json, "deepSeekApiKey"))
+            editor.apply()
+        }
+
+        private fun optionalString(json: JSONObject, key: String): String? =
+            if (json.has(key)) json.optString(key, "") else null
+
+        private fun updateSecret(editor: SharedPreferences.Editor, key: String, value: String?) {
+            if (value == null) return
+            val trimmed = value.trimLegacy()
+            if (trimmed == "__clear__") {
+                editor.remove(key)
+            } else if (trimmed.isNotEmpty()) {
+                editor.putString(key, trimmed)
+            }
+        }
+
+        private fun normalizeProvider(provider: String?): String {
+            val value = provider?.trimLegacy() ?: PROVIDER_AUTO
+            return if (value == PROVIDER_MIMO || value == PROVIDER_DEEPSEEK ||
+                value == PROVIDER_MOCK || value == PROVIDER_AUTO
+            ) value else PROVIDER_AUTO
+        }
+
+        private fun trimTrailingSlash(value: String?): String {
+            var result = value?.trimLegacy().orEmpty()
+            while (result.endsWith('/') && result.length > 1) result = result.dropLast(1)
+            return result.ifEmpty { DEFAULT_DEEPSEEK_BASE_URL }
+        }
+
+        private fun String.trimLegacy(): String {
+            var start = 0
+            var end = length
+            while (start < end && this[start].code <= 0x20) start += 1
+            while (end > start && this[end - 1].code <= 0x20) end -= 1
+            return substring(start, end)
+        }
+    }
+}
+
+internal object SmartisaxAgentConfigFacade {
+    fun save(context: Context, json: JSONObject) = SmartisaxAgentConfig.save(context, json)
+}
+```
+
+Delete `SmartisaxAgentConfig.kt` only after this complete block and the existing Config compatibility tests compile from the target file.
+
+In `tools/r2-build-smartisax-shell-gradle.sh`, change exactly the existing Gradle line to:
+
+```bash
+set -euo pipefail
+"${ROOT_DIR}/gradlew" --offline --no-daemon \
+  :apps:SmartisaxShell:clean :apps:SmartisaxShell:assembleRelease
+```
+
 ```kotlin
 private class SmartisaxAgentProviders private constructor() {
+    private fun interface HostResolver {
+        @Throws(UnknownHostException::class)
+        fun resolve(host: String)
+    }
+
     companion object {
+        private val systemHostResolver = HostResolver { host -> InetAddress.getByName(host) }
+        @Volatile private var hostResolver = systemHostResolver
+
+        private fun setHostResolverForTests(resolver: HostResolver?) {
+            hostResolver = resolver ?: systemHostResolver
+        }
+
         @JvmStatic
         @Throws(IOException::class)
         fun create(id: String?): SmartisaxAgentProvider = when (id) {
@@ -1015,7 +1192,7 @@ private class SmartisaxAgentProviders private constructor() {
         private fun networkPreflight(url: String) {
             val host = hostOf(url)
             if (host.isEmpty()) throw IOException("provider_network_invalid_host")
-            try { InetAddress.getByName(host) }
+            try { hostResolver.resolve(host) }
             catch (error: UnknownHostException) {
                 throw IOException("provider_network_dns_unavailable host=$host", error)
             }
@@ -1086,7 +1263,8 @@ Replace the third Python method with this final executable body; together with t
         names = re.findall(r"@Test\s+public void\s+(\w+)\(", test)
         self.assertEqual(list(TEST_NAMES), names)
         self.assertIn('InetAddress.getByName("127.0.0.1")', test)
-        self.assertIn("smartisax-provider.invalid", test)
+        self.assertIn('"http://127.0.0.1/injected-dns"', test)
+        self.assertNotIn(".invalid", test)
         self.assertNotIn("https://api.", test)
         root = ET.parse(BASELINE).getroot()
         self.assertEqual(60, len(root.findall("issue")))
@@ -1116,7 +1294,7 @@ Now run fresh lint fail-closed. The report comparison excludes only lint's two b
 ```bash
 set -euo pipefail
 test -s .superpowers/sdd/agent-providers-task-1-lint-results.xml
-./gradlew --no-daemon :apps:SmartisaxShell:lintDebug --rerun-tasks \
+./gradlew --offline --no-daemon :apps:SmartisaxShell:lintDebug --rerun-tasks \
   2>&1 | tee .superpowers/sdd/agent-providers-task-2-lint.log
 test -s apps/SmartisaxShell/build/reports/lint-results-debug.xml
 python3 - <<'PY'
@@ -1172,8 +1350,9 @@ bash -euo pipefail -c '{
     tests.test_r2_smartisax_theme_heading_migration \
     tests.test_r2_smartisax_momentary_bridge_migration \
     tests.test_r2_smartisax_input_controller_migration -v &&
-  ./gradlew --no-daemon :apps:SmartisaxShell:testDebugUnitTest \
-    --tests com.smartisax.browser.SmartisaxAgentProvidersCompatibilityTest
+  ./gradlew --offline --no-daemon :apps:SmartisaxShell:testDebugUnitTest \
+    --tests com.smartisax.browser.SmartisaxAgentProvidersCompatibilityTest \
+    --tests com.smartisax.browser.SmartisaxAgentConfigCompatibilityTest
 } 2>&1 | tee .superpowers/sdd/agent-providers-task-2-green.log'
 smartisax_classes="apps/SmartisaxShell/build/intermediates/javac/debug/compileDebugJavaWithJavac/classes:apps/SmartisaxShell/build/tmp/kotlin-classes/debug"
 /opt/homebrew/opt/openjdk@21/bin/javap -classpath "$smartisax_classes" -p -s -v \
@@ -1198,7 +1377,8 @@ descriptor = r'\(Ljava/lang/String;\)Lcom/smartisax/browser/SmartisaxAgentProvid
 assert re.search(r'^final class com\.smartisax\.browser\.SmartisaxAgentProviders$', outer, re.M)
 assert not re.search(r'^public .*class com\.smartisax\.browser\.SmartisaxAgentProviders$', outer, re.M)
 assert re.search(r'(?ms)^  private com\.smartisax\.browser\.SmartisaxAgentProviders\(\);\n    descriptor: \(\)V\n    flags: .*ACC_PRIVATE', outer)
-assert re.search(r'(?ms)^  public com\.smartisax\.browser\.SmartisaxAgentProviders\(kotlin\.jvm\.internal\.DefaultConstructorMarker\);\n    descriptor: \(Lkotlin/jvm/internal/DefaultConstructorMarker;\)V\n    flags: .*ACC_PUBLIC.*ACC_SYNTHETIC', outer)
+assert len(re.findall(r'^  .*SmartisaxAgentProviders\(.*\);$', outer, re.M)) == 1
+assert not re.search(r'^  .*SmartisaxAgentProviders\(kotlin\.jvm\.internal\.DefaultConstructorMarker\);$', outer, re.M)
 outer_create = re.findall(r'(?ms)^  public static final com\.smartisax\.browser\.SmartisaxAgentProvider create\(java\.lang\.String\) throws java\.io\.IOException;\n    descriptor: ' + descriptor + r'\n    flags: .*ACC_PUBLIC.*ACC_STATIC.*ACC_FINAL', outer)
 companion_create = re.findall(r'(?ms)^  public final com\.smartisax\.browser\.SmartisaxAgentProvider create\(java\.lang\.String\) throws java\.io\.IOException;\n    descriptor: ' + descriptor + r'\n    flags: .*ACC_PUBLIC.*ACC_FINAL', companion)
 assert len(outer_create) == 1, len(outer_create)
@@ -1211,20 +1391,20 @@ assert 'create$default' not in outer + companion
 PY
 ```
 
-Expected: focused Python 30/30 (3 new + existing 27), unchanged 12/12 JUnit, and machine-checked effective factory/interface ABI. The outer is non-public, so its compiler-public static bridge retains the original effective package access; the Companion method is a compiler helper, not a second Java caller contract.
+Expected: focused Python 30/30 (3 new + existing 27), unchanged Providers 12/12 plus Config 5/5 JUnit, and machine-checked effective factory/interface ABI. The outer is non-public, so its compiler-public static bridge retains the original effective package access; the Companion method is a compiler helper, not a second Java caller contract.
 
 - [ ] **Step 6: Run the Task 2 full gate**
 
 ```bash
 set -euo pipefail
 bash -euo pipefail -c '{
-  ./gradlew --no-daemon :apps:SmartisaxShell:testDebugUnitTest --rerun-tasks &&
-  ./gradlew --no-daemon :apps:SmartisaxShell:lintDebug &&
+  ./gradlew --offline --no-daemon :apps:SmartisaxShell:testDebugUnitTest --rerun-tasks &&
+  ./gradlew --offline --no-daemon :apps:SmartisaxShell:lintDebug &&
   python3 -m unittest discover -s tests -p "test_r2_smartisax_*.py" -v &&
   python3 tools/r2-agent0-offline-tests.py &&
   test "$(find apps/SmartisaxShell/src -name "*.java" | wc -l | tr -d " ")" = 10 &&
   test "$(find apps/SmartisaxShell/src -name "*.java" -print0 | xargs -0 wc -l | tail -n 1 | awk "{print \$1}")" = 7308 &&
-  test "$(find apps/SmartisaxShell/src -name "*.kt" | wc -l | tr -d " ")" = 25 &&
+  test "$(find apps/SmartisaxShell/src -name "*.kt" | wc -l | tr -d " ")" = 24 &&
   git diff --check
 } 2>&1 | tee .superpowers/sdd/agent-providers-task-2-gate.log'
 python3 - <<'PY'
@@ -1244,6 +1424,7 @@ set -euo pipefail
 git add \
   apps/SmartisaxShell/src/com/smartisax/browser/SmartisaxAgentProvider.kt \
   apps/SmartisaxShell/src/com/smartisax/browser/SmartisaxAgentProviders.java \
+  apps/SmartisaxShell/src/com/smartisax/browser/SmartisaxAgentConfig.kt \
   apps/SmartisaxShell/lint-baseline.xml \
   tests/test_r2_smartisax_agent_providers_migration.py \
   tests/test_r2_smartisax_kotlin_migration_baseline.py \
@@ -1253,14 +1434,15 @@ git add \
   tests/test_r2_smartisax_theme_heading_migration.py \
   tests/test_r2_smartisax_momentary_bridge_migration.py \
   tests/test_r2_smartisax_input_controller_migration.py \
-  tools/r2-agent0-offline-tests.py
+  tools/r2-agent0-offline-tests.py \
+  tools/r2-build-smartisax-shell-gradle.sh
 git commit -m "refactor(shell): migrate agent providers to Kotlin"
 ${HOME}/.codex/plugins/cache/openai-curated-remote/superpowers/6.1.1/skills/subagent-driven-development/scripts/review-package \
   "$(sed -n '1p' .superpowers/sdd/agent-providers-task-2-base.txt)" HEAD \
   .superpowers/sdd/agent-providers-task-2-review.diff
 ```
 
-Create `.superpowers/sdd/agent-providers-task-2-report.md` with RED cause, focused/full tests, `javap`, lint 60, offline checker, 10/7308/25, seven frozen hashes and no-device/no-public-network statement. Repair and re-review every Critical/Important item before slice completion.
+Create `.superpowers/sdd/agent-providers-task-2-report.md` with RED cause, focused/full tests, `javap`, lint 60, offline checker, 10/7308/24, six frozen hashes and no-device/no-public-network statement. Repair and re-review every Critical/Important item before slice completion.
 
 ## Slice Completion Gate and Full-Slice Review
 
@@ -1275,7 +1457,7 @@ export AAPT2="$PWD/third_party/android-build-tools/build-tools_r35.0.1_macosx/an
 smartisax_available_kib="$(df -Pk ${HOME}/Documents/Smartisax | awk 'NR == 2 { print $4 }')"
 test "$smartisax_available_kib" -ge 52428800
 python3 -m unittest discover -s tests -p 'test_r2_smartisax_*.py' -v
-./gradlew --no-daemon :apps:SmartisaxShell:testDebugUnitTest --rerun-tasks
+./gradlew --offline --no-daemon :apps:SmartisaxShell:testDebugUnitTest --rerun-tasks
 python3 - <<'PY'
 import pathlib, xml.etree.ElementTree as ET
 files = list(pathlib.Path('apps/SmartisaxShell/build/test-results/testDebugUnitTest').glob('TEST-*.xml'))
@@ -1305,7 +1487,8 @@ descriptor = r'\(Ljava/lang/String;\)Lcom/smartisax/browser/SmartisaxAgentProvid
 assert re.search(r'^final class com\.smartisax\.browser\.SmartisaxAgentProviders$', outer, re.M)
 assert not re.search(r'^public .*class com\.smartisax\.browser\.SmartisaxAgentProviders$', outer, re.M)
 assert re.search(r'(?ms)^  private com\.smartisax\.browser\.SmartisaxAgentProviders\(\);\n    descriptor: \(\)V\n    flags: .*ACC_PRIVATE', outer)
-assert re.search(r'(?ms)^  public com\.smartisax\.browser\.SmartisaxAgentProviders\(kotlin\.jvm\.internal\.DefaultConstructorMarker\);\n    descriptor: \(Lkotlin/jvm/internal/DefaultConstructorMarker;\)V\n    flags: .*ACC_PUBLIC.*ACC_SYNTHETIC', outer)
+assert len(re.findall(r'^  .*SmartisaxAgentProviders\(.*\);$', outer, re.M)) == 1
+assert not re.search(r'^  .*SmartisaxAgentProviders\(kotlin\.jvm\.internal\.DefaultConstructorMarker\);$', outer, re.M)
 outer_create = re.findall(r'(?ms)^  public static final com\.smartisax\.browser\.SmartisaxAgentProvider create\(java\.lang\.String\) throws java\.io\.IOException;\n    descriptor: ' + descriptor + r'\n    flags: .*ACC_PUBLIC.*ACC_STATIC.*ACC_FINAL', outer)
 companion_create = re.findall(r'(?ms)^  public final com\.smartisax\.browser\.SmartisaxAgentProvider create\(java\.lang\.String\) throws java\.io\.IOException;\n    descriptor: ' + descriptor + r'\n    flags: .*ACC_PUBLIC.*ACC_FINAL', companion)
 assert len(outer_create) == 1, len(outer_create)
@@ -1316,7 +1499,7 @@ assert not re.search(r'^public interface com\.smartisax\.browser\.SmartisaxAgent
 assert not re.search(r'^  .* INSTANCE;$', outer, re.M)
 assert 'create$default' not in outer + companion
 PY
-./gradlew --no-daemon :apps:SmartisaxShell:lintDebug --rerun-tasks
+./gradlew --offline --no-daemon :apps:SmartisaxShell:lintDebug --rerun-tasks
 tools/r2-build-smartisax-shell.sh
 python3 tools/r2-agent0-offline-tests.py
 python3 tools/r2-verify-smartisax-apk.py hard-rom/build/apk/SmartisaxShell.apk --aapt2 "$AAPT2"
@@ -1330,11 +1513,10 @@ test "$smartisax_manifest_apk_sha" = "$smartisax_actual_apk_sha"
 shasum -a 256 hard-rom/build/apk/SmartisaxShell.SHA256SUMS.txt
 test "$(find apps/SmartisaxShell/src -name '*.java' | wc -l | tr -d ' ')" = 10
 test "$(find apps/SmartisaxShell/src -name '*.java' -print0 | xargs -0 wc -l | tail -n 1 | awk '{print $1}')" = 7308
-test "$(find apps/SmartisaxShell/src -name '*.kt' | wc -l | tr -d ' ')" = 25
+test "$(find apps/SmartisaxShell/src -name '*.kt' | wc -l | tr -d ' ')" = 24
 while read -r smartisax_source_path smartisax_expected_sha; do
   test "$(shasum -a 256 "$smartisax_source_path" | awk '{print $1}')" = "$smartisax_expected_sha"
 done <<'HASHES'
-apps/SmartisaxShell/src/com/smartisax/browser/SmartisaxAgentConfig.kt 34c05fadb47a1acb2a884e692f59aafea1ad6726a497a9f3939776ce210f442d
 apps/SmartisaxShell/src/com/smartisax/browser/SmartisaxAgentRuntime.java 9cb61ab450ddf463d856d376f85cd51712066ab98a459a185a67d205d48e208f
 apps/SmartisaxShell/src/com/smartisax/browser/SmartisaxScreenCapture.java 890a169837ea5eec20e76e22122f7a1df2b4446376a1fe97df099eac430c1d89
 apps/SmartisaxShell/src/com/smartisax/browser/DevicePortalService.java 7fd2bcc982e408759d97119b079521e2986d6fef32bbf81e66356d8dfaa863a3
@@ -1351,7 +1533,7 @@ df -Pk ${HOME}/Documents/Smartisax
 test -s .superpowers/sdd/agent-providers-full-slice.log
 ```
 
-Expected evidence: 40/40 Smartisax Python, 155/155 JVM, lint, signed release build, `PASS_AGENT0_OFFLINE_TESTS`, APK verifier, semantic manifest comparison, four exact ABIs, APK/checksum-manifest equality, fresh provider/interface `javap`, 10/7308/25, frozen neighbors, clean tree, at least 50 GiB and no device/public-network command.
+Expected evidence: 40/40 Smartisax Python, 155/155 JVM, lint, signed release build, `PASS_AGENT0_OFFLINE_TESTS`, APK verifier, semantic manifest comparison, four exact ABIs, APK/checksum-manifest equality, fresh provider/interface `javap`, 10/7308/24, six frozen neighbors, clean tree, at least 50 GiB and no device/public-network command.
 
 Generate `.superpowers/sdd/agent-providers-full-slice-review.diff` with `review-package 0c546aed2dd19bc8d17baf20cf7897b27a461bf3 HEAD` and `.superpowers/sdd/agent-providers-full-slice-verification.md`. Dispatch a fresh independent full-slice reviewer and require separate Specification compliance and Code quality approvals with no unresolved Critical/Important issue; record both in the ledger.
 
