@@ -64,3 +64,11 @@ class SmartisaxPlatformControlsMigrationTest(unittest.TestCase):
         self.assertGreaterEqual(baseline["kotlin"]["file_count"], 1)
         provider = "apps/SmartisaxShell/src/com/smartisax/browser/SmartisaxAgentProvider.kt"
         self.assertIn(provider, baseline["sha256"])
+
+    def test_repository_has_exactly_one_kotlin_shell_bridge(self):
+        module = load_module()
+        source = ROOT / "apps/SmartisaxShell/src/com/smartisax/browser"
+        selected = module.exactly_one_source(source, "ShellBridge")
+        self.assertEqual(selected.name, "ShellBridge.kt")
+        self.assertEqual(12, len(list(source.rglob("*.java"))))
+        self.assertEqual(24, len(list(source.rglob("*.kt"))))

@@ -121,3 +121,7 @@ private class SmartisaxAgentConfig private constructor(
         }
     }
 }
+
+internal object SmartisaxAgentConfigFacade {
+    fun save(context: Context, json: JSONObject) = SmartisaxAgentConfig.save(context, json)
+}

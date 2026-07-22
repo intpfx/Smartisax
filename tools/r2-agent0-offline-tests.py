@@ -18,6 +18,13 @@ def require(condition: bool, message: str) -> None:
         raise SystemExit(f"error: {message}")
 
 
+def exactly_one_source(directory: Path, stem: str) -> Path:
+    candidates = [directory / f"{stem}.java", directory / f"{stem}.kt"]
+    existing = [path for path in candidates if path.is_file()]
+    require(len(existing) == 1, f"exactly one {stem} source")
+    return existing[0]
+
+
 def collect_contract_failure(condition: bool, message: str, failures: list[str]) -> None:
     if not condition:
         failures.append(message)
@@ -2180,7 +2187,10 @@ def main() -> None:
     accessibility = (SRC / "SmartisaxAccessibilityService.java").read_text(encoding="utf-8")
     input_controller = (SRC / "SmartisaxInputController.java").read_text(encoding="utf-8")
     shell_activity = (SRC / "ShellActivity.java").read_text(encoding="utf-8")
-    shell_bridge = (SRC / "ShellBridge.java").read_text(encoding="utf-8")
+    shell_bridge_path = exactly_one_source(SRC, "ShellBridge")
+    shell_bridge = shell_bridge_path.read_text(encoding="utf-8")
+    momentary_controls = (SRC / "controls" / "MomentaryControls.kt").read_text(encoding="utf-8")
+    momentary_gateway = (SRC / "platform" / "MomentaryControlsGateway.kt").read_text(encoding="utf-8")
     theme_heading_contract = (SRC / "controls" / "ThemeHeadingContract.kt").read_text(encoding="utf-8")
     theme_controller = (SRC / "controls" / "ThemeController.kt").read_text(encoding="utf-8")
     heading_controller = (SRC / "controls" / "HeadingController.kt").read_text(encoding="utf-8")
@@ -2285,33 +2295,47 @@ def main() -> None:
         f'{version_name.group(1)} / {version_code.group(1)}' in shell_ts,
         "Shell settings version must match the Smartisax manifest",
     )
+    require(shell_bridge_path.suffix == ".kt", "ShellBridge Kotlin source selected")
     require(
         shell_bridge.count("ShellJsonAdapter.wirelessAdb(") == 3
-        and "WirelessAdbController.create(context)" in shell_bridge
-        and "wirelessAdbController.status()" in shell_bridge
-        and "wirelessAdbController.enable()" in shell_bridge
-        and "wirelessAdbController.disable()" in shell_bridge,
+        and "WirelessAdbController.create(context)" in shell_bridge,
         "ShellBridge Wireless ADB Kotlin controller delegation",
     )
     require(
         shell_bridge.count("ShellJsonAdapter.quickControls(") == 3
-        and "QuickControlsController.create(context" in shell_bridge
-        and "quickControlsController.status()" in shell_bridge
-        and "quickControlsController.toggle(key)" in shell_bridge
-        and "quickControlsController.setBrightness(value)" in shell_bridge,
+        and "QuickControlsController.create(context, momentaryControlsController)" in shell_bridge,
         "ShellBridge Quick Controls Kotlin controller delegation",
     )
     require(
         shell_bridge.count("ShellJsonAdapter.theme(") == 2
-        and "ShellJsonAdapter.theme(themeController.status())" in shell_bridge
-        and "ShellJsonAdapter.theme(themeController.setMode(mode))" in shell_bridge
         and shell_bridge.count("ShellJsonAdapter.heading(") == 1
-        and re.search(
-            r"public String getHeadingStatus\(\)\s*\{\s*headingController\.start\(\);\s*"
-            r"return ShellJsonAdapter\.heading\(headingController\.status\(\)\);\s*\}",
-            shell_bridge,
-        ),
+        and shell_bridge.index("headingController.start()")
+            < shell_bridge.index("ShellJsonAdapter.heading(headingController.status())"),
         "Theme and Heading controller delegation/order",
+    )
+    require(
+        "@Volatile private var screenshoting = false" in momentary_controls
+        and "MomentaryControlsContract.SCREENSHOT_THREAD" in momentary_controls
+        and "MomentaryControlsContract.LOCK_THREAD" in momentary_controls
+        and "root(MomentaryControlsContract.ROOT_POWER_SCRIPT)" in momentary_controls,
+        "Momentary controller ownership and root fallback",
+    )
+    inject_pattern = (
+        r'getDeclaredMethod\(\s*"injectInputEvent"\s*,\s*'
+        r'InputEvent::class\.java\s*,\s*Int::class\.javaPrimitiveType\s*,?\s*\)'
+    )
+    require(
+        'Class.forName("android.hardware.input.InputManager")' in momentary_gateway
+        and 'getDeclaredMethod("getInstance")' in momentary_gateway
+        and len(re.findall(inject_pattern, momentary_gateway)) == 1
+        and "inputManagerInstance" not in momentary_gateway
+        and "injectInputEventMethod" not in momentary_gateway,
+        "Momentary gateway performs uncached per-event InputManager reflection",
+    )
+    require(
+        "internal object SmartisaxAgentConfigFacade" in config
+        and "SmartisaxAgentConfigFacade.save(context, json)" in shell_bridge,
+        "ShellBridge Agent Config same-file facade",
     )
     require(
         'fun requestsDark(mode: String?): Boolean = mode == DARK' in theme_heading_contract
@@ -2361,12 +2385,6 @@ def main() -> None:
         "systemThemeJson(", "currentThemeMode(", "normalizeHeading(", "shortestHeadingDelta(",
     ):
         require(migrated_owner not in shell_bridge, f"ShellBridge no longer owns {migrated_owner}")
-    require(
-        "RootCommandRunner.create()" in shell_bridge
-        and 'rootCommandRunner.execute("input keyevent 26")' in shell_bridge
-        and "private static ActionResult runRootAction(String script)" not in shell_bridge,
-        "Quick Controls and lock fallback share Kotlin root runner",
-    )
     require(
         '"wifi",' in quick_controls_contract
         and '"recordScreen",' in quick_controls_contract

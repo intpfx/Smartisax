@@ -5,7 +5,17 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "apps/SmartisaxShell/src/com/smartisax/browser"
-SHELL_BRIDGE = SOURCE / "ShellBridge.java"
+
+
+def shell_bridge_source(source):
+    candidates = [source / "ShellBridge.java", source / "ShellBridge.kt"]
+    existing = [path for path in candidates if path.is_file()]
+    if len(existing) != 1:
+        raise AssertionError(f"expected exactly one ShellBridge source, got {existing}")
+    return existing[0]
+
+
+SHELL_BRIDGE = shell_bridge_source(SOURCE)
 SHELL_ACTIVITY = SOURCE / "ShellActivity.java"
 THEME_HEADING_CONTRACT = SOURCE / "controls/ThemeHeadingContract.kt"
 THEME_CONTROLLER = SOURCE / "controls/ThemeController.kt"
@@ -69,9 +79,10 @@ class SmartisaxThemeHeadingMigrationTest(unittest.TestCase):
     def test_contract_seam_exists_before_runtime_migration(self):
         self.assertTrue(THEME_HEADING_CONTRACT.is_file(), THEME_HEADING_CONTRACT)
 
-    def test_kotlin_owns_theme_heading_and_java_is_thin(self):
+    def test_kotlin_owns_theme_heading_and_bridge_is_thin(self):
         bridge = SHELL_BRIDGE.read_text("utf-8")
         activity = SHELL_ACTIVITY.read_text("utf-8")
+        self.assertEqual(SHELL_BRIDGE.suffix, ".kt")
         for path in (
             THEME_CONTROLLER,
             HEADING_CONTROLLER,
@@ -80,15 +91,14 @@ class SmartisaxThemeHeadingMigrationTest(unittest.TestCase):
         ):
             self.assertTrue(path.is_file(), path)
         for expected in (
-            "private final ThemeController themeController;",
-            "private final HeadingController headingController;",
+            "private val themeController", "private val headingController",
             "ThemeController.create(context)",
             "HeadingController.create(context)",
             "ShellJsonAdapter.theme(themeController.status())",
             "ShellJsonAdapter.theme(themeController.setMode(mode))",
             "ShellJsonAdapter.heading(headingController.status())",
-            "headingController.start();",
-            "headingController.stop();",
+            "fun startHeadingProvider() = headingController.start()",
+            "fun stopHeadingProvider() = headingController.stop()",
         ):
             self.assertIn(expected, bridge)
         for removed in (
@@ -106,15 +116,11 @@ class SmartisaxThemeHeadingMigrationTest(unittest.TestCase):
             "shortestHeadingDelta(",
         ):
             self.assertNotIn(removed, bridge)
-        self.assertEqual(13, len(list(SOURCE.rglob("*.java"))))
-        self.assertEqual(21, len(list(SOURCE.rglob("*.kt"))))
-
-        heading_status = extract_method_body(bridge, "public String getHeadingStatus()")
-        self.assertRegex(
-            heading_status,
-            r"\A\s*headingController\.start\(\);\s*"
-            r"return ShellJsonAdapter\.heading\(headingController\.status\(\)\);\s*\Z",
-        )
+        self.assertEqual(12, len(list(SOURCE.rglob("*.java"))))
+        self.assertEqual(24, len(list(SOURCE.rglob("*.kt"))))
+        self.assertLess(bridge.index("fun getHeadingStatus()"), bridge.index("headingController.start()"))
+        self.assertLess(bridge.index("headingController.start()"),
+                        bridge.index("ShellJsonAdapter.heading(headingController.status())"))
         controller = HEADING_CONTROLLER.read_text("utf-8")
         for signature in (
             "fun start()",

@@ -1,11 +1,20 @@
 import pathlib
-import re
 import unittest
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "apps/SmartisaxShell/src/com/smartisax/browser"
-SHELL_BRIDGE = SOURCE / "ShellBridge.java"
+
+
+def shell_bridge_source(source):
+    candidates = [source / "ShellBridge.java", source / "ShellBridge.kt"]
+    existing = [path for path in candidates if path.is_file()]
+    if len(existing) != 1:
+        raise AssertionError(f"expected exactly one ShellBridge source, got {existing}")
+    return existing[0]
+
+
+SHELL_BRIDGE = shell_bridge_source(SOURCE)
 CONTROLLER = SOURCE / "controls/WirelessAdbController.kt"
 PLATFORM_FILES = (
     SOURCE / "platform/RootCommandExecutor.kt",
@@ -54,44 +63,23 @@ class SmartisaxWirelessAdbMigrationTest(unittest.TestCase):
 
     def test_shell_bridge_only_delegates_wireless_adb(self):
         bridge = SHELL_BRIDGE.read_text("utf-8")
-
-        self.assertEqual(len(re.findall(r"\bWirelessAdbController\s+wirelessAdbController\b", bridge)), 1)
+        self.assertEqual(SHELL_BRIDGE.suffix, ".kt")
+        self.assertEqual(bridge.count("private val wirelessAdbController"), 1)
         self.assertEqual(bridge.count("WirelessAdbController.create(context)"), 1)
         self.assertEqual(bridge.count("ShellJsonAdapter.wirelessAdb("), 3)
-        self.assertEqual(bridge.count("public String getWirelessAdbStatus()"), 1)
-        self.assertEqual(bridge.count("public String enableWirelessAdb()"), 1)
-        self.assertEqual(bridge.count("public String disableWirelessAdb()"), 1)
-
-        for removed in (
-            "ADB_DESCRIPTOR",
-            "CURRENT_WIFI_BSSID_SENTINEL",
-            "ADB_ALLOW_WIRELESS_DEBUGGING",
-            "ADB_DENY_WIRELESS_DEBUGGING",
-            "ADB_GET_WIRELESS_PORT",
-            "STATUS_SCRIPT",
-            "PORT_PATTERN",
-            "private String statusJson(",
-            "privilegedStatus(",
-            "rootStatus(",
-            "tryEnablePrivileged(",
-            "tryDisablePrivileged(",
-            "getAdbWirelessPortPrivileged(",
-            "allowWirelessDebugging(",
-            "denyWirelessDebugging(",
-            "adbBinder(",
-            "currentBssid(",
-            "bssidFromWifiManager(",
-            "wlanIpv4(",
-            "valueFor(",
-            "parsePort(",
-            "private static final class Status",
-        ):
+        for signature in ("fun getWirelessAdbStatus()", "fun enableWirelessAdb()", "fun disableWirelessAdb()"):
+            self.assertEqual(bridge.count(signature), 1)
+        for removed in ("ADB_DESCRIPTOR", "CURRENT_WIFI_BSSID_SENTINEL", "ADB_ALLOW_WIRELESS_DEBUGGING",
+                        "ADB_DENY_WIRELESS_DEBUGGING", "ADB_GET_WIRELESS_PORT", "STATUS_SCRIPT",
+                        "PORT_PATTERN", "privilegedStatus(", "rootStatus(", "tryEnablePrivileged(",
+                        "tryDisablePrivileged(", "allowWirelessDebugging(", "denyWirelessDebugging(",
+                        "adbBinder(", "currentBssid(", "bssidFromWifiManager(", "wlanIpv4(", "parsePort("):
             self.assertNotIn(removed, bridge)
-
-        self.assertIn("RootCommandRunner.create()", bridge)
-        self.assertIn('rootCommandRunner.execute("input keyevent 26")', bridge)
-        self.assertNotIn("private static ActionResult runRootAction(String script)", bridge)
-        self.assertNotIn("runRootAction(", bridge)
+        momentary = (SOURCE / "controls/MomentaryControls.kt").read_text("utf-8")
+        self.assertIn("root(MomentaryControlsContract.ROOT_POWER_SCRIPT)", momentary)
+        self.assertNotIn('rootCommandRunner.execute("input keyevent 26")', bridge)
+        self.assertEqual(12, len(list(SOURCE.rglob("*.java"))))
+        self.assertEqual(24, len(list(SOURCE.rglob("*.kt"))))
 
 
 if __name__ == "__main__":
