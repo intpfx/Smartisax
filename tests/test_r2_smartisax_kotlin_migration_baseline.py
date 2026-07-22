@@ -47,8 +47,8 @@ class SmartisaxKotlinMigrationBaselineTest(unittest.TestCase):
             "version_code": 70, "min_sdk": 30, "target_sdk": 30,
         })
         self.assertEqual(baseline["java"]["file_count"], 13)
-        self.assertEqual(baseline["java"]["line_count"], 9816)
-        self.assertEqual(baseline["kotlin"]["file_count"], 4)
+        self.assertEqual(baseline["java"]["line_count"], 9516)
+        self.assertEqual(baseline["kotlin"]["file_count"], 10)
         self.assertGreater(baseline["kotlin"]["line_count"], 0)
         production = sorted(
             path.relative_to(ROOT).as_posix()

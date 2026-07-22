@@ -2173,6 +2173,12 @@ def main() -> None:
     input_controller = (SRC / "SmartisaxInputController.java").read_text(encoding="utf-8")
     shell_activity = (SRC / "ShellActivity.java").read_text(encoding="utf-8")
     shell_bridge = (SRC / "ShellBridge.java").read_text(encoding="utf-8")
+    wireless_adb_controller = (SRC / "controls" / "WirelessAdbController.kt").read_text(encoding="utf-8")
+    wireless_adb_contract = (SRC / "platform" / "WirelessAdbContract.kt").read_text(encoding="utf-8")
+    root_command_executor = (SRC / "platform" / "RootCommandExecutor.kt").read_text(encoding="utf-8")
+    settings_gateway = (SRC / "platform" / "SettingsGateway.kt").read_text(encoding="utf-8")
+    adb_binder_gateway = (SRC / "platform" / "AdbBinderGateway.kt").read_text(encoding="utf-8")
+    wireless_network_gateway = (SRC / "platform" / "WirelessNetworkGateway.kt").read_text(encoding="utf-8")
     device_portal = (SRC / "DevicePortalService.java").read_text(encoding="utf-8")
     smartisax_manifest = (ROOT / "apps" / "SmartisaxShell" / "AndroidManifest.xml").read_text(encoding="utf-8")
     shell_ts = (ROOT / "apps" / "SmartisaxShell" / "assets-src" / "shell.ts").read_text(encoding="utf-8")
@@ -2259,6 +2265,77 @@ def main() -> None:
     require(
         f'{version_name.group(1)} / {version_code.group(1)}' in shell_ts,
         "Shell settings version must match the Smartisax manifest",
+    )
+    require(
+        shell_bridge.count("ShellJsonAdapter.wirelessAdb(") == 3
+        and "WirelessAdbController.create(context)" in shell_bridge
+        and "wirelessAdbController.status()" in shell_bridge
+        and "wirelessAdbController.enable()" in shell_bridge
+        and "wirelessAdbController.disable()" in shell_bridge,
+        "ShellBridge Wireless ADB Kotlin controller delegation",
+    )
+    require(
+        "private static ActionResult runRootAction(String script)" in shell_bridge,
+        "Quick Controls retain ShellBridge root fallback",
+    )
+    for removed_wireless_adb_owner in (
+        "ADB_DESCRIPTOR",
+        "CURRENT_WIFI_BSSID_SENTINEL",
+        "ADB_ALLOW_WIRELESS_DEBUGGING",
+        "ADB_DENY_WIRELESS_DEBUGGING",
+        "ADB_GET_WIRELESS_PORT",
+        "STATUS_SCRIPT",
+        "PORT_PATTERN",
+        "private Status privilegedStatus()",
+        "private Status rootStatus()",
+        "private static int parsePort(",
+    ):
+        require(
+            removed_wireless_adb_owner not in shell_bridge,
+            f"ShellBridge no longer owns {removed_wireless_adb_owner}",
+        )
+    require(
+        'private val executable: String = "/system/bin/kp"' in root_command_executor
+        and "ProcessBuilder(executable, \"-c\", script)" in root_command_executor
+        and 'ControlAction("root", 124, "$output\\ntimeout")' in root_command_executor
+        and 'ControlAction("root", 125, error.toString())' in root_command_executor,
+        "Kotlin root executor preserves kp exit and output semantics",
+    )
+    require(
+        "Settings.Global.getInt" in settings_gateway
+        and "Settings.Global.putInt" in settings_gateway
+        and "WirelessAdbContract.SETTING_KEY" in settings_gateway,
+        "Wireless ADB settings gateway owns only Global setting access",
+    )
+    require(
+        "WirelessAdbContract.ADB_SERVICE" in adb_binder_gateway
+        and "WirelessAdbContract.ADB_DESCRIPTOR" in adb_binder_gateway
+        and "WirelessAdbContract.ADB_ALLOW_WIRELESS_DEBUGGING" in adb_binder_gateway
+        and "WirelessAdbContract.ADB_DENY_WIRELESS_DEBUGGING" in adb_binder_gateway
+        and "WirelessAdbContract.ADB_GET_WIRELESS_PORT" in adb_binder_gateway
+        and "reply.recycle()" in adb_binder_gateway
+        and "data.recycle()" in adb_binder_gateway,
+        "Wireless ADB Binder gateway preserves raw transaction contract",
+    )
+    require(
+        "REDACTED_WIFI_MAC" in wireless_network_gateway
+        and 'NetworkInterface.getByName("wlan0")' in wireless_network_gateway,
+        "Wireless network gateway preserves BSSID and wlan0 filtering",
+    )
+    require(
+        "WirelessAdbContract.CURRENT_WIFI_BSSID_SENTINEL" in wireless_adb_controller
+        and "adb.allowWirelessDebugging(true, bssid)" in wireless_adb_controller
+        and "WirelessAdbContract.BSSID_SCRIPT" in wireless_adb_controller
+        and "WirelessAdbContract.STATUS_SCRIPT" in wireless_adb_controller
+        and "WirelessAdbContract.ENABLE_SCRIPT" in wireless_adb_controller
+        and "WirelessAdbContract.DISABLE_SCRIPT" in wireless_adb_controller,
+        "Wireless ADB controller preserves privileged order and exact fallbacks",
+    )
+    require(
+        'const val SETTING_KEY = "adb_wifi_enabled"' in wireless_adb_contract
+        and 'const val ADB_SERVICE = "adb"' in wireless_adb_contract
+        and 'const val ADB_DESCRIPTOR = "android.debug.IAdbManager"' in wireless_adb_contract,
+        "Wireless ADB constants remain centralized",
     )
 
     debounce_scheduler = has_debounce_scheduler(shell_ts)
