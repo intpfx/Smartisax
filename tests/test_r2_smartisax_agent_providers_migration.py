@@ -66,8 +66,30 @@ class SmartisaxAgentProvidersMigrationTest(unittest.TestCase):
         self.assertEqual(1, target.count("private class SmartisaxAgentAction"))
         names = re.findall(r"@Test\s+public void\s+(\w+)\(", test)
         self.assertEqual(list(TEST_NAMES), names)
+        required_coverage = (
+            'assertEquals("mimo-model", body.getString("model"));',
+            'assertEquals(expectedSystem(true), messages.getJSONObject(0).getString("content"));',
+            'assertEquals(expectedSystem(false), messages.getJSONObject(0).getString("content"));',
+            'assertEquals(stepPrompt(request, true), content.getJSONObject(0).getString("text"));',
+            'assertEquals(stepPrompt(request, false), messages.getJSONObject(1).getString("content"));',
+            'if (!hasCompanion && resolverType == null) return;',
+            'assertNotNull("Kotlin Companion missing HostResolver seam", resolverType);',
+            'assertEquals(0, resolverCalls[0]);',
+            'assertEquals(1, resolverCalls[0]);',
+            'assertEquals(2, resolverCalls[0]);',
+            'SmartisaxAgentProviders.create("mimo_v25_vision").plan(newRequest("dns", 1, config))',
+            'SmartisaxAgentProviders.create("deepseek_text").plan(newRequest("dns", 1, config))',
+        )
+        missing = [token for token in required_coverage if token not in test]
+        self.assertEqual([], missing, "provider_characterization_coverage_missing")
+        self.assertEqual(2, test.count('assertEquals(2, messages.length());'))
+        self.assertEqual(2, test.count(
+            'assertEquals("user", messages.getJSONObject(1).getString("role"));'))
+        self.assertEqual(2, test.count(
+            'SmartisaxAgentRuntime.StepRequest request = newRequest("inspect", 1, config);'))
         self.assertIn('InetAddress.getByName("127.0.0.1")', test)
-        self.assertIn('"http://127.0.0.1/injected-dns"', test)
+        self.assertIn('"http://127.0.0.1:1/mimo"', test)
+        self.assertIn('"http://127.0.0.1:1/deep"', test)
         self.assertNotIn(".invalid", test); self.assertNotIn("https://api.", test)
         root = ET.parse(BASELINE).getroot(); self.assertEqual(60, len(root.findall("issue")))
         provider = [issue for issue in root.findall("issue") if issue.attrib.get("id") == "DefaultLocale"

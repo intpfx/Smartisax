@@ -94,10 +94,7 @@ public final class SmartisaxAgentProvidersCompatibilityTest {
     @Test public void missingKeysAndMockBranchesPreserveExactDefaultLocaleBehavior() throws Throwable {
         SmartisaxAgentConfig empty = newConfig("", "", "http://127.0.0.1:1/mimo",
                 "http://127.0.0.1:1/deep", "mimo-model", "deep-model");
-        assertEquals("missing_mimo_api_key", expectThrows(IOException.class,
-                () -> SmartisaxAgentProviders.create("mimo_v25_vision").plan(newRequest("x", 1, empty))).getMessage());
-        assertEquals("missing_deepseek_api_key", expectThrows(IOException.class,
-                () -> SmartisaxAgentProviders.create("deepseek_text").plan(newRequest("x", 1, empty))).getMessage());
+        assertMissingKeysBeforeResolver(empty);
         SmartisaxAgentProvider mock = SmartisaxAgentProviders.create("mock");
         assertWait(mock.plan(newRequest("continue", 1, empty)));
         assertFinish(mock.plan(newRequest("continue", 2, empty)));
@@ -145,25 +142,32 @@ public final class SmartisaxAgentProvidersCompatibilityTest {
         assertEquals("not_available", noVision.getString("vision"));
     }
 
-    @Test public void mimoLoopbackRequestPreservesHeadersMultipartEnvelopeAndResponse() throws Exception {
+    @Test public void mimoLoopbackRequestPreservesHeadersMultipartEnvelopeAndResponse() throws Throwable {
         try (LoopbackHttpServer server = LoopbackHttpServer.respond(200, chatResponse("finish"))) {
             SmartisaxAgentConfig config = newConfig("mimo-key", "", server.url("/v1/chat/completions"),
                     server.url("/deep"), "mimo-model", "deep-model");
+            SmartisaxAgentRuntime.StepRequest request = newRequest("inspect", 1, config);
             SmartisaxAgentAction action = SmartisaxAgentProviders.create("mimo_v25_vision")
-                    .plan(newRequest("inspect", 1, config));
+                    .plan(request);
             assertFinish(action);
-            RecordedRequest request = server.awaitRequest();
-            assertEquals("POST /v1/chat/completions HTTP/1.1", request.requestLine);
-            assertEquals("Bearer mimo-key", request.headers.get("authorization"));
-            assertEquals("application/json; charset=utf-8", request.headers.get("content-type"));
-            assertEquals(request.body.getBytes(StandardCharsets.UTF_8).length,
-                    Integer.parseInt(request.headers.get("content-length")));
-            JSONObject body = new JSONObject(request.body);
+            RecordedRequest recorded = server.awaitRequest();
+            assertEquals("POST /v1/chat/completions HTTP/1.1", recorded.requestLine);
+            assertEquals("Bearer mimo-key", recorded.headers.get("authorization"));
+            assertEquals("application/json; charset=utf-8", recorded.headers.get("content-type"));
+            assertEquals(recorded.body.getBytes(StandardCharsets.UTF_8).length,
+                    Integer.parseInt(recorded.headers.get("content-length")));
+            JSONObject body = new JSONObject(recorded.body);
             assertEquals(Arrays.asList("model", "temperature", "max_tokens", "response_format", "messages"), keys(body));
+            assertEquals("mimo-model", body.getString("model"));
             JSONArray messages = body.getJSONArray("messages");
+            assertEquals(2, messages.length());
             assertEquals("system", messages.getJSONObject(0).getString("role"));
+            assertEquals(expectedSystem(true), messages.getJSONObject(0).getString("content"));
+            assertEquals("user", messages.getJSONObject(1).getString("role"));
             JSONArray content = messages.getJSONObject(1).getJSONArray("content");
+            assertEquals(2, content.length());
             assertEquals("text", content.getJSONObject(0).getString("type"));
+            assertEquals(stepPrompt(request, true), content.getJSONObject(0).getString("text"));
             assertEquals("image_url", content.getJSONObject(1).getString("type"));
             assertEquals("data:image/jpeg;base64,AQID",
                     content.getJSONObject(1).getJSONObject("image_url").getString("url"));
@@ -171,20 +175,25 @@ public final class SmartisaxAgentProvidersCompatibilityTest {
         }
     }
 
-    @Test public void deepSeekLoopbackRequestPreservesHeadersTextEnvelopeAndResponse() throws Exception {
+    @Test public void deepSeekLoopbackRequestPreservesHeadersTextEnvelopeAndResponse() throws Throwable {
         try (LoopbackHttpServer server = LoopbackHttpServer.respond(200, chatResponse("finish"))) {
             SmartisaxAgentConfig config = newConfig("", "deep-key", server.url("/mimo"),
                     server.url("/api"), "mimo-model", "deep-model");
-            assertFinish(SmartisaxAgentProviders.create("deepseek_text").plan(newRequest("inspect", 1, config)));
-            RecordedRequest request = server.awaitRequest();
-            assertEquals("POST /api/chat/completions HTTP/1.1", request.requestLine);
-            assertEquals("Bearer deep-key", request.headers.get("authorization"));
-            JSONObject body = new JSONObject(request.body);
+            SmartisaxAgentRuntime.StepRequest request = newRequest("inspect", 1, config);
+            assertFinish(SmartisaxAgentProviders.create("deepseek_text").plan(request));
+            RecordedRequest recorded = server.awaitRequest();
+            assertEquals("POST /api/chat/completions HTTP/1.1", recorded.requestLine);
+            assertEquals("Bearer deep-key", recorded.headers.get("authorization"));
+            JSONObject body = new JSONObject(recorded.body);
             assertEquals("deep-model", body.getString("model"));
             JSONArray messages = body.getJSONArray("messages");
+            assertEquals(2, messages.length());
             assertEquals("system", messages.getJSONObject(0).getString("role"));
+            assertEquals(expectedSystem(false), messages.getJSONObject(0).getString("content"));
+            assertEquals("user", messages.getJSONObject(1).getString("role"));
             assertTrue(messages.getJSONObject(1).get("content") instanceof String);
-            assertFalse(request.body.contains("image_url"));
+            assertEquals(stepPrompt(request, false), messages.getJSONObject(1).getString("content"));
+            assertFalse(recorded.body.contains("image_url"));
             server.awaitClientClose();
         }
     }
@@ -322,31 +331,88 @@ public final class SmartisaxAgentProvidersCompatibilityTest {
         return (String) invokeImplementation("postJson",
                 new Class<?>[]{String.class, String.class, JSONObject.class}, url, key, body);
     }
+    private static String stepPrompt(SmartisaxAgentRuntime.StepRequest request, boolean hasVision) throws Throwable {
+        return (String) invokeImplementation("stepPrompt",
+                new Class<?>[]{SmartisaxAgentRuntime.StepRequest.class, boolean.class}, request, hasVision);
+    }
     private static String limit(String value, int maximum) throws Throwable {
         return (String) invokeImplementation("limit", new Class<?>[]{String.class, int.class}, value, maximum);
     }
-    private static void assertInjectedDnsFailureIfSupported() throws Throwable {
-        Class<?> resolverType = null;
-        for (Class<?> nested : OWNER.getDeclaredClasses()) {
-            if (nested.getSimpleName().equals("HostResolver")) resolverType = nested;
+    private static void assertMissingKeysBeforeResolver(SmartisaxAgentConfig empty) throws Throwable {
+        Class<?> resolverType = hostResolverType();
+        boolean hasCompanion = hasDeclaredField(OWNER, "Companion");
+        if (!hasCompanion && resolverType == null) {
+            assertMissingKeyErrors(empty);
+            return;
         }
-        if (resolverType == null) return; // Java baseline has no seam; its exact source hash freezes this branch.
+        assertNotNull("Kotlin Companion missing HostResolver seam", resolverType);
+        int[] resolverCalls = {0};
         Object resolver = Proxy.newProxyInstance(resolverType.getClassLoader(), new Class<?>[]{resolverType},
                 (proxy, method, arguments) -> {
-                    if (method.getName().equals("resolve")) throw new UnknownHostException("injected_test_dns");
+                    if (method.getName().equals("resolve")) resolverCalls[0] += 1;
+                    if (method.getName().equals("toString")) return "CountingHostResolver";
+                    return null;
+                });
+        invokeImplementation("setHostResolverForTests", new Class<?>[]{resolverType}, resolver);
+        try {
+            assertMissingKeyErrors(empty);
+            assertEquals(0, resolverCalls[0]);
+        } finally {
+            invokeImplementation("setHostResolverForTests", new Class<?>[]{resolverType}, new Object[]{null});
+        }
+    }
+    private static void assertMissingKeyErrors(SmartisaxAgentConfig empty) throws Throwable {
+        assertEquals("missing_mimo_api_key", expectThrows(IOException.class,
+                () -> SmartisaxAgentProviders.create("mimo_v25_vision").plan(newRequest("x", 1, empty))).getMessage());
+        assertEquals("missing_deepseek_api_key", expectThrows(IOException.class,
+                () -> SmartisaxAgentProviders.create("deepseek_text").plan(newRequest("x", 1, empty))).getMessage());
+    }
+    private static void assertInjectedDnsFailureIfSupported() throws Throwable {
+        Class<?> resolverType = hostResolverType();
+        boolean hasCompanion = hasDeclaredField(OWNER, "Companion");
+        if (!hasCompanion && resolverType == null) return;
+        assertNotNull("Kotlin Companion missing HostResolver seam", resolverType);
+        int[] resolverCalls = {0};
+        Object resolver = Proxy.newProxyInstance(resolverType.getClassLoader(), new Class<?>[]{resolverType},
+                (proxy, method, arguments) -> {
+                    if (method.getName().equals("resolve")) {
+                        resolverCalls[0] += 1;
+                        throw new UnknownHostException("injected_test_dns_" + resolverCalls[0]);
+                    }
                     if (method.getName().equals("toString")) return "InjectedHostResolver";
                     return null;
                 });
         invokeImplementation("setHostResolverForTests", new Class<?>[]{resolverType}, resolver);
         try {
-            IOException dns = expectThrows(IOException.class, () -> invokeImplementation("networkPreflight",
-                    new Class<?>[]{String.class}, "http://127.0.0.1/injected-dns"));
-            assertEquals("provider_network_dns_unavailable host=127.0.0.1", dns.getMessage());
-            assertTrue(dns.getCause() instanceof UnknownHostException);
-            assertEquals("injected_test_dns", dns.getCause().getMessage());
+            SmartisaxAgentConfig config = newConfig("mimo-key", "deep-key",
+                    "http://127.0.0.1:1/mimo", "http://127.0.0.1:1/deep",
+                    "mimo-model", "deep-model");
+            IOException mimo = expectThrows(IOException.class, () ->
+                    SmartisaxAgentProviders.create("mimo_v25_vision").plan(newRequest("dns", 1, config)));
+            assertDnsFailure(mimo, "injected_test_dns_1");
+            assertEquals(1, resolverCalls[0]);
+            IOException deepSeek = expectThrows(IOException.class, () ->
+                    SmartisaxAgentProviders.create("deepseek_text").plan(newRequest("dns", 1, config)));
+            assertDnsFailure(deepSeek, "injected_test_dns_2");
+            assertEquals(2, resolverCalls[0]);
         } finally {
             invokeImplementation("setHostResolverForTests", new Class<?>[]{resolverType}, new Object[]{null});
         }
+    }
+    private static void assertDnsFailure(IOException error, String causeMessage) {
+        assertEquals("provider_network_dns_unavailable host=127.0.0.1", error.getMessage());
+        assertTrue(error.getCause() instanceof UnknownHostException);
+        assertEquals(causeMessage, error.getCause().getMessage());
+    }
+    private static Class<?> hostResolverType() {
+        for (Class<?> nested : OWNER.getDeclaredClasses()) {
+            if (nested.getSimpleName().equals("HostResolver")) return nested;
+        }
+        return null;
+    }
+    private static boolean hasDeclaredField(Class<?> type, String name) {
+        try { type.getDeclaredField(name); return true; }
+        catch (NoSuchFieldException expected) { return false; }
     }
     private static void assertWait(SmartisaxAgentAction action) {
         assertEquals("wait", action.type); assertEquals(500, action.durationMs);
