@@ -742,9 +742,9 @@ shasum -a 256 hard-rom/build/apk/SmartisaxShell.SHA256SUMS.txt
 test "$(find apps/SmartisaxShell/src -name '*.java' | wc -l | tr -d ' ')" = 11
 test "$(find apps/SmartisaxShell/src -name '*.java' -print0 | xargs -0 wc -l | tail -n 1 | awk '{print $1}')" = 7617
 test "$(find apps/SmartisaxShell/src -name '*.kt' | wc -l | tr -d ' ')" = 25
-while read -r path expected
+while read -r source_path expected
 do
-  test "$(shasum -a 256 "$path" | awk '{print $1}')" = "$expected"
+  test "$(shasum -a 256 "$source_path" | awk '{print $1}')" = "$expected"
 done <<'HASHES'
 apps/SmartisaxShell/src/com/smartisax/browser/ShellActivity.java 9086655f3031c25647d64aee55540c96c8d0f225ad6610c3c2665cfb5585c478
 apps/SmartisaxShell/src/com/smartisax/browser/ShellBridge.kt b95a18ec3dcf9799bf3160bf1ed6c85c6a950e11ccad17db733415d19ad0cee1

@@ -188,6 +188,7 @@ class SmartisaxInputControllerMigrationTest(unittest.TestCase):
             "assertExactSwipeSamples(",
             "assertReplacementStartPartialState(",
             "awaitBlockedOnTouchLock(",
+            "awaitBlockedOnInjectLock(",
             'assertEquals(priorEventTime + 10, longState("streamLastEventTimeUptimeMs"))',
         )
         missing = [token for token in coverage_tokens if token not in text]

@@ -692,12 +692,27 @@ public final class SmartisaxInputControllerCompatibilityTest {
             Future<JSONObject> tap = pool.submit(() -> call(new JSONObject().put("type", "tap")
                     .put("x", 1).put("y", 1).put("marker", false)));
             assertTrue(RecordingInputManagerShadow.getInstanceEntered.await(2, TimeUnit.SECONDS));
-            Future<JSONObject> key = pool.submit(() -> call(new JSONObject().put("type", "key")
-                    .put("key", "BACK")));
+            CountDownLatch secondInitializationStarted = new CountDownLatch(1);
+            AtomicReference<JSONObject> keyResult = new AtomicReference<>();
+            AtomicReference<Throwable> keyFailure = new AtomicReference<>();
+            Thread key = new Thread(() -> {
+                secondInitializationStarted.countDown();
+                try {
+                    keyResult.set(call(new JSONObject().put("type", "key").put("key", "BACK")));
+                } catch (Throwable error) {
+                    keyFailure.set(error);
+                }
+            }, "InputControllerSecondInitializer");
+            key.start();
+            assertTrue(secondInitializationStarted.await(2, TimeUnit.SECONDS));
+            awaitBlockedOnInjectLock(key);
             assertEquals(1, RecordingInputManagerShadow.GET_INSTANCE_CALLS.get());
             RecordingInputManagerShadow.releaseGetInstance.countDown();
             tap.get(2, TimeUnit.SECONDS);
-            key.get(2, TimeUnit.SECONDS);
+            key.join(2000);
+            assertFalse(key.isAlive());
+            assertNull(keyFailure.get());
+            assertNotNull(keyResult.get());
             assertEquals(1, RecordingInputManagerShadow.GET_INSTANCE_CALLS.get());
 
             clearEvents();
@@ -875,6 +890,16 @@ public final class SmartisaxInputControllerCompatibilityTest {
             Thread.yield();
         }
         assertTrue("second channel did not block on TOUCH_LOCK: " + thread.getState(),
+                thread.isAlive() && thread.getState() == Thread.State.BLOCKED);
+    }
+
+    private static void awaitBlockedOnInjectLock(Thread thread) {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+        while (thread.isAlive() && thread.getState() != Thread.State.BLOCKED
+                && System.nanoTime() < deadline) {
+            Thread.yield();
+        }
+        assertTrue("second initializer did not block on INJECT_LOCK: " + thread.getState(),
                 thread.isAlive() && thread.getState() == Thread.State.BLOCKED);
     }
 
