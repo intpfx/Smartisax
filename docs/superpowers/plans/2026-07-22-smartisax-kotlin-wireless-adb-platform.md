@@ -101,8 +101,8 @@ Create `WirelessAdbContractTest.kt` in package `com.smartisax.browser.platform`.
     assertEquals(10, WirelessAdbContract.ADB_GET_WIRELESS_PORT)
     assertEquals("first", WirelessAdbContract.valueFor("x=1\nk= first \nk=second", "k"))
     assertEquals("", WirelessAdbContract.valueFor("prefix-k=no", "k"))
-    assertEquals(37099, WirelessAdbContract.parsePort("Result: Parcel(00000000 000090eb   '........')"))
-    assertEquals(0, WirelessAdbContract.parsePort("Parcel(000090eb)"))
+    assertEquals(0, WirelessAdbContract.parsePort("Result: Parcel(00000000 000090eb   '........')"))
+    assertEquals(37099, WirelessAdbContract.parsePort("Parcel(000090eb)"))
     assertEquals(0, WirelessAdbContract.parsePort("Parcel(0000zzzz)"))
 }
 ```
@@ -121,7 +121,7 @@ Expected RED: unresolved reference to `WirelessAdbContract`.
 
 - [ ] **Step 3: Add the behavior-neutral contract object and run GREEN**
 
-Create `WirelessAdbContract.kt` with `internal object WirelessAdbContract`. Use `const val` for service/descriptor/sentinel/key/transaction codes and complete scripts. Implement `valueFor` by scanning lines in order and applying legacy `<= U+0020` edge trim; implement `parsePort` with `Regex("0000([0-9a-fA-F]{4})")` and base-16 conversion returning zero on no match or invalid input. Do not call this object from production yet.
+Create `WirelessAdbContract.kt` with `internal object WirelessAdbContract`. Use `const val` for service/descriptor/sentinel/key/transaction codes and complete scripts. Implement `valueFor` by scanning lines in order and applying legacy `<= U+0020` edge trim; implement `parsePort` with the first `Regex("0000([0-9a-fA-F]{4})").find(raw)` match across the complete raw String and base-16 conversion returning zero on no match or invalid input. Do not skip a leading Parcel status word: legacy Java therefore returns `0` for `Parcel(00000000 000090eb...)` and `37099` for `Parcel(000090eb)`.
 
 The object must contain these exact script values (Kotlin escaping may change only source spelling, not runtime bytes):
 
