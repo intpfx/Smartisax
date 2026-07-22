@@ -168,4 +168,61 @@ fun legacyJsonFieldsNullsOrderAndClampsStayExact() {
     assertEquals("trimmed", ShellJsonAdapter.trimForUi("  trimmed  "))
     assertEquals(1_200, ShellJsonAdapter.trimForUi("x".repeat(1_201)).length)
 }
+
+@Test
+fun headingUsesLegacyPrimitiveDoubleSerialization() {
+    val finiteState = HeadingState(
+        true,
+        true,
+        true,
+        "rotation_vector",
+        3,
+        2,
+        11L,
+        12.34f,
+        56.78f,
+    )
+    val finiteExpected = JSONObject()
+        .put("ok", true)
+        .put("available", true)
+        .put("active", true)
+        .put("source", "rotation_vector")
+        .put("accuracy", 3)
+        .put("samples", 2)
+        .put("updatedAtMs", 11L)
+        .put("heading", 12.34f.toDouble())
+        .put("rawHeading", 56.78f.toDouble())
+        .toString()
+    assertEquals(finiteExpected, ShellJsonAdapter.heading(finiteState))
+
+    val negativeZeroState = finiteState.copy(heading = -0.0f, rawHeading = -0.0f)
+    val negativeZeroExpected = JSONObject()
+        .put("ok", true)
+        .put("available", true)
+        .put("active", true)
+        .put("source", "rotation_vector")
+        .put("accuracy", 3)
+        .put("samples", 2)
+        .put("updatedAtMs", 11L)
+        .put("heading", (-0.0f).toDouble())
+        .put("rawHeading", (-0.0f).toDouble())
+        .toString()
+    assertEquals(negativeZeroExpected, ShellJsonAdapter.heading(negativeZeroState))
+
+    listOf(Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY, Float.NaN, null).forEach { value ->
+        val nonFinite = JSONObject(
+            ShellJsonAdapter.heading(finiteState.copy(heading = value, rawHeading = value)),
+        )
+        assertTrue(nonFinite.isNull("heading"))
+        assertTrue(nonFinite.isNull("rawHeading"))
+    }
+}
+
+@Test
+fun trimForUiUsesLegacyJavaBoundaryAndClampSemantics() {
+    assertEquals("legacy", ShellJsonAdapter.trimForUi("\u0000\t legacy \r\u001f"))
+    assertEquals("\u00a0retained\u00a0", ShellJsonAdapter.trimForUi("\u00a0retained\u00a0"))
+    val overLimit = "\u0020" + "x".repeat(1_199) + "yz"
+    assertEquals("x".repeat(1_199) + "y", ShellJsonAdapter.trimForUi(overLimit))
+}
 }

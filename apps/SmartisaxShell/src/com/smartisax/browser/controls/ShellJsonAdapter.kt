@@ -70,15 +70,20 @@ object ShellJsonAdapter {
             .put("accuracy", state.accuracy)
             .put("samples", state.samples)
             .put("updatedAtMs", state.updatedAtMs)
-            .put("heading", state.heading?.takeIf { it.isFinite() } ?: org.json.JSONObject.NULL)
-            .put("rawHeading", state.rawHeading?.takeIf { it.isFinite() } ?: org.json.JSONObject.NULL)
+            .put("heading", state.heading?.takeIf { it.isFinite() }?.toDouble() ?: org.json.JSONObject.NULL)
+            .put("rawHeading", state.rawHeading?.takeIf { it.isFinite() }?.toDouble() ?: org.json.JSONObject.NULL)
         if (state.error.isNotEmpty()) json.put("error", state.error)
         return json.toString()
     }
 
     @JvmStatic
     fun trimForUi(value: String?): String {
-        val trimmed = value?.trim().orEmpty()
+        val source = value.orEmpty()
+        var start = 0
+        while (start < source.length && source[start].code <= 0x20) start += 1
+        var end = source.length
+        while (end > start && source[end - 1].code <= 0x20) end -= 1
+        val trimmed = source.substring(start, end)
         return if (trimmed.length <= 1_200) trimmed else trimmed.substring(0, 1_200)
     }
 }
