@@ -54,9 +54,9 @@ class SmartisaxKotlinMigrationBaselineTest(unittest.TestCase):
             "package": "com.smartisax.browser", "version_name": "0.7.19",
             "version_code": 70, "min_sdk": 30, "target_sdk": 30,
         })
-        self.assertEqual(baseline["java"]["file_count"], 11)
-        self.assertEqual(baseline["java"]["line_count"], 7617)
-        self.assertEqual(baseline["kotlin"]["file_count"], 25)
+        self.assertEqual(baseline["java"]["file_count"], 10)
+        self.assertEqual(baseline["java"]["line_count"], 7308)
+        self.assertEqual(baseline["kotlin"]["file_count"], 24)
         bridge = shell_bridge_source(ROOT / "apps/SmartisaxShell/src/com/smartisax/browser")
         self.assertEqual(bridge.name, "ShellBridge.kt")
         self.assertFalse(bridge.with_suffix(".java").exists())
@@ -81,27 +81,39 @@ class SmartisaxKotlinMigrationBaselineTest(unittest.TestCase):
         self.assertIn("apps/SmartisaxShell/assets-src/shell.ts", baseline["sha256"])
         json.dumps(baseline, sort_keys=True)
 
-    def test_agent_action_and_provider_are_co_located_in_kotlin(self):
+    def test_agent_action_config_and_providers_are_co_located_in_kotlin(self):
         source = ROOT / "apps/SmartisaxShell/src/com/smartisax/browser"
         provider = source / "SmartisaxAgentProvider.kt"
         self.assertFalse((source / "SmartisaxAgentProvider.java").exists())
         self.assertFalse((source / "SmartisaxAgentAction.java").exists())
         self.assertTrue(provider.exists())
+        self.assertFalse((source / "SmartisaxAgentConfig.kt").exists())
+        self.assertFalse((source / "SmartisaxAgentProviders.java").exists())
+        self.assertFalse((source / "SmartisaxAgentProviders.kt").exists())
         text = provider.read_text("utf-8")
         self.assertEqual(text.count("private interface SmartisaxAgentProvider"), 1)
         self.assertEqual(text.count("private class SmartisaxAgentAction"), 1)
-        self.assertEqual(len(list(source.glob("*.java"))), 11)
+        self.assertEqual(text.count("private class SmartisaxAgentConfig private constructor("), 1)
+        self.assertEqual(text.count("internal object SmartisaxAgentConfigFacade"), 1)
+        self.assertEqual(text.count("private class SmartisaxAgentProviders private constructor()"), 1)
+        self.assertEqual(len(list(source.glob("*.java"))), 10)
 
-    def test_agent_config_is_kotlin_and_offline_guard_tracks_it(self):
+    def test_agent_config_and_providers_offline_guard_tracks_co_location(self):
         source = ROOT / "apps/SmartisaxShell/src/com/smartisax/browser"
-        config = source / "SmartisaxAgentConfig.kt"
+        provider = source / "SmartisaxAgentProvider.kt"
         self.assertFalse((source / "SmartisaxAgentConfig.java").exists())
-        self.assertTrue(config.exists())
-        text = config.read_text("utf-8")
+        self.assertFalse((source / "SmartisaxAgentConfig.kt").exists())
+        self.assertFalse((source / "SmartisaxAgentProviders.java").exists())
+        self.assertFalse((source / "SmartisaxAgentProviders.kt").exists())
+        self.assertTrue(provider.exists())
+        text = provider.read_text("utf-8")
         self.assertEqual(text.count("private class SmartisaxAgentConfig"), 1)
-        self.assertEqual(len(list(source.glob("*.java"))), 11)
+        self.assertEqual(text.count("private class SmartisaxAgentProviders"), 1)
+        self.assertEqual(len(list(source.glob("*.java"))), 10)
         offline = (ROOT / "tools/r2-agent0-offline-tests.py").read_text("utf-8")
-        self.assertIn('SRC / "SmartisaxAgentConfig.kt"', offline)
+        self.assertIn('SRC / "SmartisaxAgentProvider.kt"', offline)
+        self.assertIn('not (SRC / "SmartisaxAgentConfig.kt").exists()', offline)
+        self.assertIn('not (SRC / "SmartisaxAgentProviders.java").exists()', offline)
         self.assertNotIn('SRC / "SmartisaxAgentConfig.java"', offline)
 
     def test_gradle_toolchain_is_pinned(self):

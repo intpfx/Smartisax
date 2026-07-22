@@ -70,12 +70,12 @@
     <issue
         id="DefaultLocale"
         message="Implicitly using the default locale is a common source of bugs: Use `toLowerCase(Locale)` instead. For strings meant to be internal use `Locale.ROOT`, otherwise `Locale.getDefault()`."
-        errorLine1="            if (request.stepIndex &lt;= 1 &amp;&amp; !request.goal.toLowerCase().contains(&quot;finish&quot;)) {"
-        errorLine2="                                                        ~~~~~~~~~~~">
+        errorLine1="                    !request.goal.lowercase(Locale.getDefault()).contains(&quot;finish&quot;)"
+        errorLine2="                                  ~~~~~~~~~">
         <location
-            file="src/com/smartisax/browser/SmartisaxAgentProviders.java"
-            line="120"
-            column="57"/>
+            file="src/com/smartisax/browser/SmartisaxAgentProvider.kt"
+            line="487"
+            column="35"/>
     </issue>
 
     <issue

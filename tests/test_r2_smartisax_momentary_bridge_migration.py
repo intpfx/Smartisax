@@ -42,7 +42,7 @@ class SmartisaxMomentaryBridgeMigrationTest(unittest.TestCase):
         kotlin = SOURCE / "ShellBridge.kt"
         java = SOURCE / "ShellBridge.java"
         gateway = SOURCE / "platform/MomentaryControlsGateway.kt"
-        config_path = SOURCE / "SmartisaxAgentConfig.kt"
+        config_path = SOURCE / "SmartisaxAgentProvider.kt"
         self.assertTrue(kotlin.is_file())
         self.assertFalse(java.exists())
         self.assertTrue(gateway.is_file())
@@ -86,9 +86,9 @@ class SmartisaxMomentaryBridgeMigrationTest(unittest.TestCase):
             self.assertIn(expected, bridge)
         self.assertEqual(1, bridge.count("private val context = context.applicationContext"))
         self.assertIn("internal object SmartisaxAgentConfigFacade", config)
-        self.assertEqual(11, len(list(SOURCE.rglob("*.java"))))
-        self.assertEqual(25, len(list(SOURCE.rglob("*.kt"))))
-        self.assertEqual(7617, sum(len(p.read_text("utf-8").splitlines()) for p in SOURCE.rglob("*.java")))
+        self.assertEqual(10, len(list(SOURCE.rglob("*.java"))))
+        self.assertEqual(24, len(list(SOURCE.rglob("*.kt"))))
+        self.assertEqual(7308, sum(len(p.read_text("utf-8").splitlines()) for p in SOURCE.rglob("*.java")))
 
     def test_portal_agent_and_heading_source_order_is_frozen(self):
         bridge = (SOURCE / "ShellBridge.kt").read_text("utf-8")

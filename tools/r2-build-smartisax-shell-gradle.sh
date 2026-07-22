@@ -24,7 +24,7 @@ if [ ! -f "$KEYSTORE" ]; then
   chmod 600 "$KEYSTORE"
 fi
 export JAVA_HOME ANDROID_SDK_ROOT BUN SMARTISAX_KEY_PASS="$KEY_PASS"
-"${ROOT_DIR}/gradlew" --no-daemon :apps:SmartisaxShell:clean :apps:SmartisaxShell:assembleRelease
+"${ROOT_DIR}/gradlew" --offline --no-daemon :apps:SmartisaxShell:clean :apps:SmartisaxShell:assembleRelease
 cp "$SOURCE_APK" "$OUT_APK"
 JAVA_HOME="$JAVA_HOME" "$APKSIGNER" verify --min-sdk-version 30 "$OUT_APK"
 "$ZIPALIGN" -c -p 4 "$OUT_APK"

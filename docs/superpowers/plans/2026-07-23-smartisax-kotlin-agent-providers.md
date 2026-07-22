@@ -1401,7 +1401,7 @@ Replace the third Python method with this final executable body; together with t
         self.assertNotIn("SmartisaxAgentProviders.java", BASELINE.read_text("utf-8"))
 ```
 
-Now run fresh lint fail-closed. The report comparison excludes only lint's two baseline-summary hints, whose count text legitimately changes because the explicitly-localized expression no longer emits `DefaultLocale`; every other lint result must match the Task 1 snapshot, proving no new finding. The separate baseline assertions prove the frozen 60-record lineage.
+Now run fresh lint fail-closed. The report comparison excludes only lint's two baseline-summary hints, whose count text legitimately changes because the explicitly-localized expression no longer emits `DefaultLocale`. It then permits exactly two duplicate `UseKtx` locations to move with the complete Config block from `SmartisaxAgentConfig.kt:82:26` to `SmartisaxAgentProvider.kt:97:26`; the issue ID, message, severity and every other attribute remain exact, and no other finding may change. The separate baseline assertions prove the frozen 60-record lineage.
 
 ```bash
 set -euo pipefail
@@ -1410,6 +1410,7 @@ test -s .superpowers/sdd/agent-providers-task-1-lint-results.xml
   2>&1 | tee .superpowers/sdd/agent-providers-task-2-lint.log
 test -s apps/SmartisaxShell/build/reports/lint-results-debug.xml
 python3 - <<'PY'
+import collections
 import pathlib
 import xml.etree.ElementTree as ET
 
@@ -1431,18 +1432,59 @@ def findings(path):
     for issue in ET.parse(path).getroot().findall('issue'):
         if issue.attrib.get('id') in {'LintBaseline', 'LintBaselineFixed'}:
             continue
-        locations = tuple((pathlib.Path(location.attrib.get('file', '')).name,
-                           location.attrib.get('line'), location.attrib.get('column'))
-                          for location in issue.findall('location'))
-        found.append((issue.attrib.get('id'), issue.attrib.get('severity'),
-                      issue.attrib.get('message'), locations))
+        children = tuple((child.tag, tuple(sorted(child.attrib.items())), child.text or '')
+                         for child in issue)
+        found.append((tuple(sorted(issue.attrib.items())), children))
     return sorted(found)
 
 before = findings('.superpowers/sdd/agent-providers-task-1-lint-results.xml')
 after = findings('apps/SmartisaxShell/build/reports/lint-results-debug.xml')
-assert after == before, (before, after)
-assert not any(item[0] == 'DefaultLocale' and item[3]
-               and item[3][0][0] == 'SmartisaxAgentProvider.kt' for item in after)
+before_counter = collections.Counter(before)
+after_counter = collections.Counter(after)
+removed = list((before_counter - after_counter).elements())
+added = list((after_counter - before_counter).elements())
+assert len(removed) == 2, removed
+assert len(added) == 2, added
+
+def issue_attributes(item):
+    return dict(item[0])
+
+def only_location(item):
+    assert len(item[1]) == 1, item
+    tag, attributes, text = item[1][0]
+    assert tag == 'location' and text == '', item
+    return dict(attributes)
+
+for item in removed:
+    attributes = issue_attributes(item)
+    location = only_location(item)
+    assert attributes.get('id') == 'UseKtx', item
+    assert location.get('file', '').endswith('SmartisaxAgentConfig.kt'), item
+    assert (location.get('line'), location.get('column')) == ('82', '26'), item
+for item in added:
+    attributes = issue_attributes(item)
+    location = only_location(item)
+    assert attributes.get('id') == 'UseKtx', item
+    assert location.get('file', '').endswith('SmartisaxAgentProvider.kt'), item
+    assert (location.get('line'), location.get('column')) == ('97', '26'), item
+assert collections.Counter(item[0] for item in removed) == collections.Counter(item[0] for item in added)
+
+def relocate_config_use_ktx(item):
+    attributes, children = item
+    issue = dict(attributes)
+    if issue.get('id') != 'UseKtx' or len(children) != 1:
+        return item
+    tag, raw_location, text = children[0]
+    location = dict(raw_location)
+    if (tag == 'location' and text == ''
+            and location.get('file', '').endswith('SmartisaxAgentConfig.kt')
+            and (location.get('line'), location.get('column')) == ('82', '26')):
+        location['file'] = location['file'][:-len('SmartisaxAgentConfig.kt')] + 'SmartisaxAgentProvider.kt'
+        location['line'] = '97'
+        return attributes, ((tag, tuple(sorted(location.items())), text),)
+    return item
+
+assert collections.Counter(relocate_config_use_ktx(item) for item in before) == after_counter
 PY
 ```
 

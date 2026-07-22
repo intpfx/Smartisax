@@ -2180,8 +2180,11 @@ def validate_action(raw: str) -> dict:
 
 def main() -> None:
     runtime = (SRC / "SmartisaxAgentRuntime.java").read_text(encoding="utf-8")
-    config = (SRC / "SmartisaxAgentConfig.kt").read_text(encoding="utf-8")
-    providers = (SRC / "SmartisaxAgentProviders.java").read_text(encoding="utf-8")
+    provider_source = (SRC / "SmartisaxAgentProvider.kt").read_text(encoding="utf-8")
+    config = provider_source
+    providers = provider_source
+    require(not (SRC / "SmartisaxAgentConfig.kt").exists(), "deleted standalone Agent Config owner")
+    require(not (SRC / "SmartisaxAgentProviders.java").exists(), "deleted Java Agent Providers owner")
     capture = (SRC / "SmartisaxScreenCapture.java").read_text(encoding="utf-8")
     one_step = (SRC / "SmartisaxOneStepController.java").read_text(encoding="utf-8")
     accessibility = (SRC / "SmartisaxAccessibilityService.java").read_text(encoding="utf-8")
@@ -2280,8 +2283,9 @@ def main() -> None:
     require("networkPreflight" in providers, "provider network preflight")
     require("provider_network_dns_unavailable" in providers, "provider DNS failure marker")
     require("provider_request_timeout" in providers, "provider timeout marker")
-    require("setConnectTimeout(6000)" in providers, "provider connect timeout bound")
-    require("setReadTimeout(20000)" in providers, "provider read timeout bound")
+    require("lowercase(Locale.getDefault())" in providers, "provider default-locale mock behavior")
+    require("connectTimeout = 6000" in providers, "provider connect timeout bound")
+    require("readTimeout = 20000" in providers, "provider read timeout bound")
     require("paused_provider_error" in runtime, "provider error transcript pause")
     require("provider_network_guard" in runtime, "provider network guard marker")
     require("providerRequestGuard" in runtime, "provider request guard policy marker")
