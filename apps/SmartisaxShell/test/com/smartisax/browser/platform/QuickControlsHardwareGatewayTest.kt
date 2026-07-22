@@ -6,10 +6,12 @@ import androidx.test.core.app.ApplicationProvider
 import com.smartisax.browser.controls.QuickControlsContract
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import java.lang.reflect.Modifier
 
 @RunWith(RobolectricTestRunner::class)
 class QuickControlsHardwareGatewayTest {
@@ -46,5 +48,10 @@ class QuickControlsHardwareGatewayTest {
         assertEquals("display", QuickControlsContract.DISPLAY_SERVICE)
         assertNull(AndroidQuickControlsHardwareGateway.acceptedBluetoothResult(null))
         assertEquals(false, AndroidQuickControlsHardwareGateway.acceptedBluetoothResult(false))
+    }
+
+    @Test fun torchCameraIdRetainsCrossThreadVisibility() {
+        val field = AndroidQuickControlsHardwareGateway::class.java.getDeclaredField("torchCameraId")
+        assertTrue(Modifier.isVolatile(field.modifiers))
     }
 }

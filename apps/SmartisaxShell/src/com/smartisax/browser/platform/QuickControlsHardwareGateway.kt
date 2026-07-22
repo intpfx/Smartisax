@@ -46,7 +46,7 @@ internal class AndroidQuickControlsHardwareGateway(context: Context) : QuickCont
     private var torchCallbackRegistered = false
     private var torchAvailable = false
     @Volatile private var torchEnabled = false
-    private var torchCameraId = ""
+    @Volatile private var torchCameraId = ""
     private val handler = Handler(Looper.getMainLooper())
     private val torchCallback = object : CameraManager.TorchCallback() {
         override fun onTorchModeUnavailable(cameraId: String) {

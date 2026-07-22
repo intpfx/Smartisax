@@ -45,7 +45,10 @@ class QuickControlsSettingsGatewayTest {
     @Test fun recorderAndWirelessStateUseFrozenSettings() {
         val resolver = context.contentResolver
         Settings.Global.putInt(resolver, QuickControlsContract.SCREEN_RECORDER_SHOW_STATUS_SETTING, 1)
-        assertTrue(gateway.isRecorderRunning())
+        assertTrue(gateway.isRecorderTileEnabled())
+        assertFalse(gateway.isRecorderActionActive())
+        Settings.Global.putInt(resolver, QuickControlsContract.SCREEN_RECORDER_STATUS_SETTING, 1)
+        assertTrue(gateway.isRecorderActionActive())
         Settings.Global.putInt(resolver, QuickControlsContract.SCREEN_RECORDER_EXTERNAL_SETTING, 1)
         assertTrue(gateway.isRecorderExternalMode())
         gateway.setWirelessDisplayEnabled(true)

@@ -346,7 +346,7 @@ class QuickControlsControllerTest {
                 false,
             ),
             RecorderCase(
-                { it.settings.recorderRunning = true },
+                { it.settings.recorderStatus = true },
                 ControlAction("native-activity", 0, "screen_recorder_already_running"),
                 false,
             ),
@@ -398,6 +398,23 @@ class QuickControlsControllerTest {
         } finally {
             orderedKeys[0] = original
         }
+    }
+
+    @Test
+    fun recorderShowStatusControlsTileButDoesNotTriggerAlreadyRunningActionGate() {
+        val harness = Harness().also {
+            it.settings.recorderStatus = false
+            it.settings.recorderShowStatus = true
+        }
+
+        val state = harness.controller.toggle("recordScreen")
+
+        assertEquals(
+            ControlAction("native-activity", 0, "record_screen=false"),
+            state.action,
+        )
+        assertTrue(harness.events.contains("action:recordScreen:false"))
+        assertTrue(state.toggles.single { it.key == "recordScreen" }.enabled)
     }
 
     @Test
@@ -495,7 +512,7 @@ class QuickControlsControllerTest {
         external.settings.recorderExternal = true
         assertEquals("screen_recorder_external_mode", external.controller.toggle("recordScreen").action?.output)
         val running = Harness()
-        running.settings.recorderRunning = true
+        running.settings.recorderStatus = true
         assertEquals("screen_recorder_already_running", running.controller.toggle("recordScreen").action?.output)
     }
 
@@ -533,7 +550,8 @@ class QuickControlsControllerTest {
         var powerSynchronized = false
         val powerSyncCalls = mutableListOf<Boolean>()
         var recorderExternal = false
-        var recorderRunning = false
+        var recorderStatus = false
+        var recorderShowStatus = false
         var writeFailureKey: String? = null
         private val states = mutableMapOf<String, Boolean>()
         fun prime(key: String, enabled: Boolean) { states[key] = enabled }
@@ -575,7 +593,11 @@ class QuickControlsControllerTest {
         override fun autoRotateFallbackEnabled() = read("autoRotate")
         override fun setAutoRotateFallbackEnabled(enabled: Boolean) = write("autoRotate", enabled)
         override fun setAirplaneModeEnabled(enabled: Boolean) { airplane = enabled; events += "action:airplane:$enabled" }
-        override fun isRecorderRunning(): Boolean { events += "state:recordScreen"; return recorderRunning || read("recordScreen") }
+        override fun isRecorderTileEnabled(): Boolean {
+            events += "state:recordScreen"
+            return recorderStatus || recorderShowStatus || read("recordScreen")
+        }
+        override fun isRecorderActionActive() = recorderStatus
         override fun isRecorderExternalMode() = recorderExternal
     }
 

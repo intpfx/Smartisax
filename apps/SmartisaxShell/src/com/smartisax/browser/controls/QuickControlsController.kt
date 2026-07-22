@@ -98,7 +98,7 @@ class QuickControlsController internal constructor(
                 available(key, state.enabled, isAvailable = state.available)
             }
             "airplane" -> available(key, settings.isAirplaneModeEnabled())
-            "recordScreen" -> available(key, settings.isRecorderRunning())
+            "recordScreen" -> available(key, settings.isRecorderTileEnabled())
             "screenshot", "lockScreen" -> available(key, false)
             else -> unavailable(key, "unknown_quick_toggle")
         }
@@ -345,7 +345,7 @@ class QuickControlsController internal constructor(
         if (!system.isPackageInstalled(QuickControlsContract.SCREEN_RECORDER_PACKAGE)) {
             return recorderGate(QuickControlsContract.RECORDER_NOT_INSTALLED_OUTPUT)
         }
-        if (settings.isRecorderRunning()) {
+        if (settings.isRecorderActionActive()) {
             return action(
                 QuickControlsContract.BACKEND_NATIVE_ACTIVITY,
                 output = QuickControlsContract.RECORDER_ALREADY_RUNNING_OUTPUT,

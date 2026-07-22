@@ -1,9 +1,13 @@
 package com.smartisax.browser.platform
 
+import android.app.Notification
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
+import com.smartisax.browser.ShellActivity
 import com.smartisax.browser.controls.QuickControlsContract
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -68,8 +72,26 @@ class QuickControlsSystemGatewayTest {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val shadow = shadowOf(manager)
         val channel = manager.getNotificationChannel(QuickControlsContract.NOTIFICATION_CHANNEL)
+        val notification = shadow.getNotification(QuickControlsContract.KEEP_SCREEN_ON_NOTIFICATION_ID)
+        val notificationShadow = shadowOf(notification)
+        val contentIntent = shadowOf(notification.contentIntent)
         assertFalse(channel.canShowBadge())
-        assertTrue(shadow.getNotification(QuickControlsContract.KEEP_SCREEN_ON_NOTIFICATION_ID).flags and android.app.Notification.FLAG_ONGOING_EVENT != 0)
+        assertEquals(NotificationManager.IMPORTANCE_LOW, channel.importance)
+        assertTrue(notificationShadow.isOngoing)
+        assertFalse(notificationShadow.isWhenShown)
+        assertEquals(0, notification.flags and Notification.FLAG_AUTO_CANCEL)
+        assertEquals(context.applicationInfo.icon, notification.smallIcon.resId)
+        assertTrue(contentIntent.isActivity)
+        assertEquals(QuickControlsContract.KEEP_SCREEN_ON_NOTIFICATION_ID, contentIntent.requestCode)
+        assertEquals(
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            contentIntent.flags,
+        )
+        assertEquals(ShellActivity::class.java.name, contentIntent.savedIntent.component?.className)
+        assertEquals(
+            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP,
+            contentIntent.savedIntent.flags,
+        )
         gateway.cancelNotification(QuickControlsContract.KEEP_SCREEN_ON_NOTIFICATION_ID)
         assertEquals(null, shadow.getNotification(QuickControlsContract.KEEP_SCREEN_ON_NOTIFICATION_ID))
     }

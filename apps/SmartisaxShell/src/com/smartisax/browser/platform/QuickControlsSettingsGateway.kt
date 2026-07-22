@@ -31,7 +31,8 @@ internal interface QuickControlsSettingsGateway : BrightnessSettingsGateway {
     fun autoRotateFallbackEnabled(): Boolean
     fun setAutoRotateFallbackEnabled(enabled: Boolean)
     fun setAirplaneModeEnabled(enabled: Boolean)
-    fun isRecorderRunning(): Boolean
+    fun isRecorderTileEnabled(): Boolean
+    fun isRecorderActionActive(): Boolean
     fun isRecorderExternalMode(): Boolean
 }
 
@@ -154,9 +155,12 @@ internal class AndroidQuickControlsSettingsGateway(context: Context) : QuickCont
         Settings.Global.putInt(resolver, QuickControlsContract.AIRPLANE_MODE_SETTING, enabled.intValue)
     }
 
-    override fun isRecorderRunning(): Boolean =
-        globalInt(QuickControlsContract.SCREEN_RECORDER_STATUS_SETTING) == 1 ||
+    override fun isRecorderTileEnabled(): Boolean =
+        isRecorderActionActive() ||
             globalInt(QuickControlsContract.SCREEN_RECORDER_SHOW_STATUS_SETTING) == 1
+
+    override fun isRecorderActionActive(): Boolean =
+        globalInt(QuickControlsContract.SCREEN_RECORDER_STATUS_SETTING) == 1
 
     override fun isRecorderExternalMode(): Boolean =
         globalInt(QuickControlsContract.SCREEN_RECORDER_EXTERNAL_SETTING) == 1
