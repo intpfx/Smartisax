@@ -10,11 +10,6 @@ import com.smartisax.browser.platform.QuickControlsSettingsGateway
 import com.smartisax.browser.platform.QuickControlsSystemGateway
 import com.smartisax.browser.platform.RootCommandExecutor
 
-interface MomentaryActionGateway {
-    fun scheduleScreenshot(): ControlAction
-    fun scheduleLockScreen(): ControlAction
-}
-
 class QuickControlsController internal constructor(
     private val brightness: BrightnessController,
     private val settings: QuickControlsSettingsGateway,
