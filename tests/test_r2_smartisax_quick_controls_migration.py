@@ -1,0 +1,96 @@
+import pathlib
+import re
+import unittest
+
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+SOURCE = ROOT / "apps/SmartisaxShell/src/com/smartisax/browser"
+SHELL_BRIDGE = SOURCE / "ShellBridge.java"
+QUICK_CONTROLS_CONTRACT = SOURCE / "controls/QuickControlsContract.kt"
+
+
+class SmartisaxQuickControlsMigrationTest(unittest.TestCase):
+    def test_java_keeps_exact_momentary_input_and_sleep_contract(self):
+        bridge = SHELL_BRIDGE.read_text("utf-8")
+
+        for expected in (
+            "private static final int SCREENSHOT_CHORD_DELAY_MS = 600;",
+            "private static final int SCREENSHOT_KEYGUARD_DELAY_MS = 1500;",
+            "private static final int LOCK_SCREEN_DELAY_MS = 120;",
+            "KeyEvent.KEYCODE_VOLUME_DOWN",
+            "KeyEvent.KEYCODE_MENU",
+            "KeyEvent.KEYCODE_POWER",
+            "KeyEvent.FLAG_CANCELED",
+            "KeyEvent.FLAG_FROM_SYSTEM",
+            "KeyEvent.FLAG_VIRTUAL_HARD_KEY",
+            "injectKeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_VOLUME_DOWN, 0, downTime, downTime, true);",
+            "injectKeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MENU, 0, downTime, downTime, true);",
+            "injectKeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.FLAG_CANCELED, downTime, upTime, true);",
+            "injectKeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MENU, KeyEvent.FLAG_CANCELED, downTime, upTime, true);",
+            "injectKeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_POWER, 0, downTime, downTime, true);",
+            "injectKeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_POWER, 0, downTime, SystemClock.uptimeMillis(), true);",
+            "finalFlags |= KeyEvent.FLAG_FROM_SYSTEM | KeyEvent.FLAG_VIRTUAL_HARD_KEY;",
+            "inject.invoke(manager, event, INPUT_INJECT_MODE_ASYNC);",
+            'runRootAction("input keyevent 26")',
+            'new ActionResult("native-inputmanager", 2, "user_locked")',
+            'new ActionResult("native-inputmanager", 1, "screenshot_already_running")',
+            '"screenshot_chord_scheduled delay_ms=" + chordDelayMs',
+            '"lock_screen_scheduled delay_ms=" + LOCK_SCREEN_DELAY_MS',
+            'new ActionResult("native-power", 0, "lock_screen=go_to_sleep")',
+            '"SmartisaxScreenshotChord"',
+            '"SmartisaxLockScreen"',
+        ):
+            self.assertIn(expected, bridge)
+
+        self.assertRegex(
+            bridge,
+            r'method\(powerManager\.getClass\(\),\s*"goToSleep",\s*long\.class,\s*int\.class,\s*int\.class\)',
+        )
+        self.assertRegex(
+            bridge,
+            r'method\.invoke\(powerManager,\s*SystemClock\.uptimeMillis\(\),\s*8,\s*0\)',
+        )
+
+    def test_java_keeps_screenshot_busy_cleanup_and_private_momentary_methods(self):
+        bridge = SHELL_BRIDGE.read_text("utf-8")
+
+        self.assertIn("private volatile boolean screenshoting;", bridge)
+        self.assertIn("screenshoting = true;", bridge)
+        self.assertIn("sleep(chordDelayMs);", bridge)
+        self.assertRegex(
+            bridge,
+            r"if \(screenshoting\)\s*\{\s*return new ActionResult\([^;]+;\s*\}",
+        )
+        self.assertRegex(
+            bridge,
+            r"finally\s*\{\s*screenshoting = false;\s*\}",
+        )
+        for signature in (
+            "private ActionResult scheduleScreenshotChord()",
+            "private ActionResult lockScreen()",
+            "private ActionResult goToSleepForLockScreen()",
+        ):
+            self.assertEqual(bridge.count(signature), 1)
+
+    def test_kotlin_contract_does_not_take_momentary_implementation_literals(self):
+        if not QUICK_CONTROLS_CONTRACT.is_file():
+            self.skipTest("QuickControlsContract is introduced after the Kotlin RED")
+        contract = QUICK_CONTROLS_CONTRACT.read_text("utf-8")
+        self.assertIn('setOf("screenshot", "lockScreen")', contract)
+        for java_owned in (
+            "input keyevent 26",
+            "KEYCODE_VOLUME_DOWN",
+            "KEYCODE_MENU",
+            "KEYCODE_POWER",
+            "SCREENSHOT_CHORD_DELAY_MS",
+            "SCREENSHOT_KEYGUARD_DELAY_MS",
+            "LOCK_SCREEN_DELAY_MS",
+            "goToSleep",
+            "screenshot_chord_scheduled",
+            "lock_screen_scheduled",
+        ):
+            self.assertNotIn(java_owned, contract)
+
+
+if __name__ == "__main__":
+    unittest.main()
