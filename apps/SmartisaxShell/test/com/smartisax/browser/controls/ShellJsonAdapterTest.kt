@@ -219,6 +219,37 @@ fun headingUsesLegacyPrimitiveDoubleSerialization() {
 }
 
 @Test
+fun themeAndUnavailableHeadingCompleteStringsStayExact() {
+    assertEquals(
+        "{\"ok\":true,\"backend\":\"ui_mode_manager\",\"mode\":\"dark\",\"nightMode\":2,\"action\":\"\"}",
+        ShellJsonAdapter.theme(ThemeState(true, "dark", 2)),
+    )
+    assertEquals(
+        "{\"ok\":false,\"backend\":\"ui_mode_manager\",\"mode\":\"light\",\"nightMode\":-1,\"error\":\"ui_mode_manager_unavailable\"}",
+        ShellJsonAdapter.theme(
+            ThemeState(false, "light", -1, error = "ui_mode_manager_unavailable"),
+        ),
+    )
+    assertEquals(
+        "{\"ok\":false,\"available\":false,\"active\":false,\"source\":\"unavailable\",\"accuracy\":0,\"samples\":0,\"updatedAtMs\":0,\"heading\":null,\"rawHeading\":null,\"error\":\"heading_sensor_unavailable\"}",
+        ShellJsonAdapter.heading(
+            HeadingState(
+                false,
+                false,
+                false,
+                "unavailable",
+                0,
+                0,
+                0,
+                null,
+                null,
+                "heading_sensor_unavailable",
+            ),
+        ),
+    )
+}
+
+@Test
 fun trimForUiUsesLegacyJavaBoundaryAndClampSemantics() {
     assertEquals("legacy", ShellJsonAdapter.trimForUi("\u0000\t legacy \r\u001f"))
     assertEquals("\u00a0retained\u00a0", ShellJsonAdapter.trimForUi("\u00a0retained\u00a0"))
