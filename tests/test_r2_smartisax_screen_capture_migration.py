@@ -1,0 +1,157 @@
+import hashlib
+import pathlib
+import re
+import unittest
+import xml.etree.ElementTree as ET
+
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+SRC = ROOT / "apps/SmartisaxShell/src/com/smartisax/browser"
+TARGET_JAVA = SRC / "SmartisaxScreenCapture.java"
+TARGET_KOTLIN = SRC / "SmartisaxScreenCapture.kt"
+COMPAT = ROOT / "apps/SmartisaxShell/test/com/smartisax/browser/SmartisaxScreenCaptureCompatibilityTest.java"
+BASELINE = ROOT / "apps/SmartisaxShell/lint-baseline.xml"
+FROZEN = {
+    SRC / "SmartisaxProjectionCapture.java": "cd9111d2cbbe92504925dbd195bfa1eb39a866d1b42bb1311d11b6fc8f40417e",
+    SRC / "SmartisaxAgentRuntime.java": "9cb61ab450ddf463d856d376f85cd51712066ab98a459a185a67d205d48e208f",
+    SRC / "DevicePortalService.java": "7fd2bcc982e408759d97119b079521e2986d6fef32bbf81e66356d8dfaa863a3",
+    SRC / "SmartisaxWebRtcRuntime.java": "0d5e03251d8f8d5af4971845ffcf75af9836ff33aaa027c908c11528df9b6daf",
+    SRC / "SmartisaxAgentProvider.kt": "0c08a0990080e42e77e4a904d1233d763479134e599cc7c2c06beb813a73193f",
+    ROOT / "apps/SmartisaxShell/AndroidManifest.xml": "652b6b7493038815829a2f18f7402b3f168cd3ef98f9b9603f194ceb8d90a22a",
+    ROOT / "apps/SmartisaxShell/build.gradle.kts": "b3e4c2edd38ad923b3237fe13842a2fdd60b8f6165fd0f5e03712d36e8a28327",
+}
+
+
+def sha256(path: pathlib.Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+class SmartisaxScreenCaptureMigrationTest(unittest.TestCase):
+    def test_java_owner_counts_and_frozen_hashes_match_reviewed_base(self):
+        self.assertTrue(TARGET_JAVA.is_file())
+        self.assertFalse(TARGET_KOTLIN.exists())
+        self.assertEqual(
+            "890a169837ea5eec20e76e22122f7a1df2b4446376a1fe97df099eac430c1d89",
+            sha256(TARGET_JAVA),
+        )
+        self.assertEqual(10, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.java"))))
+        self.assertEqual(
+            7308,
+            sum(len(path.read_text("utf-8").splitlines())
+                for path in (ROOT / "apps/SmartisaxShell/src").rglob("*.java")),
+        )
+        self.assertEqual(24, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.kt"))))
+        for path, expected in FROZEN.items():
+            self.assertEqual(expected, sha256(path), path)
+
+    def test_direct_call_graph_projection_split_and_no_reflection_caller_are_frozen(self):
+        runtime = (SRC / "SmartisaxAgentRuntime.java").read_text("utf-8")
+        portal = (SRC / "DevicePortalService.java").read_text("utf-8")
+        webrtc = (SRC / "SmartisaxWebRtcRuntime.java").read_text("utf-8")
+        projection = (SRC / "SmartisaxProjectionCapture.java").read_text("utf-8")
+        owner = TARGET_JAVA.read_text("utf-8")
+        for token in (
+            "SmartisaxScreenCapture.captureForAgent(context)",
+            "SmartisaxScreenCapture.displayJson(context)",
+            "SmartisaxScreenCapture.realDisplaySize(context)",
+            "SmartisaxScreenCapture.AgentObservation",
+        ):
+            self.assertIn(token, runtime)
+        for token in (
+            "SmartisaxScreenCapture.displayJson(service)",
+            "SmartisaxScreenCapture.realDisplaySize(service)",
+            "SmartisaxScreenCapture.displayRotation(service)",
+            "SmartisaxScreenCapture.capturePng(service)",
+            "SmartisaxScreenCapture.captureBitmap(service)",
+            "new SmartisaxWebRtcRuntime.FrameProvider()",
+            "return screenshotBitmap();",
+        ):
+            self.assertIn(token, portal)
+        self.assertIn("new ScreenFramePump(frameProvider", webrtc)
+        self.assertIn("SmartisaxProjectionCapture.createMediaProjection(context)", webrtc)
+        self.assertIn('CAPTURE_BACKEND_AUTO = "projection-auto"', webrtc)
+        self.assertIn('CAPTURE_BACKEND_BITMAP = "bitmap-i420"', webrtc)
+        self.assertIn("static MediaProjection createMediaProjection(Context context)", projection)
+        self.assertNotIn("SmartisaxScreenCapture", projection)
+        self.assertNotIn("PixelCopy", owner)
+        self.assertNotIn("MediaProjection", owner)
+        reflection_needles = (
+            'Class.forName("com.smartisax.browser.SmartisaxScreenCapture")',
+            'loadClass("com.smartisax.browser.SmartisaxScreenCapture")',
+        )
+        for path in (ROOT / "apps/SmartisaxShell/src").rglob("*"):
+            if path.suffix not in {".java", ".kt"} or path in {TARGET_JAVA, TARGET_KOTLIN}:
+                continue
+            text = path.read_text("utf-8")
+            for needle in reflection_needles:
+                self.assertNotIn(needle, text, path)
+
+    def test_complete_characterization_and_java_lint_lineage_are_exact(self):
+        test = COMPAT.read_text("utf-8")
+        self.assertEqual(12, len(re.findall(r"(?m)^    @Test$", test)))
+        for name in (
+            "outerAndNestedJavaAbiStayCompatible",
+            "displaySuccessAndJsonPreserveValuesAndOrder",
+            "displayFallbackCoversNullInvalidAndRuntimeService",
+            "bitmapResultNullDirectAndNullGraphicBufferStayExact",
+            "missingResultAccessorsMapConversionErrorAndCause",
+            "throwingResultAccessorPreservesInvocationCause",
+            "readableBitmapKeepsSoftwareAndCopiesHardware",
+            "pngMagicRequiresAllEightBytes",
+            "visualSignatureUsesTwelveByTwelveLumaSampling",
+            "observationFingerprintSummaryCloneAndJpegAliasStayExact",
+            "visualComparisonUsesUnsignedDistanceAndSentinels",
+            "materialThresholdsRemainFourteenTwentyEightAndEighteen",
+        ):
+            self.assertIn(f"void {name}(", test)
+
+        owner = TARGET_JAVA.read_text("utf-8")
+        five = '"screenshot", Rect.class, int.class, int.class, boolean.class, int.class'
+        four = '"screenshot", Rect.class, int.class, int.class, int.class'
+        self.assertEqual(1, owner.count(five))
+        self.assertEqual(1, owner.count(four))
+        self.assertLess(owner.index(five), owner.index("catch (NoSuchMethodException ignored)"))
+        self.assertLess(owner.index("catch (NoSuchMethodException ignored)"), owner.index(four))
+        for token in (
+            'Class.forName("android.graphics.GraphicBuffer")',
+            '"wrapHardwareBuffer", graphicBufferClass, colorSpaceClass',
+            '"createFromGraphicBuffer", graphicBufferClass',
+            "surfacecontrol_screenshot_reflection_failed",
+            "surfacecontrol_screenshot_runtime_failed",
+            "surfacecontrol_screenshot_unsupported_bitmap_result",
+            "surfacecontrol_screenshot_buffer_convert_failed class=",
+            "Bitmap.Config.HARDWARE",
+            "Bitmap.Config.ARGB_8888",
+            "Bitmap.CompressFormat.PNG, 100",
+            "Bitmap.CompressFormat.JPEG, AGENT_JPEG_QUALITY",
+            "AGENT_MAX_IMAGE_WIDTH = 720",
+            "AGENT_JPEG_QUALITY = 72",
+            "VISUAL_SIGNATURE_COLUMNS = 12",
+            "VISUAL_SIGNATURE_ROWS = 12",
+            "MATERIAL_VISUAL_DISTANCE = 14.0d",
+            "MATERIAL_VISUAL_CELL_DELTA = 28",
+            "MATERIAL_VISUAL_CHANGED_CELLS = 18",
+        ):
+            self.assertIn(token, owner)
+
+        issues = ET.parse(BASELINE).getroot().findall("issue")
+        self.assertEqual(60, len(issues))
+        screen = []
+        for issue in issues:
+            location = issue.find("location")
+            if (issue.attrib.get("id") == "PrivateApi" and location is not None \
+            and location.attrib.get("file", "").endswith("SmartisaxScreenCapture.java")):
+                screen.append((issue, location))
+        self.assertEqual(1, len(screen))
+        issue, location = screen[0]
+        self.assertEqual(("161", "43"), (location.attrib["line"], location.attrib["column"]))
+        self.assertEqual(
+            "Accessing internal APIs via reflection is not supported and may not work "
+            "on all devices or in the future",
+            issue.attrib["message"],
+        )
+        self.assertIn('Class.forName("android.graphics.GraphicBuffer")', issue.attrib["errorLine1"])
+
+
+if __name__ == "__main__":
+    unittest.main()
