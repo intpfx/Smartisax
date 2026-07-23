@@ -16,7 +16,7 @@
 - Task 2 may append only the complete private Screen Capture owner to `apps/SmartisaxShell/src/com/smartisax/browser/SmartisaxAgentProvider.kt`, delete only `SmartisaxScreenCapture.java`, extend the same compatibility suite by exactly ten methods, update the new checker, update ownership/count assertions in the eight existing migration/count modules, select the co-located Kotlin owner exactly once in `tools/r2-agent0-offline-tests.py`, and relocate exactly one ScreenCapture `PrivateApi` baseline location. No other production/build/tool change is allowed.
 - Freeze these six neighbors byte-for-byte throughout both tasks: `SmartisaxAgentRuntime.java`, `DevicePortalService.java`, `SmartisaxWebRtcRuntime.java`, `SmartisaxProjectionCapture.java`, `AndroidManifest.xml`, and `apps/SmartisaxShell/build.gradle.kts`. In Task 2, `SmartisaxAgentProvider.kt` is the target container, not a frozen neighbor: its first 29,747 bytes must have SHA-256 `0c08a0990080e42e77e4a904d1233d763479134e599cc7c2c06beb813a73193f` and be byte-for-byte identical to the approved Task 1 file; only an EOF append is allowed.
 - Preserve synchronous caller-thread execution. Do not introduce threads, coroutines, `suspend`, caching, stored Context, mutable test hooks or deferred exception delivery.
-- Preserve six outer static descriptors: `(Context)AgentObservation throws IOException`, `(Context)[B throws IOException`, `(Context)Bitmap throws IOException`, `(Context)JSONObject throws JSONException`, `(Context)Point`, and `(Context)int`. Both unchanged Java callers must still emit `invokestatic`; they must not call `Companion` or `INSTANCE`.
+- Preserve six outer static descriptors: `(Context)AgentObservation throws IOException`, `(Context)[B throws IOException`, `(Context)Bitmap throws IOException`, `(Context)JSONObject throws JSONException`, `(Context)Point`, and `(Context)int`. Kotlin declares every caller-visible `Context` parameter and every private capture/display forwarding parameter as `Context?`: JVM descriptors remain identical, a real Java `null` reaches the existing fallback behavior, and capture entry points do not introduce an eager Kotlin null-check before SurfaceControl dispatch. Both unchanged Java callers must still emit `invokestatic`; they must not call `Companion` or `INSTANCE`.
 - Preserve outer binary name/package, non-public final outer shape, private zero-argument constructor, nested binary name `com.smartisax.browser.SmartisaxScreenCapture$AgentObservation`, constructor descriptor `(IIIII[B[B)V`, five real int fields, and all eight observation method descriptors. Kotlin uses `@JvmField` for the five int fields and `@JvmStatic`/`@Throws` for Java linkage.
 - Preserve display fallback `1080x2340`, rotation fallback `0`, and `displayJson` insertion order `width,height,rotation`.
 - SurfaceControl lookup prefers exactly `screenshot(Rect,int,int,boolean,int)` and falls back to `screenshot(Rect,int,int,int)` only for `NoSuchMethodException`. If the 5-argument method exists but invocation fails, do not call the 4-argument method. Preserve reflection/runtime error strings and causes.
@@ -26,7 +26,7 @@
 - Do not add PixelCopy, touch `MediaProjection`, change the default `projection-auto`/bitmap fallback graph, or claim JVM tests prove the R2 vendor SurfaceControl/GraphicBuffer/HARDWARE path.
 - The machine-confirmed base is 40 Smartisax Python tests, 155 JVM tests in 28 XML suites, 10 Java owners / 7,308 Java physical lines / 24 Kotlin files, and 60 lint records. Task 1 adds exactly 3 Python and 12 JVM tests: 43 Python, 167 JVM in 29 suites, production still 10/7308/24. Task 2 adds exactly 10 more JVM tests: final 43 Python, 177 JVM in 29 suites, and exactly 9 Java / 6,969 Java lines / 24 Kotlin.
 - Task 1 is an explicit characterization exception: create both complete test files before their first run, then record honest GREEN against untouched Java. A compilation/setup failure is not RED. Task 2 must first fail ownership/count assertions on the still-present Java owner, then fail the ten private-seam tests because `SmartisaxScreenCapture$Companion` does not exist before production is changed; parse JUnit XML and reject compilation/setup errors instead of grepping a guessed exception name.
-- The lint baseline remains exactly 60 records. Leave 59 Task 1 records byte-semantically identical. For the one ScreenCapture `PrivateApi` record, keep `id` and `message` unchanged but replace `errorLine1`, `errorLine2`, and `<location file line column>` with fresh Kotlin lint evidence from the co-located Provider source. Add no suppression for hidden APIs.
+- The lint baseline remains exactly 60 records. Leave 59 Task 1 records byte-semantically identical. For the one ScreenCapture `PrivateApi` record, keep `id` and `message` unchanged but replace `errorLine1`, `errorLine2`, and `<location file line column>` with fresh Kotlin lint evidence from the co-located Provider source. Add no suppression for hidden APIs. Suppress only the two mechanically confirmed `UseKtx` findings, locally on the private methods containing final Provider lines 824 (`createScaledBitmap`) and 1169 (`getPixel`); never suppress `PrivateApi`, another lint id, the class, file, or companion.
 - Every Gradle invocation includes `--offline`. Do not run `adb`, `fastboot`, USB/device commands, install, flash, reboot, erase, uninstall, clear-data, live preflight, device screenshot, browser, or public-network command.
 - Every fenced shell block begins with `set -euo pipefail`. Expected-RED blocks fail if the command unexpectedly passes. Shell variables use the `smartisax_` prefix and never repurpose `HOME`, `CODEX_HOME`, `path` or other shell/system option variables.
 - Each task records base, brief, logs, report and review package under `.superpowers/sdd/`. One implementer writes at a time. Explicitly select `gpt-5.6-terra` for simple complete-code transcription/fixture/count edits; select `gpt-5.6-sol` for integration, ABI/lint judgment, every dual task review and the final whole-slice review. A fresh reviewer separately returns `Specification compliance: APPROVED|CHANGES_REQUIRED` and `Code quality: APPROVED|CHANGES_REQUIRED`; the same implementer fixes all Critical/Important findings in non-amended commits and repeats review until both are approved.
@@ -243,7 +243,7 @@ public class SmartisaxScreenCaptureCompatibilityTest {
     }
 
     @Test
-    public void displayFallbackCoversNullInvalidAndRuntimeService() {
+    public void displayFallbackCoversNullInvalidAndRuntimeService() throws Exception {
         Context application = RuntimeEnvironment.getApplication();
         Context nullWindow = new ContextWrapper(application) {
             @Override
@@ -260,6 +260,19 @@ public class SmartisaxScreenCaptureCompatibilityTest {
                 return super.getSystemService(name);
             }
         };
+
+        assertEquals(new Point(1080, 2340), SmartisaxScreenCapture.realDisplaySize(null));
+        assertEquals(0, SmartisaxScreenCapture.displayRotation(null));
+        JSONObject nullJson = SmartisaxScreenCapture.displayJson(null);
+        assertEquals(1080, nullJson.getInt("width"));
+        assertEquals(2340, nullJson.getInt("height"));
+        assertEquals(0, nullJson.getInt("rotation"));
+        JSONArray nullNames = nullJson.names();
+        assertNotNull(nullNames);
+        assertEquals(3, nullNames.length());
+        assertEquals("width", nullNames.getString(0));
+        assertEquals("height", nullNames.getString(1));
+        assertEquals("rotation", nullNames.getString(2));
 
         assertEquals(new Point(1080, 2340), SmartisaxScreenCapture.realDisplaySize(nullWindow));
         assertEquals(0, SmartisaxScreenCapture.displayRotation(nullWindow));
@@ -752,7 +765,10 @@ assert sum(int(root.attrib["failures"]) + int(root.attrib["errors"]) for root in
 PY
 cp apps/SmartisaxShell/lint-baseline.xml \
   .superpowers/sdd/screen-capture-task-1-lint-baseline.xml
+cp apps/SmartisaxShell/build/reports/lint-results-debug.xml \
+  .superpowers/sdd/screen-capture-task-1-lint-report.xml
 test -s .superpowers/sdd/screen-capture-task-1-lint-baseline.xml
+test -s .superpowers/sdd/screen-capture-task-1-lint-report.xml
 test "$(find apps/SmartisaxShell/src -name '*.java' | wc -l | tr -d ' ')" = 10
 test "$(find apps/SmartisaxShell/src -name '*.java' -print0 | xargs -0 wc -l | tail -n 1 | awk '{print $1}')" = 7308
 test "$(find apps/SmartisaxShell/src -name '*.kt' | wc -l | tr -d ' ')" = 24
@@ -808,6 +824,7 @@ test "$PWD" = "${HOME}/Documents/Smartisax/.worktrees/smartisax-kotlin-platform-
 test "$(git branch --show-current)" = "codex/kotlin-platform-controls"
 test -z "$(git status --porcelain)"
 test -s .superpowers/sdd/screen-capture-task-1-lint-baseline.xml
+test -s .superpowers/sdd/screen-capture-task-1-lint-report.xml
 smartisax_available_kib="$(df -Pk ${HOME}/Documents/Smartisax | awk 'NR == 2 { print $4 }')"
 test "$smartisax_available_kib" -ge 52428800
 git rev-parse HEAD | tee .superpowers/sdd/screen-capture-task-2-base.txt
@@ -834,7 +851,34 @@ self.assertEqual(
 self.assertEqual(24, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.kt"))))
 ```
 
-Add `import subprocess`. Delete the Java target-hash assertion from this new module, remove `SmartisaxAgentProvider.kt` from `FROZEN`, retain the other six hashes, define `PROVIDER_KOTLIN = SRC / "SmartisaxAgentProvider.kt"`, `EXPECTED_LINT_LINE = "977"`, and `EXPECTED_LINT_COLUMN = "29"`, read `owner = PROVIDER_KOTLIN.read_text("utf-8")`, and change the compatibility method count to 22. Prove the approved Provider content is an exact prefix before inspecting the appended owner:
+For this RED only, delete the Java target-hash assertion from the first method, remove `SmartisaxAgentProvider.kt` from `FROZEN`, retain the other six hashes, and define `PROVIDER_KOTLIN = SRC / "SmartisaxAgentProvider.kt"`. Do not otherwise alter the second or third checker method: `owner` still reads `TARGET_JAVA`, the compatibility assertion remains exactly 12 methods, its tuple remains exactly the original 12 names, and the Java lint-lineage assertions remain active. Run the focused Python set now and require failure for ownership/count only:
+
+```bash
+set -euo pipefail
+if python3 -m unittest \
+  tests.test_r2_smartisax_screen_capture_migration \
+  tests.test_r2_smartisax_kotlin_migration_baseline \
+  tests.test_r2_smartisax_platform_controls_migration \
+  tests.test_r2_smartisax_wireless_adb_migration \
+  tests.test_r2_smartisax_quick_controls_migration \
+  tests.test_r2_smartisax_theme_heading_migration \
+  tests.test_r2_smartisax_momentary_bridge_migration \
+  tests.test_r2_smartisax_input_controller_migration \
+  tests.test_r2_smartisax_agent_providers_migration -v \
+  > .superpowers/sdd/screen-capture-task-2-ownership-red.log 2>&1; then
+  echo "error: ownership/count suite unexpectedly passed before Kotlin owner" >&2
+  exit 1
+fi
+grep -Eq "deleted Java owner still present|co-located Kotlin|9 != 10|6969 != 7308" \
+  .superpowers/sdd/screen-capture-task-2-ownership-red.log
+if grep -Eq "22 != 12|fiveArgumentSurfacePathExercises|ClassNotFoundException" \
+  .superpowers/sdd/screen-capture-task-2-ownership-red.log; then
+  echo "error: ownership RED leaked seam/count/setup failure" >&2
+  exit 1
+fi
+```
+
+The following final checker edits are specified here for completeness but are **deferred until Step 4, after the Kotlin append exists**: add `import subprocess`, define `EXPECTED_LINT_LINE = "977"` and `EXPECTED_LINT_COLUMN = "29"`, read `owner = PROVIDER_KOTLIN.read_text("utf-8")` in the structural method, and prove the approved Provider content is an exact prefix before inspecting the appended owner:
 
 ```python
 normalized_owner = re.sub(r"\s+", " ", owner)
@@ -871,10 +915,9 @@ self.assertLess(
     normalized_owner.index("catch (_: NoSuchMethodException)"),
     normalized_owner.index(four),
 )
-self.assertEqual(22, len(re.findall(r"(?m)^    @Test$", test)))
 ```
 
-Replace the Task 1 owner-token loop with this final Kotlin-normalized loop:
+In Step 4, replace the Task 1 owner-token loop with this final Kotlin-normalized loop:
 
 ```python
 for token in (
@@ -896,26 +939,28 @@ for token in (
     "MATERIAL_VISUAL_DISTANCE = 14.0",
     "MATERIAL_VISUAL_CELL_DELTA = 28",
     "MATERIAL_VISUAL_CHANGED_CELLS = 18",
+    "fun captureForAgent(context: Context?): AgentObservation",
+    "fun capturePng(context: Context?): ByteArray",
+    "fun captureBitmap(context: Context?): android.graphics.Bitmap?",
+    "fun displayJson(context: Context?): JSONObject",
+    "fun realDisplaySize(context: Context?): android.graphics.Point",
+    "fun displayRotation(context: Context?): Int",
+    'context?.getSystemService(Context.WINDOW_SERVICE)',
 ):
     self.assertIn(token, normalized_owner)
+self.assertEqual(2, owner.count('@android.annotation.SuppressLint("UseKtx")'))
+self.assertNotIn('@android.annotation.SuppressLint("PrivateApi")', owner)
+self.assertIn(
+    '@android.annotation.SuppressLint("UseKtx") private fun captureForAgent(',
+    owner,
+)
+self.assertIn(
+    '@android.annotation.SuppressLint("UseKtx") private fun visualSignature(',
+    owner,
+)
 ```
 
-Extend the compatibility-name tuple with these ten names so all 22 methods are named, not only counted:
-
-```python
-"fiveArgumentSurfacePathExercisesPngAndAgentPipeline",
-"missingFiveArgumentSurfaceMethodFallsBackToFour",
-"fiveArgumentInvokeFailureNeverFallsBackToFour",
-"preferredGraphicBufferWrapReturnsBitmap",
-"missingGraphicBufferWrapUsesHardwareBufferFallback",
-"nonBitmapGraphicBufferWrapIsUnsupported",
-"pngCompressFalsePreservesExactError",
-"pngBadMagicPreservesExactError",
-"jpegCompressFalsePreservesExactError",
-"jpegBadMagicPreservesExactError",
-```
-
-Replace the Java lint-lineage selection/assertions in the third Python test with:
+In Step 4, replace the Java lint-lineage selection/assertions in the third Python test with:
 
 ```python
 screen = []
@@ -979,28 +1024,6 @@ require("image/jpeg" in capture and "Base64.NO_WRAP" in capture, "JPEG base64 ob
 require('MessageDigest.getInstance("SHA-256")' in capture, "observation fingerprint")
 require("visualSignature" in capture and "materiallyDifferent" in capture,
         "visual signature material-change detector")
-```
-
-Run the focused Python set and require failure for ownership/count only:
-
-```bash
-set -euo pipefail
-if python3 -m unittest \
-  tests.test_r2_smartisax_screen_capture_migration \
-  tests.test_r2_smartisax_kotlin_migration_baseline \
-  tests.test_r2_smartisax_platform_controls_migration \
-  tests.test_r2_smartisax_wireless_adb_migration \
-  tests.test_r2_smartisax_quick_controls_migration \
-  tests.test_r2_smartisax_theme_heading_migration \
-  tests.test_r2_smartisax_momentary_bridge_migration \
-  tests.test_r2_smartisax_input_controller_migration \
-  tests.test_r2_smartisax_agent_providers_migration -v \
-  > .superpowers/sdd/screen-capture-task-2-ownership-red.log 2>&1; then
-  echo "error: ownership/count suite unexpectedly passed before Kotlin owner" >&2
-  exit 1
-fi
-grep -Eq "deleted Java owner still present|co-located Kotlin|9 != 10|6969 != 7308" \
-  .superpowers/sdd/screen-capture-task-2-ownership-red.log
 ```
 
 - [ ] **Step 3: Add ten executable private-seam tests and prove behavior RED**
@@ -1169,6 +1192,25 @@ Add these exactly ten `@Test` methods before the existing helper methods:
 
         assertEquals("agent_screenshot_not_jpeg size=4", error.getMessage());
     }
+```
+
+In the same Step 3 edit, change the checker method-count assertion from 12 to 22 and extend its compatibility-name tuple with these exact ten names. This synchronization happens only after all ten methods above exist:
+
+```python
+self.assertEqual(22, len(re.findall(r"(?m)^    @Test$", test)))
+for name in (
+    "fiveArgumentSurfacePathExercisesPngAndAgentPipeline",
+    "missingFiveArgumentSurfaceMethodFallsBackToFour",
+    "fiveArgumentInvokeFailureNeverFallsBackToFour",
+    "preferredGraphicBufferWrapReturnsBitmap",
+    "missingGraphicBufferWrapUsesHardwareBufferFallback",
+    "nonBitmapGraphicBufferWrapIsUnsupported",
+    "pngCompressFalsePreservesExactError",
+    "pngBadMagicPreservesExactError",
+    "jpegCompressFalsePreservesExactError",
+    "jpegBadMagicPreservesExactError",
+):
+    self.assertIn("public void " + name + "(", test)
 ```
 
 Add these complete helpers and public fixtures before `MethodTarget`:
@@ -1450,7 +1492,7 @@ PY
 
 - [ ] **Step 4: Append the complete private owner in four mechanical passes, then delete Java**
 
-Use `apply_patch` against `SmartisaxAgentProvider.kt`; do not rewrite or format its existing bytes. Apply the complete append below as four 2–5 minute contiguous passes: (1) private seam interfaces plus `AgentObservation`, (2) outer display and SurfaceControl dispatch, (3) GraphicBuffer conversion plus PNG/JPEG encoding, and (4) visual signature and closing braces. Only after all four passes are present, delete `SmartisaxScreenCapture.java`. Do not change either caller, add imports above the prefix, or create a standalone Kotlin file.
+Use `apply_patch` against `SmartisaxAgentProvider.kt`; do not rewrite or format its existing bytes. Apply the complete append below as four 2–5 minute contiguous passes: (1) private seam interfaces plus `AgentObservation`, (2) outer display and SurfaceControl dispatch, (3) GraphicBuffer conversion plus PNG/JPEG encoding, and (4) visual signature and closing braces. Only after all four passes are present, delete `SmartisaxScreenCapture.java`. Then apply the Provider structural/token/lint checker edits explicitly deferred from Step 2; Step 3's 22-count and exact ten-name assertions stay unchanged. Do not change either caller, add imports above the prefix, or create a standalone Kotlin file.
 
 ```kotlin
 private class SmartisaxScreenCapture private constructor() {
@@ -1597,12 +1639,12 @@ private class SmartisaxScreenCapture private constructor() {
 
         @JvmStatic
         @Throws(IOException::class)
-        fun captureForAgent(context: Context): AgentObservation =
+        fun captureForAgent(context: Context?): AgentObservation =
             captureForAgent(context, null)
 
         @Throws(IOException::class)
-        private fun captureForAgent(
-            context: Context,
+        @android.annotation.SuppressLint("UseKtx") private fun captureForAgent(
+            context: Context?,
             surfaceControlClass: Class<*>?,
         ): AgentObservation {
             val raw = captureBitmap(context, surfaceControlClass)
@@ -1643,11 +1685,11 @@ private class SmartisaxScreenCapture private constructor() {
 
         @JvmStatic
         @Throws(IOException::class)
-        fun capturePng(context: Context): ByteArray = capturePng(context, null)
+        fun capturePng(context: Context?): ByteArray = capturePng(context, null)
 
         @Throws(IOException::class)
         private fun capturePng(
-            context: Context,
+            context: Context?,
             surfaceControlClass: Class<*>?,
         ): ByteArray {
             val bitmap = captureBitmap(context, surfaceControlClass)
@@ -1658,12 +1700,12 @@ private class SmartisaxScreenCapture private constructor() {
 
         @JvmStatic
         @Throws(IOException::class)
-        fun captureBitmap(context: Context): android.graphics.Bitmap? =
+        fun captureBitmap(context: Context?): android.graphics.Bitmap? =
             captureBitmap(context, null)
 
         @Throws(IOException::class)
         private fun captureBitmap(
-            context: Context,
+            context: Context?,
             surfaceControlClass: Class<*>?,
         ): android.graphics.Bitmap? {
             try {
@@ -1717,7 +1759,7 @@ private class SmartisaxScreenCapture private constructor() {
 
         @JvmStatic
         @Throws(JSONException::class)
-        fun displayJson(context: Context): JSONObject {
+        fun displayJson(context: Context?): JSONObject {
             val size = realDisplaySize(context)
             val json = JSONObject()
             json.put("width", size.x)
@@ -1728,11 +1770,11 @@ private class SmartisaxScreenCapture private constructor() {
 
         @JvmStatic
         @Suppress("DEPRECATION")
-        fun realDisplaySize(context: Context): android.graphics.Point {
+        fun realDisplaySize(context: Context?): android.graphics.Point {
             val size = android.graphics.Point()
             try {
                 val windowManager =
-                    context.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager?
+                    context?.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager?
                 val display = windowManager?.defaultDisplay
                 display?.getRealSize(size)
             } catch (_: RuntimeException) {
@@ -1746,10 +1788,10 @@ private class SmartisaxScreenCapture private constructor() {
 
         @JvmStatic
         @Suppress("DEPRECATION")
-        fun displayRotation(context: Context): Int {
+        fun displayRotation(context: Context?): Int {
             return try {
                 val windowManager =
-                    context.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager?
+                    context?.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager?
                 windowManager?.defaultDisplay?.rotation ?: 0
             } catch (_: RuntimeException) {
                 0
@@ -1940,7 +1982,7 @@ private class SmartisaxScreenCapture private constructor() {
                 bytes[6] == 0x1a.toByte() &&
                 bytes[7] == 0x0a.toByte()
 
-        private fun visualSignature(bitmap: android.graphics.Bitmap): ByteArray {
+        @android.annotation.SuppressLint("UseKtx") private fun visualSignature(bitmap: android.graphics.Bitmap): ByteArray {
             val signature = ByteArray(VISUAL_SIGNATURE_COLUMNS * VISUAL_SIGNATURE_ROWS)
             val width = Math.max(1, bitmap.width)
             val height = Math.max(1, bitmap.height)
@@ -1980,7 +2022,7 @@ private class SmartisaxScreenCapture private constructor() {
 }
 ```
 
-The private seams are immutable function parameters/interfaces only: three `(Context, Class<?>)` overloads for SurfaceControl dispatch, one resolver/invoker conversion overload, and two encoder overloads. They hold no state and are absent from the six caller-visible descriptors. The public path still performs `Class.forName("android.view.SurfaceControl")`; the default resolver keeps the direct GraphicBuffer class literal so the one existing `PrivateApi` lineage remains visible to lint. Do not close the fallback `HardwareBuffer`, add a null-copy error, or alter any error boundary in this language-equivalence slice.
+The private seams are immutable function parameters/interfaces only: three `(Context, Class<?>)` overloads for SurfaceControl dispatch, one resolver/invoker conversion overload, and two encoder overloads. Kotlin source uses `Context?` for all six caller-visible entries and all three private capture overloads, while the two display helpers dereference with `context?.getSystemService(...)`; this preserves the six JVM descriptors and lets Java `null` reach the existing `1080x2340`/rotation `0` fallback rather than an eager Kotlin null-check. They hold no state and are absent from the six caller-visible descriptors. The public path still performs `Class.forName("android.view.SurfaceControl")`; the default resolver keeps the direct GraphicBuffer class literal so the one existing `PrivateApi` lineage remains visible to lint. The only suppressions are the two method-local `@android.annotation.SuppressLint("UseKtx")` annotations written on the same lines as private `captureForAgent` and `visualSignature`, preserving the mechanically reviewed call sites at final Provider lines 824 and 1169; never suppress `PrivateApi` or annotate the class/file/companion. Do not close the fallback `HardwareBuffer`, add a null-copy error, or alter any error boundary in this language-equivalence slice.
 
 Before any GREEN claim, prove the append-only boundary mechanically:
 
@@ -2009,6 +2051,20 @@ assert current.startswith(base)
 append = current[len(base):].decode("utf-8")
 assert append.startswith("\nprivate class SmartisaxScreenCapture private constructor()")
 assert append.count("private class SmartisaxScreenCapture private constructor()") == 1
+assert append.count('@android.annotation.SuppressLint("UseKtx")') == 2
+assert '@android.annotation.SuppressLint("PrivateApi")' not in append
+assert '@SuppressLint("PrivateApi")' not in append
+assert (
+    '@android.annotation.SuppressLint("UseKtx") private fun captureForAgent('
+    in append
+)
+assert (
+    '@android.annotation.SuppressLint("UseKtx") private fun visualSignature('
+    in append
+)
+lines = current.decode("utf-8").splitlines()
+assert "android.graphics.Bitmap.createScaledBitmap(" in lines[823], lines[823]
+assert "bitmap.getPixel(x, y)" in lines[1168], lines[1168]
 PY
 ```
 
@@ -2040,17 +2096,28 @@ export ANDROID_SDK_ROOT="$PWD/third_party/android-sdk"
 test -s apps/SmartisaxShell/build/reports/lint-results-debug.xml
 python3 - <<'PY'
 import pathlib
+import re
 import xml.etree.ElementTree as ET
 
 report = pathlib.Path("apps/SmartisaxShell/build/reports/lint-results-debug.xml")
+issues = ET.parse(report).getroot().findall("issue")
 matches = []
-for issue in ET.parse(report).getroot().findall("issue"):
+appended = []
+for issue in issues:
     location = issue.find("location")
-    if issue.attrib.get("id") == "PrivateApi" and location is not None \
-            and location.attrib.get("file", "").endswith("SmartisaxAgentProvider.kt") \
-            and "GraphicBuffer" in issue.attrib.get("errorLine1", ""):
-        matches.append((issue, location))
+    if location is None:
+        continue
+    if location.attrib.get("file", "").endswith("SmartisaxAgentProvider.kt") \
+            and int(location.attrib.get("line", "0")) > 654:
+        appended.append((issue, location))
+        if issue.attrib.get("id") == "PrivateApi" \
+                and "GraphicBuffer" in issue.attrib.get("errorLine1", ""):
+            matches.append((issue, location))
 assert len(matches) == 1, matches
+assert appended == matches, [
+    (item.attrib.get("id"), location.attrib)
+    for item, location in appended
+]
 issue, location = matches[0]
 assert (location.attrib["line"], location.attrib["column"]) == ("977", "29"), location.attrib
 assert issue.attrib["errorLine1"] == (
@@ -2063,6 +2130,16 @@ source = pathlib.Path(
     "apps/SmartisaxShell/src/com/smartisax/browser/SmartisaxAgentProvider.kt"
 ).read_text("utf-8").splitlines()
 assert source[976].index('Class.forName("android.graphics.GraphicBuffer")') + 1 == 29
+assert "android.graphics.Bitmap.createScaledBitmap(" in source[823], source[823]
+assert "bitmap.getPixel(x, y)" in source[1168], source[1168]
+log = pathlib.Path(
+    ".superpowers/sdd/screen-capture-task-2-lint-discovery.log"
+).read_text("utf-8")
+assert not re.search(
+    r"SmartisaxAgentProvider\.kt:(?:824|1169).*UseKtx"
+    r"|UseKtx.*SmartisaxAgentProvider\.kt:(?:824|1169)",
+    log,
+), log
 PY
 ```
 
@@ -2087,13 +2164,22 @@ Rerun lint, then prove the Task 1 and Task 2 baseline XML differ only in that on
 set -euo pipefail
 ./gradlew --offline --no-daemon :apps:SmartisaxShell:lintDebug --rerun-tasks \
   2>&1 | tee .superpowers/sdd/screen-capture-task-2-lint.log
+cp apps/SmartisaxShell/build/reports/lint-results-debug.xml \
+  .superpowers/sdd/screen-capture-task-2-lint-report.xml
 python3 - <<'PY'
 import collections
 import pathlib
+import re
 import xml.etree.ElementTree as ET
 
 before_path = pathlib.Path(".superpowers/sdd/screen-capture-task-1-lint-baseline.xml")
 after_path = pathlib.Path("apps/SmartisaxShell/lint-baseline.xml")
+before_report_path = pathlib.Path(
+    ".superpowers/sdd/screen-capture-task-1-lint-report.xml"
+)
+after_report_path = pathlib.Path(
+    ".superpowers/sdd/screen-capture-task-2-lint-report.xml"
+)
 
 def records(path):
     result = []
@@ -2147,6 +2233,33 @@ assert new["file"].endswith("SmartisaxAgentProvider.kt")
 assert (new["line"], new["column"]) == ("977", "29")
 old.update(file=new["file"], line=new["line"], column=new["column"])
 assert old == new
+
+# The restored 60-record baseline must leave the fresh Task 2 report with no
+# appended ScreenCapture finding, and no unapproved report delta from Task 1.
+before_report = records(before_report_path)
+after_report = records(after_report_path)
+assert collections.Counter(after_report) == collections.Counter(before_report), (
+    list((collections.Counter(before_report) -
+          collections.Counter(after_report)).elements()),
+    list((collections.Counter(after_report) -
+          collections.Counter(before_report)).elements()),
+)
+for attributes, children in after_report:
+    issue_id = dict(attributes).get("id")
+    for tag, items, _ in children:
+        location = dict(items)
+        if tag == "location" \
+                and location.get("file", "").endswith("SmartisaxAgentProvider.kt") \
+                and int(location.get("line", "0")) > 654:
+            raise AssertionError((issue_id, location))
+lint_text = pathlib.Path(
+    ".superpowers/sdd/screen-capture-task-2-lint.log"
+).read_text("utf-8")
+assert not re.search(
+    r"SmartisaxAgentProvider\.kt:(?:824|1169).*UseKtx"
+    r"|UseKtx.*SmartisaxAgentProvider\.kt:(?:824|1169)",
+    lint_text,
+), lint_text
 PY
 ```
 
