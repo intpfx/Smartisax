@@ -95,6 +95,21 @@ def class_flags(name):
     return match.group(0), text
 
 
+def member_record(text, declaration):
+    matches = re.findall(
+        rf"(?m)^  {re.escape(declaration)}\n"
+        rf"    descriptor: ([^\n]+)\n"
+        rf"    flags: \([^)]+\)([^\n]*)$",
+        text,
+    )
+    if len(matches) != 1:
+        raise AssertionError(
+            f"expected one javap member record for {declaration!r}, got {matches!r}"
+        )
+    descriptor, raw_flags = matches[0]
+    return descriptor, set(re.findall(r"ACC_[A-Z_]+", raw_flags))
+
+
 class SmartisaxAgentRuntimeMigrationTest(unittest.TestCase):
     def test_task1_java_owner_fixture_and_twelve_methods_are_exact(self):
         self.assertTrue(JAVA.is_file(), f"missing Java owner: {JAVA}")
@@ -109,10 +124,18 @@ class SmartisaxAgentRuntimeMigrationTest(unittest.TestCase):
             "assertSame(application, field(\"context\").get(first));",
             'assertEquals("missing_goal", missing.getString("lastMessage"));',
             'assertBefore(h.events, "newWorker", "worker.start");',
+            "configureMockProvider(application);",
+            "assertNotEquals(Thread.State.NEW, worker.getState());",
+            'assertTrue(awaitTranscriptStatus(runtime, "planning", 5000L));',
+            "assertTrue(awaitThreadState(worker, Thread.State.TIMED_WAITING, 5000L));",
+            'assertEquals("interrupted", finalStatus.getString("lastMessage"));',
             'invoke(runtime, "recordStep"',
             'assertEquals("not_sent", fallback.getString("vision"));',
             'assertEquals("unsupported_runtime_action_other"',
             'new AssertionError("token=secret-key")',
+            'runLegacyLoop(exceptionRuntime, "exception-terminal", unknownConfig);',
+            'throw new AssertionError("token=secret-key");',
+            'assertEquals("java.lang.AssertionError: token=[mimo-api-key]",',
             'assertEquals("agent_worker_not_alive"',
         ):
             self.assertIn(token, fixture)
@@ -183,12 +206,34 @@ class SmartisaxAgentRuntimeMigrationTest(unittest.TestCase):
         )
         self.assertIn("ACC_FINAL", runtime_flags)
         self.assertNotIn("ACC_PUBLIC", runtime_flags)
-        for descriptor in (
-            "(Landroid/content/Context;)Lcom/smartisax/browser/SmartisaxAgentRuntime;",
-            "(Ljava/lang/String;)Lorg/json/JSONObject;",
-            "()Lorg/json/JSONObject;",
+        get_descriptor, get_flags = member_record(
+            runtime,
+            "static com.smartisax.browser.SmartisaxAgentRuntime "
+            "get(android.content.Context);",
+        )
+        self.assertEqual(
+            "(Landroid/content/Context;)"
+            "Lcom/smartisax/browser/SmartisaxAgentRuntime;",
+            get_descriptor,
+        )
+        self.assertEqual({"ACC_STATIC"}, get_flags)
+        for declaration, descriptor in (
+            (
+                "org.json.JSONObject start(java.lang.String);",
+                "(Ljava/lang/String;)Lorg/json/JSONObject;",
+            ),
+            (
+                "org.json.JSONObject stop();",
+                "()Lorg/json/JSONObject;",
+            ),
+            (
+                "org.json.JSONObject statusJson();",
+                "()Lorg/json/JSONObject;",
+            ),
         ):
-            self.assertIn(f"descriptor: {descriptor}", runtime)
+            actual_descriptor, start_flags = member_record(runtime, declaration)
+            self.assertEqual(descriptor, actual_descriptor)
+            self.assertEqual(set(), start_flags)
 
         request_flags, request = class_flags(
             "com.smartisax.browser.SmartisaxAgentRuntime$StepRequest"
@@ -207,12 +252,43 @@ class SmartisaxAgentRuntimeMigrationTest(unittest.TestCase):
             "history": "Lorg/json/JSONArray;",
             "lastResult": "Ljava/lang/String;",
         }
+        field_types = {
+            "goal": "java.lang.String",
+            "stepIndex": "int",
+            "providerId": "java.lang.String",
+            "config": "com.smartisax.browser.SmartisaxAgentConfig",
+            "observation":
+                "com.smartisax.browser.SmartisaxScreenCapture$AgentObservation",
+            "displayJson": "org.json.JSONObject",
+            "systemState": "org.json.JSONObject",
+            "accessibilityTree": "org.json.JSONObject",
+            "history": "org.json.JSONArray",
+            "lastResult": "java.lang.String",
+        }
         for field, descriptor in expected_fields.items():
-            self.assertRegex(
-                request,
-                rf"(?s)final .* {field};.*?descriptor: {re.escape(descriptor)}",
+            actual_descriptor, field_flags = member_record(
+                request, f"final {field_types[field]} {field};"
             )
-            self.assertNotRegex(request, rf"(?m)^  public final .* {field};$")
+            self.assertEqual(descriptor, actual_descriptor, field)
+            self.assertEqual({"ACC_FINAL"}, field_flags, field)
+        constructor_descriptor, constructor_flags = member_record(
+            request,
+            "com.smartisax.browser.SmartisaxAgentRuntime$StepRequest("
+            "java.lang.String, int, java.lang.String, "
+            "com.smartisax.browser.SmartisaxAgentConfig, "
+            "com.smartisax.browser.SmartisaxScreenCapture$AgentObservation, "
+            "org.json.JSONObject, org.json.JSONObject, org.json.JSONObject, "
+            "org.json.JSONArray, java.lang.String);",
+        )
+        self.assertEqual(
+            "(Ljava/lang/String;ILjava/lang/String;"
+            "Lcom/smartisax/browser/SmartisaxAgentConfig;"
+            "Lcom/smartisax/browser/SmartisaxScreenCapture$AgentObservation;"
+            "Lorg/json/JSONObject;Lorg/json/JSONObject;Lorg/json/JSONObject;"
+            "Lorg/json/JSONArray;Ljava/lang/String;)V",
+            constructor_descriptor,
+        )
+        self.assertEqual(set(), constructor_flags)
 
 
 if __name__ == "__main__":

@@ -123,12 +123,40 @@ public final class SmartisaxAgentRuntimeCompatibilityTest {
             assertEquals("stopping", stopped.getString("state"));
             assertBefore(h.events, "worker.start", "worker.interrupt");
         } else {
-            Object runtime = legacyAllocatedRuntime();
-            set(runtime, "state", "running");
-            set(runtime, "worker", new Thread());
-            JSONObject stopped = (JSONObject) OWNER.getDeclaredMethod("stop").invoke(runtime);
-            assertTrue(stopped.getBoolean("stopRequested")
-                    || "agent_worker_not_alive".equals(stopped.getString("lastMessage")));
+            Context application = ApplicationProvider.getApplicationContext();
+            configureMockProvider(application);
+            setStatic("instance", null);
+            Method get = OWNER.getDeclaredMethod("get", Context.class);
+            get.setAccessible(true);
+            Object runtime = get.invoke(null, application);
+            Thread worker = null;
+            try {
+                JSONObject started = start(runtime, "inspect publication");
+                assertEquals("running", started.getString("state"));
+                worker = (Thread) field("worker").get(runtime);
+                assertNotNull(worker);
+                assertSame(worker, field("worker").get(runtime));
+                assertEquals("SmartisaxAgentRuntime", worker.getName());
+                assertNotEquals(Thread.State.NEW, worker.getState());
+                assertTrue(awaitTranscriptStatus(runtime, "planning", 5000L));
+                assertTrue(awaitThreadState(worker, Thread.State.TIMED_WAITING, 5000L));
+                JSONObject stopped = (JSONObject) OWNER.getDeclaredMethod("stop").invoke(runtime);
+                assertEquals("stopping", stopped.getString("state"));
+                worker.join(5000L);
+                assertFalse("real worker did not terminate after stop/interrupt", worker.isAlive());
+                JSONObject finalStatus =
+                        (JSONObject) OWNER.getDeclaredMethod("statusJson").invoke(runtime);
+                assertEquals("stopped", finalStatus.getString("state"));
+                assertEquals("interrupted", finalStatus.getString("lastMessage"));
+                assertFalse(finalStatus.getBoolean("stopRequested"));
+            } finally {
+                if (worker != null && worker.isAlive()) {
+                    OWNER.getDeclaredMethod("stop").invoke(runtime);
+                    worker.join(5000L);
+                }
+                configureAutoProvider(application);
+                setStatic("instance", null);
+            }
         }
     }
 
@@ -320,6 +348,29 @@ public final class SmartisaxAgentRuntimeCompatibilityTest {
             h.runBody();
             assertEquals("error", field("state").get(seamRuntime));
             assertFalse(field("lastError").get(seamRuntime).toString().contains("secret-key"));
+        } else {
+            SmartisaxAgentConfig unknownConfig = config("unknown-review");
+            Object exceptionRuntime = legacyAllocatedRuntime();
+            runLegacyLoop(exceptionRuntime, "exception-terminal", unknownConfig);
+            assertEquals("error", field("state").get(exceptionRuntime));
+            assertEquals("java.io.IOException: unknown_agent_provider_unknown-review",
+                    field("lastError").get(exceptionRuntime));
+
+            Context application = ApplicationProvider.getApplicationContext();
+            Context throwingContext = new ContextWrapper(application) {
+                @Override public Context getApplicationContext() {
+                    return this;
+                }
+
+                @Override public Object getSystemService(String name) {
+                    throw new AssertionError("token=secret-key");
+                }
+            };
+            Object throwableRuntime = legacyRuntime(throwingContext);
+            runLegacyLoop(throwableRuntime, "throwable-redaction", config());
+            assertEquals("error", field("state").get(throwableRuntime));
+            assertEquals("java.lang.AssertionError: token=[mimo-api-key]",
+                    field("lastError").get(throwableRuntime));
         }
     }
 
@@ -456,12 +507,16 @@ public final class SmartisaxAgentRuntimeCompatibilityTest {
     }
 
     private static SmartisaxAgentConfig config() {
+        return config("mock");
+    }
+
+    private static SmartisaxAgentConfig config(String providerId) {
         try {
             Constructor<SmartisaxAgentConfig> c = SmartisaxAgentConfig.class.getDeclaredConstructor(
                     String.class, String.class, String.class, String.class, String.class,
                     String.class, String.class);
             c.setAccessible(true);
-            return c.newInstance("mock", "secret-key", "", "http://127.0.0.1/m",
+            return c.newInstance(providerId, "secret-key", "", "http://127.0.0.1/m",
                     "http://127.0.0.1/d", "m", "d");
         } catch (Exception e) {
             throw new AssertionError(e);
@@ -508,7 +563,10 @@ public final class SmartisaxAgentRuntimeCompatibilityTest {
 
     private static Object legacyAllocatedRuntime() throws Exception {
         if (hasSeam()) return new Harness().runtime();
-        Context context = ApplicationProvider.getApplicationContext();
+        return legacyRuntime(ApplicationProvider.getApplicationContext());
+    }
+
+    private static Object legacyRuntime(Context context) throws Exception {
         Constructor<?> constructor = OWNER.getDeclaredConstructor(Context.class);
         constructor.setAccessible(true);
         return constructor.newInstance(context);
@@ -526,6 +584,50 @@ public final class SmartisaxAgentRuntimeCompatibilityTest {
 
     private static JSONObject start(Object runtime, String goal) throws Exception {
         return (JSONObject) OWNER.getDeclaredMethod("start", String.class).invoke(runtime, goal);
+    }
+
+    private static void runLegacyLoop(
+            Object runtime, String goal, SmartisaxAgentConfig runConfig) throws Throwable {
+        invoke(runtime, "runLoop",
+                new Class<?>[]{String.class, SmartisaxAgentConfig.class}, goal, runConfig);
+    }
+
+    private static void configureMockProvider(Context application) throws Exception {
+        SmartisaxAgentConfig.save(application, new JSONObject().put("provider", "mock"));
+    }
+
+    private static void configureAutoProvider(Context application) throws Exception {
+        SmartisaxAgentConfig.save(application, new JSONObject().put("provider", "auto"));
+    }
+
+    private static boolean awaitTranscriptStatus(
+            Object runtime, String expected, long timeoutMs) throws Exception {
+        long deadline = System.currentTimeMillis() + timeoutMs;
+        while (System.currentTimeMillis() < deadline) {
+            Object lock = field("lock").get(runtime);
+            synchronized (lock) {
+                JSONArray transcript = (JSONArray) field("transcript").get(runtime);
+                for (int i = 0; i < transcript.length(); i++) {
+                    if (expected.equals(transcript.getJSONObject(i).optString("status"))) {
+                        return true;
+                    }
+                }
+            }
+            Thread.sleep(10L);
+        }
+        return false;
+    }
+
+    private static boolean awaitThreadState(
+            Thread worker, Thread.State expected, long timeoutMs) throws InterruptedException {
+        long deadline = System.currentTimeMillis() + timeoutMs;
+        while (System.currentTimeMillis() < deadline) {
+            if (worker.getState() == expected) {
+                return true;
+            }
+            Thread.sleep(10L);
+        }
+        return false;
     }
 
     private static int countStatus(Object runtime, String status) throws Exception {
