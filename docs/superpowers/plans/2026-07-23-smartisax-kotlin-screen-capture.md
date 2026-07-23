@@ -1,0 +1,2002 @@
+# Smartisax Kotlin Screen Capture Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use `superpowers:subagent-driven-development` to execute this plan task-by-task. Every implementation step follows `superpowers:test-driven-development`; every task uses a fresh implementer with model `gpt-5.6-sol` explicitly selected and an independent dual reviewer.
+
+**Goal:** Freeze the complete Java-facing display, SurfaceControl, bitmap conversion, PNG/JPEG, visual-signature and `AgentObservation` contract of `SmartisaxScreenCapture`, then replace only that Java owner with one behavior-equivalent Kotlin owner.
+
+**Architecture:** Keep `com.smartisax.browser.SmartisaxScreenCapture` in its current package so `SmartisaxAgentRuntime` and `DevicePortalService` continue to use the same six outer static calls and `SmartisaxScreenCapture$AgentObservation` binary name. The Kotlin owner is a private top-level class with a private constructor, a nested `AgentObservation`, and companion `@JvmStatic` bridges. Three private overloads accept a test-only `Class<?>` SurfaceControl owner so Robolectric can execute the 5-argument, 4-argument and invoke-failure paths without adding public/internal API or mutable state. Task 1 is an explicit characterization exception against untouched Java; Task 2 first records genuine ownership/count RED, then adds three failing private-seam tests before the single-owner transliteration.
+
+**Tech Stack:** Gradle 8.13, AGP 8.13.2, Kotlin 2.3.21, JDK 21, compileSdk 35, minSdk/targetSdk 30, Robolectric 4.16.1, JUnit 4, Android `Bitmap`/`SurfaceControl` reflection, `org.json`, Python `unittest`.
+
+## Global Constraints
+
+- Work only in `${HOME}/Documents/Smartisax/.worktrees/smartisax-kotlin-platform-controls` on `codex/kotlin-platform-controls`. The reviewed source base is `e92a5d4234b8053b8113f32411cadd6266b824b1`; Task 1 starts from the later clean plan commit. Do not edit `main` or `origin/main`.
+- Keep versionName `0.7.19`, versionCode `70`, minSdk/targetSdk `30`, manifests, Gradle versions/dependencies, signing identity, assets, WebRTC AAR, Portal/Agent/WebRTC protocols and all four packaged ABIs unchanged.
+- Task 1 creates only `apps/SmartisaxShell/test/com/smartisax/browser/SmartisaxScreenCaptureCompatibilityTest.java` and `tests/test_r2_smartisax_screen_capture_migration.py`. Production, Manifest, Gradle, lint baseline and tools remain byte-identical.
+- Task 2 may create only `apps/SmartisaxShell/src/com/smartisax/browser/SmartisaxScreenCapture.kt`, delete only `SmartisaxScreenCapture.java`, extend the same compatibility suite by exactly three methods, update the new checker, update ownership/count assertions in the eight existing migration/count modules, select exactly one Kotlin ScreenCapture source in `tools/r2-agent0-offline-tests.py`, and relocate exactly one ScreenCapture `PrivateApi` baseline location. No other production/build/tool change is allowed.
+- Freeze these seven neighbors byte-for-byte throughout both tasks: `SmartisaxAgentRuntime.java`, `DevicePortalService.java`, `SmartisaxWebRtcRuntime.java`, `SmartisaxProjectionCapture.java`, `SmartisaxAgentProvider.kt`, `AndroidManifest.xml`, and `apps/SmartisaxShell/build.gradle.kts`.
+- Preserve synchronous caller-thread execution. Do not introduce threads, coroutines, `suspend`, caching, stored Context, mutable test hooks or deferred exception delivery.
+- Preserve six outer static descriptors: `(Context)AgentObservation throws IOException`, `(Context)[B throws IOException`, `(Context)Bitmap throws IOException`, `(Context)JSONObject throws JSONException`, `(Context)Point`, and `(Context)int`. Both unchanged Java callers must still emit `invokestatic`; they must not call `Companion` or `INSTANCE`.
+- Preserve outer binary name/package, non-public final outer shape, private zero-argument constructor, nested binary name `com.smartisax.browser.SmartisaxScreenCapture$AgentObservation`, constructor descriptor `(IIIII[B[B)V`, five real int fields, and all eight observation method descriptors. Kotlin uses `@JvmField` for the five int fields and `@JvmStatic`/`@Throws` for Java linkage.
+- Preserve display fallback `1080x2340`, rotation fallback `0`, and `displayJson` insertion order `width,height,rotation`.
+- SurfaceControl lookup prefers exactly `screenshot(Rect,int,int,boolean,int)` and falls back to `screenshot(Rect,int,int,int)` only for `NoSuchMethodException`. If the 5-argument method exists but invocation fails, do not call the 4-argument method. Preserve reflection/runtime error strings and causes.
+- Preserve `null` result, direct `Bitmap`, reflective `getGraphicBuffer`/`getColorSpace`, hidden `Bitmap.wrapHardwareBuffer(GraphicBuffer,ColorSpace)` first, `HardwareBuffer.createFromGraphicBuffer` plus public-shaped wrap only when the first overload is missing, unsupported/conversion errors, and current ownership. Do not add `HardwareBuffer.close()`.
+- Preserve `Bitmap.Config.HARDWARE -> copy(ARGB_8888,false)`, software bitmap identity, PNG quality 100 and full 8-byte magic, Agent max width 720, `Math.round` height, scaling filter `true`, JPEG quality 72 and `FF D8` check.
+- Preserve 12x12 sampling, `30/59/11` luma, unsigned byte distance, average threshold `14.0`, cell delta `28`, changed-cell threshold `18`, immediate SHA-256 fingerprint, `Base64.NO_WRAP`, summary order/values, cloned visual-signature input, and intentionally aliased JPEG input.
+- Do not add PixelCopy, touch `MediaProjection`, change the default `projection-auto`/bitmap fallback graph, or claim JVM tests prove the R2 vendor SurfaceControl/GraphicBuffer/HARDWARE path.
+- The machine-confirmed base is 40 Smartisax Python tests, 155 JVM tests in 28 XML suites, 10 Java owners / 7,308 Java physical lines / 24 Kotlin files, and 60 lint records. Task 1 adds exactly 3 Python and 12 JVM tests: 43 Python, 167 JVM in 29 suites, production still 10/7308/24. Task 2 adds exactly 3 more JVM tests: final 43 Python, 170 JVM in 29 suites, and exactly 9 Java / 6,969 Java lines / 25 Kotlin.
+- Task 1 is an explicit characterization exception: create both complete test files before their first run, then record honest GREEN against untouched Java. A compilation/setup failure is not RED. Task 2 must first fail ownership/count assertions on the still-present Java owner, then fail the three private-seam tests with missing overloads before production is changed.
+- The lint baseline remains exactly 60 records. Preserve all attributes and children of all 60 Task 1 records except the one ScreenCapture `PrivateApi` record's `<location file line column>`; derive its Kotlin line/column from fresh lint, keep its id/message/errorLine attributes unchanged, and leave the other 59 records byte-semantically identical. Add no suppression for hidden APIs.
+- Every Gradle invocation includes `--offline`. Do not run `adb`, `fastboot`, USB/device commands, install, flash, reboot, erase, uninstall, clear-data, live preflight, device screenshot, browser, or public-network command.
+- Every fenced shell block begins with `set -euo pipefail`. Expected-RED blocks fail if the command unexpectedly passes. Shell variables use the `smartisax_` prefix and never repurpose `HOME`, `CODEX_HOME`, `path` or other shell/system option variables.
+- Each task records base, brief, logs, report and review package under `.superpowers/sdd/`. One implementer writes at a time. A fresh reviewer separately returns `Specification compliance: APPROVED|CHANGES_REQUIRED` and `Code quality: APPROVED|CHANGES_REQUIRED`; the same implementer fixes all Critical/Important findings in non-amended commits and repeats review until both are approved.
+- Maintain ignored `.superpowers/sdd/progress.md`; reconcile it with `git log --oneline e92a5d4..HEAD` after compaction and never redispatch an approved task.
+- Enforce 50 GiB before each task and at slice completion:
+
+```bash
+set -euo pipefail
+smartisax_available_kib="$(df -Pk ${HOME}/Documents/Smartisax | awk 'NR == 2 { print $4 }')"
+test "$smartisax_available_kib" -ge 52428800
+```
+
+If this fails, stop Gradle and delete only the two verified regenerable directories below; preserve `hard-rom/build/apk`, `.superpowers`, Gradle caches, source and unrelated worktrees. Stop if the second check fails.
+
+```bash
+set -euo pipefail
+test "$PWD" = "${HOME}/Documents/Smartisax/.worktrees/smartisax-kotlin-platform-controls"
+./gradlew --offline --stop || true
+for smartisax_target in "$PWD/build" "$PWD/apps/SmartisaxShell/build"; do
+  case "$smartisax_target" in
+    "$PWD/build"|"$PWD/apps/SmartisaxShell/build") rm -rf -- "$smartisax_target" ;;
+    *) exit 1 ;;
+  esac
+done
+smartisax_available_kib="$(df -Pk ${HOME}/Documents/Smartisax | awk 'NR == 2 { print $4 }')"
+test "$smartisax_available_kib" -ge 52428800
+```
+
+## Frozen Source Evidence
+
+```text
+SmartisaxScreenCapture.java       890a169837ea5eec20e76e22122f7a1df2b4446376a1fe97df099eac430c1d89
+SmartisaxProjectionCapture.java   cd9111d2cbbe92504925dbd195bfa1eb39a866d1b42bb1311d11b6fc8f40417e
+SmartisaxAgentRuntime.java        9cb61ab450ddf463d856d376f85cd51712066ab98a459a185a67d205d48e208f
+DevicePortalService.java          7fd2bcc982e408759d97119b079521e2986d6fef32bbf81e66356d8dfaa863a3
+SmartisaxWebRtcRuntime.java       0d5e03251d8f8d5af4971845ffcf75af9836ff33aaa027c908c11528df9b6daf
+SmartisaxAgentProvider.kt         0c08a0990080e42e77e4a904d1233d763479134e599cc7c2c06beb813a73193f
+AndroidManifest.xml               652b6b7493038815829a2f18f7402b3f168cd3ef98f9b9603f194ceb8d90a22a
+apps/SmartisaxShell/build.gradle.kts
+                                  b3e4c2edd38ad923b3237fe13842a2fdd60b8f6165fd0f5e03712d36e8a28327
+```
+
+The target Java hash is a Task 1 constraint and disappears only in Task 2. The other seven hashes remain exact through the full-slice gate.
+
+## File and Responsibility Map
+
+- Task 1 create, Task 2 extend: `apps/SmartisaxShell/test/com/smartisax/browser/SmartisaxScreenCaptureCompatibilityTest.java`.
+- Task 1 create, Task 2 update ownership/count expectations: `tests/test_r2_smartisax_screen_capture_migration.py`.
+- Task 2 create production: `apps/SmartisaxShell/src/com/smartisax/browser/SmartisaxScreenCapture.kt`.
+- Task 2 delete production: `apps/SmartisaxShell/src/com/smartisax/browser/SmartisaxScreenCapture.java`.
+- Task 2 update count/ownership only: `tests/test_r2_smartisax_kotlin_migration_baseline.py`, `tests/test_r2_smartisax_platform_controls_migration.py`, `tests/test_r2_smartisax_wireless_adb_migration.py`, `tests/test_r2_smartisax_quick_controls_migration.py`, `tests/test_r2_smartisax_theme_heading_migration.py`, `tests/test_r2_smartisax_momentary_bridge_migration.py`, `tests/test_r2_smartisax_input_controller_migration.py`, `tests/test_r2_smartisax_agent_providers_migration.py`.
+- Task 2 select Kotlin target/tokens only: `tools/r2-agent0-offline-tests.py`.
+- Task 2 relocate one existing record only: `apps/SmartisaxShell/lint-baseline.xml`.
+
+## Execution and Review Loop
+
+For Task N, write `.superpowers/sdd/screen-capture-task-N-base.txt`, generate `.superpowers/sdd/screen-capture-task-N-brief.md`, retain characterization/RED/GREEN/gate logs and `.superpowers/sdd/screen-capture-task-N-report.md`, then generate `.superpowers/sdd/screen-capture-task-N-review.diff` with `review-package BASE HEAD`. The report records commits, exact changed files, first-run result, focused/full totals, ABI/lint/hash/count evidence, known no-device limitation and explicit no-device/no-public-network statement. Review and repair loops complete before the next task.
+
+---
+
+### Task 1: Characterize the untouched Java Screen Capture contract
+
+**Files:**
+
+- Create: `apps/SmartisaxShell/test/com/smartisax/browser/SmartisaxScreenCaptureCompatibilityTest.java`
+- Create: `tests/test_r2_smartisax_screen_capture_migration.py`
+
+**Interfaces:**
+
+- Consumes: current Java six-static-method API, nested `AgentObservation`, real source/caller graph, lint baseline and source counts.
+- Produces: exactly 12 Java characterization methods plus 3 Python contract methods that pass before production changes and remain immutable except the explicit Task 2 additions/ownership expectations.
+
+- [ ] **Step 1: Preflight, record base and generate the Task 1 brief**
+
+```bash
+set -euo pipefail
+test "$PWD" = "${HOME}/Documents/Smartisax/.worktrees/smartisax-kotlin-platform-controls"
+test "$(git branch --show-current)" = "codex/kotlin-platform-controls"
+test "$(git rev-parse e92a5d4234b8053b8113f32411cadd6266b824b1)" = "e92a5d4234b8053b8113f32411cadd6266b824b1"
+test "$(git diff --name-only e92a5d4234b8053b8113f32411cadd6266b824b1..HEAD)" = "docs/superpowers/plans/2026-07-23-smartisax-kotlin-screen-capture.md"
+test -z "$(git status --porcelain)"
+smartisax_available_kib="$(df -Pk ${HOME}/Documents/Smartisax | awk 'NR == 2 { print $4 }')"
+test "$smartisax_available_kib" -ge 52428800
+git rev-parse HEAD | tee .superpowers/sdd/screen-capture-task-1-base.txt
+${HOME}/.codex/plugins/cache/openai-curated-remote/superpowers/6.1.1/skills/subagent-driven-development/scripts/task-brief \
+  docs/superpowers/plans/2026-07-23-smartisax-kotlin-screen-capture.md 1 \
+  .superpowers/sdd/screen-capture-task-1-brief.md
+```
+
+- [ ] **Step 2: Create the complete 12-method Java characterization before first run**
+
+This is the approved characterization exception. Create the complete file below before running it; do not manufacture RED and do not add a production seam in Task 1.
+
+```java
+package com.smartisax.browser;
+
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
+
+import android.content.Context;
+import android.content.ContextWrapper;
+import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.graphics.Point;
+import android.util.Base64;
+import java.io.IOException;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.security.MessageDigest;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
+import org.json.JSONException;
+import org.json.JSONObject;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 30)
+public class SmartisaxScreenCaptureCompatibilityTest {
+    private static final Class<?> OWNER = SmartisaxScreenCapture.class;
+
+    @Test
+    public void outerAndNestedJavaAbiStayCompatible() throws Exception {
+        assertTrue(Modifier.isFinal(OWNER.getModifiers()));
+        assertFalse(Modifier.isPublic(OWNER.getModifiers()));
+        Constructor<?>[] outerConstructors = OWNER.getDeclaredConstructors();
+        assertEquals(1, outerConstructors.length);
+        assertEquals(0, outerConstructors[0].getParameterCount());
+        assertTrue(Modifier.isPrivate(outerConstructors[0].getModifiers()));
+
+        assertStaticMethod("captureForAgent", SmartisaxScreenCapture.AgentObservation.class,
+                new Class<?>[] {Context.class}, IOException.class);
+        assertStaticMethod("capturePng", byte[].class,
+                new Class<?>[] {Context.class}, IOException.class);
+        assertStaticMethod("captureBitmap", Bitmap.class,
+                new Class<?>[] {Context.class}, IOException.class);
+        assertStaticMethod("displayJson", JSONObject.class,
+                new Class<?>[] {Context.class}, JSONException.class);
+        assertStaticMethod("realDisplaySize", Point.class,
+                new Class<?>[] {Context.class});
+        assertStaticMethod("displayRotation", int.class,
+                new Class<?>[] {Context.class});
+
+        Class<?> observation = SmartisaxScreenCapture.AgentObservation.class;
+        assertEquals("com.smartisax.browser.SmartisaxScreenCapture$AgentObservation",
+                observation.getName());
+        observation.getDeclaredConstructor(
+                int.class, int.class, int.class, int.class, int.class,
+                byte[].class, byte[].class);
+        for (String fieldName : Arrays.asList(
+                "originalWidth", "originalHeight", "scaledWidth", "scaledHeight", "rotation")) {
+            Field field = observation.getDeclaredField(fieldName);
+            assertEquals(int.class, field.getType());
+            assertFalse(Modifier.isStatic(field.getModifiers()));
+            assertTrue(Modifier.isFinal(field.getModifiers()));
+        }
+        assertObservationMethod("jpegDataUrl", String.class);
+        assertObservationMethod("fingerprint", String.class);
+        assertObservationMethod("canCompareVisual", boolean.class, observation);
+        assertObservationMethod("visualDistance", double.class, observation);
+        assertObservationMethod("visualChangedCells", int.class, observation);
+        assertObservationMethod("visualCellCount", int.class);
+        assertObservationMethod("materiallyDifferent", boolean.class, observation);
+        assertObservationMethod("summaryJson", JSONObject.class);
+        Set<String> methodNames = new HashSet<>();
+        for (Method method : observation.getDeclaredMethods()) {
+            methodNames.add(method.getName());
+        }
+        assertFalse(methodNames.contains("getOriginalWidth"));
+        assertFalse(methodNames.contains("getOriginalHeight"));
+        assertFalse(methodNames.contains("getScaledWidth"));
+        assertFalse(methodNames.contains("getScaledHeight"));
+        assertFalse(methodNames.contains("getRotation"));
+    }
+
+    @Test
+    public void displaySuccessAndJsonPreserveValuesAndOrder() throws Exception {
+        Context context = RuntimeEnvironment.getApplication();
+        Point size = SmartisaxScreenCapture.realDisplaySize(context);
+        int rotation = SmartisaxScreenCapture.displayRotation(context);
+        assertTrue(size.x > 0);
+        assertTrue(size.y > 0);
+
+        JSONObject json = SmartisaxScreenCapture.displayJson(context);
+        assertEquals(size.x, json.getInt("width"));
+        assertEquals(size.y, json.getInt("height"));
+        assertEquals(rotation, json.getInt("rotation"));
+        assertEquals(
+                "{\"width\":" + size.x + ",\"height\":" + size.y
+                        + ",\"rotation\":" + rotation + "}",
+                json.toString());
+    }
+
+    @Test
+    public void displayFallbackCoversNullInvalidAndRuntimeService() {
+        Context application = RuntimeEnvironment.getApplication();
+        Context nullWindow = new ContextWrapper(application) {
+            @Override
+            public Object getSystemService(String name) {
+                return Context.WINDOW_SERVICE.equals(name) ? null : super.getSystemService(name);
+            }
+        };
+        Context throwingWindow = new ContextWrapper(application) {
+            @Override
+            public Object getSystemService(String name) {
+                if (Context.WINDOW_SERVICE.equals(name)) {
+                    throw new IllegalStateException("window_boom");
+                }
+                return super.getSystemService(name);
+            }
+        };
+
+        assertEquals(new Point(1080, 2340), SmartisaxScreenCapture.realDisplaySize(nullWindow));
+        assertEquals(0, SmartisaxScreenCapture.displayRotation(nullWindow));
+        assertEquals(new Point(1080, 2340), SmartisaxScreenCapture.realDisplaySize(throwingWindow));
+        assertEquals(0, SmartisaxScreenCapture.displayRotation(throwingWindow));
+    }
+
+    @Test
+    public void bitmapResultNullDirectAndNullGraphicBufferStayExact() throws Exception {
+        Bitmap direct = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888);
+        assertNull(invokeHidden("bitmapFromSurfaceResult",
+                new Class<?>[] {Object.class}, new Object[] {null}));
+        assertSame(direct, invokeHidden("bitmapFromSurfaceResult",
+                new Class<?>[] {Object.class}, direct));
+        assertNull(invokeHidden("bitmapFromSurfaceResult",
+                new Class<?>[] {Object.class}, new NullGraphicBufferResult()));
+    }
+
+    @Test
+    public void missingResultAccessorsMapConversionErrorAndCause() throws Exception {
+        IOException error = invokeHiddenIOException(
+                "bitmapFromSurfaceResult", new Class<?>[] {Object.class}, new Object());
+        assertEquals(
+                "surfacecontrol_screenshot_buffer_convert_failed class=java.lang.Object",
+                error.getMessage());
+        assertTrue(error.getCause() instanceof NoSuchMethodException);
+    }
+
+    @Test
+    public void throwingResultAccessorPreservesInvocationCause() throws Exception {
+        IOException error = invokeHiddenIOException(
+                "bitmapFromSurfaceResult",
+                new Class<?>[] {Object.class},
+                new ThrowingGraphicBufferResult());
+        assertEquals(
+                "surfacecontrol_screenshot_buffer_convert_failed class="
+                        + ThrowingGraphicBufferResult.class.getName(),
+                error.getMessage());
+        assertTrue(error.getCause() instanceof InvocationTargetException);
+        assertTrue(error.getCause().getCause() instanceof IllegalStateException);
+        assertEquals("graphic_boom", error.getCause().getCause().getMessage());
+    }
+
+    @Test
+    public void readableBitmapKeepsSoftwareAndCopiesHardware() throws Exception {
+        Bitmap software = Bitmap.createBitmap(4, 3, Bitmap.Config.ARGB_8888);
+        assertSame(software, invokeHidden(
+                "readableBitmap", new Class<?>[] {Bitmap.class}, software));
+
+        Bitmap hardware = software.copy(Bitmap.Config.HARDWARE, false);
+        assertNotNull(hardware);
+        Bitmap readable = (Bitmap) invokeHidden(
+                "readableBitmap", new Class<?>[] {Bitmap.class}, hardware);
+        assertNotNull(readable);
+        assertNotSame(hardware, readable);
+        assertEquals(Bitmap.Config.ARGB_8888, readable.getConfig());
+        assertEquals(4, readable.getWidth());
+        assertEquals(3, readable.getHeight());
+    }
+
+    @Test
+    public void pngMagicRequiresAllEightBytes() throws Exception {
+        byte[] png = new byte[] {
+                (byte) 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a
+        };
+        assertEquals(true, invokeHidden("isPng", new Class<?>[] {byte[].class}, png));
+        for (int index = 0; index < png.length; index++) {
+            byte[] changed = png.clone();
+            changed[index] ^= 0x01;
+            assertEquals(false, invokeHidden(
+                    "isPng", new Class<?>[] {byte[].class}, changed));
+        }
+        assertEquals(false, invokeHidden(
+                "isPng", new Class<?>[] {byte[].class}, new byte[7]));
+    }
+
+    @Test
+    public void visualSignatureUsesTwelveByTwelveLumaSampling() throws Exception {
+        Bitmap bitmap = Bitmap.createBitmap(12, 12, Bitmap.Config.ARGB_8888);
+        for (int row = 0; row < 12; row++) {
+            for (int column = 0; column < 12; column++) {
+                int value = row * 12 + column;
+                bitmap.setPixel(column, row, Color.rgb(value, value, value));
+            }
+        }
+        byte[] signature = (byte[]) invokeHidden(
+                "visualSignature", new Class<?>[] {Bitmap.class}, bitmap);
+        assertEquals(144, signature.length);
+        for (int index = 0; index < signature.length; index++) {
+            assertEquals(index, signature[index] & 0xff);
+        }
+    }
+
+    @Test
+    public void observationFingerprintSummaryCloneAndJpegAliasStayExact() throws Exception {
+        byte[] jpeg = new byte[] {1, 2, 3};
+        byte[] visual = new byte[] {4};
+        String initialFingerprint = sha256(jpeg);
+        SmartisaxScreenCapture.AgentObservation observation =
+                new SmartisaxScreenCapture.AgentObservation(800, 400, 720, 360, 3, jpeg, visual);
+        visual[0] = 99;
+        jpeg[0] = 9;
+
+        SmartisaxScreenCapture.AgentObservation sameVisual =
+                new SmartisaxScreenCapture.AgentObservation(
+                        1, 1, 1, 1, 0, new byte[] {7}, new byte[] {4});
+        assertEquals(0.0, observation.visualDistance(sameVisual), 0.0);
+        assertEquals(initialFingerprint, observation.fingerprint());
+        assertEquals(
+                "data:image/jpeg;base64,"
+                        + Base64.encodeToString(new byte[] {9, 2, 3}, Base64.NO_WRAP),
+                observation.jpegDataUrl());
+        assertEquals(
+                "{\"originalWidth\":800,\"originalHeight\":400,"
+                        + "\"scaledWidth\":720,\"scaledHeight\":360,\"rotation\":3,"
+                        + "\"mime\":\"image/jpeg\",\"jpegBytes\":3,"
+                        + "\"visualSignature\":\"12x12\",\"fingerprint\":\""
+                        + initialFingerprint.substring(0, 16) + "\",\"stored\":false}",
+                observation.summaryJson().toString());
+    }
+
+    @Test
+    public void visualComparisonUsesUnsignedDistanceAndSentinels() {
+        SmartisaxScreenCapture.AgentObservation high = observation(new byte[] {(byte) 0xff});
+        SmartisaxScreenCapture.AgentObservation low = observation(new byte[] {0});
+        SmartisaxScreenCapture.AgentObservation mismatch = observation(new byte[] {0, 0});
+        SmartisaxScreenCapture.AgentObservation empty = observation(null);
+
+        assertTrue(high.canCompareVisual(low));
+        assertEquals(255.0, high.visualDistance(low), 0.0);
+        assertEquals(1, high.visualChangedCells(low));
+        assertEquals(1, high.visualCellCount());
+        assertFalse(high.canCompareVisual(null));
+        assertFalse(high.canCompareVisual(mismatch));
+        assertFalse(empty.canCompareVisual(observation(null)));
+        assertEquals(-1.0, high.visualDistance(mismatch), 0.0);
+        assertEquals(0, high.visualChangedCells(mismatch));
+    }
+
+    @Test
+    public void materialThresholdsRemainFourteenTwentyEightAndEighteen() {
+        byte[] zero = new byte[144];
+        byte[] averageFourteen = new byte[144];
+        Arrays.fill(averageFourteen, (byte) 14);
+        byte[] seventeenCells = new byte[144];
+        Arrays.fill(seventeenCells, 0, 17, (byte) 28);
+        byte[] eighteenCells = new byte[144];
+        Arrays.fill(eighteenCells, 0, 18, (byte) 28);
+
+        SmartisaxScreenCapture.AgentObservation base = observation(zero);
+        assertTrue(base.materiallyDifferent(observation(averageFourteen)));
+        assertFalse(base.materiallyDifferent(observation(seventeenCells)));
+        assertTrue(base.materiallyDifferent(observation(eighteenCells)));
+        assertEquals(17, base.visualChangedCells(observation(seventeenCells)));
+        assertEquals(18, base.visualChangedCells(observation(eighteenCells)));
+    }
+
+    private static SmartisaxScreenCapture.AgentObservation observation(byte[] signature) {
+        return new SmartisaxScreenCapture.AgentObservation(
+                1, 1, 1, 1, 0, new byte[] {1}, signature);
+    }
+
+    private static void assertStaticMethod(
+            String name, Class<?> returnType, Class<?>[] parameterTypes,
+            Class<?>... exceptionTypes) throws Exception {
+        Method method = OWNER.getDeclaredMethod(name, parameterTypes);
+        assertTrue(Modifier.isStatic(method.getModifiers()));
+        assertEquals(returnType, method.getReturnType());
+        assertArrayEquals(exceptionTypes, method.getExceptionTypes());
+    }
+
+    private static void assertObservationMethod(
+            String name, Class<?> returnType, Class<?>... parameterTypes) throws Exception {
+        Method method = SmartisaxScreenCapture.AgentObservation.class
+                .getDeclaredMethod(name, parameterTypes);
+        assertEquals(returnType, method.getReturnType());
+    }
+
+    private static Object invokeHidden(
+            String name, Class<?>[] parameterTypes, Object... arguments) throws Exception {
+        MethodTarget target = hiddenMethod(name, parameterTypes);
+        try {
+            return target.method.invoke(target.receiver, arguments);
+        } catch (InvocationTargetException error) {
+            throw error;
+        }
+    }
+
+    private static IOException invokeHiddenIOException(
+            String name, Class<?>[] parameterTypes, Object... arguments) throws Exception {
+        try {
+            invokeHidden(name, parameterTypes, arguments);
+            fail("expected IOException from " + name);
+            return null;
+        } catch (InvocationTargetException error) {
+            assertTrue(error.getCause() instanceof IOException);
+            return (IOException) error.getCause();
+        }
+    }
+
+    private static MethodTarget hiddenMethod(
+            String name, Class<?>[] parameterTypes) throws Exception {
+        try {
+            Method method = OWNER.getDeclaredMethod(name, parameterTypes);
+            method.setAccessible(true);
+            return new MethodTarget(null, method);
+        } catch (NoSuchMethodException javaShapeMissing) {
+            Class<?> companionClass = Class.forName(OWNER.getName() + "$Companion");
+            Method method = companionClass.getDeclaredMethod(name, parameterTypes);
+            method.setAccessible(true);
+            Field field = OWNER.getDeclaredField("Companion");
+            field.setAccessible(true);
+            return new MethodTarget(field.get(null), method);
+        }
+    }
+
+    private static String sha256(byte[] bytes) throws Exception {
+        byte[] digest = MessageDigest.getInstance("SHA-256").digest(bytes);
+        StringBuilder builder = new StringBuilder(digest.length * 2);
+        for (byte value : digest) {
+            builder.append(String.format("%02x", value & 0xff));
+        }
+        return builder.toString();
+    }
+
+    private static Path repoRoot() {
+        Path current = Paths.get("").toAbsolutePath();
+        while (current != null) {
+            if (Files.isRegularFile(current.resolve("settings.gradle.kts"))
+                    && Files.isDirectory(current.resolve("apps/SmartisaxShell"))) {
+                return current;
+            }
+            current = current.getParent();
+        }
+        throw new AssertionError("Smartisax repository root not found");
+    }
+
+    private static String source(String relative) throws Exception {
+        return Files.readString(repoRoot().resolve(relative), StandardCharsets.UTF_8);
+    }
+
+    public static final class NullGraphicBufferResult {
+        public Object getGraphicBuffer() {
+            return null;
+        }
+
+        public Object getColorSpace() {
+            return null;
+        }
+    }
+
+    public static final class ThrowingGraphicBufferResult {
+        public Object getGraphicBuffer() {
+            throw new IllegalStateException("graphic_boom");
+        }
+
+        public Object getColorSpace() {
+            return null;
+        }
+    }
+
+    private static final class MethodTarget {
+        final Object receiver;
+        final Method method;
+
+        MethodTarget(Object receiver, Method method) {
+            this.receiver = receiver;
+            this.method = method;
+        }
+    }
+}
+```
+
+- [ ] **Step 3: Add the complete three-method Python source/graph/lint checker**
+
+```python
+import hashlib
+import pathlib
+import re
+import unittest
+import xml.etree.ElementTree as ET
+
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+SRC = ROOT / "apps/SmartisaxShell/src/com/smartisax/browser"
+TARGET_JAVA = SRC / "SmartisaxScreenCapture.java"
+TARGET_KOTLIN = SRC / "SmartisaxScreenCapture.kt"
+COMPAT = ROOT / "apps/SmartisaxShell/test/com/smartisax/browser/SmartisaxScreenCaptureCompatibilityTest.java"
+BASELINE = ROOT / "apps/SmartisaxShell/lint-baseline.xml"
+FROZEN = {
+    SRC / "SmartisaxProjectionCapture.java": "cd9111d2cbbe92504925dbd195bfa1eb39a866d1b42bb1311d11b6fc8f40417e",
+    SRC / "SmartisaxAgentRuntime.java": "9cb61ab450ddf463d856d376f85cd51712066ab98a459a185a67d205d48e208f",
+    SRC / "DevicePortalService.java": "7fd2bcc982e408759d97119b079521e2986d6fef32bbf81e66356d8dfaa863a3",
+    SRC / "SmartisaxWebRtcRuntime.java": "0d5e03251d8f8d5af4971845ffcf75af9836ff33aaa027c908c11528df9b6daf",
+    SRC / "SmartisaxAgentProvider.kt": "0c08a0990080e42e77e4a904d1233d763479134e599cc7c2c06beb813a73193f",
+    ROOT / "apps/SmartisaxShell/AndroidManifest.xml": "652b6b7493038815829a2f18f7402b3f168cd3ef98f9b9603f194ceb8d90a22a",
+    ROOT / "apps/SmartisaxShell/build.gradle.kts": "b3e4c2edd38ad923b3237fe13842a2fdd60b8f6165fd0f5e03712d36e8a28327",
+}
+
+
+def sha256(path: pathlib.Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+class SmartisaxScreenCaptureMigrationTest(unittest.TestCase):
+    def test_java_owner_counts_and_frozen_hashes_match_reviewed_base(self):
+        self.assertTrue(TARGET_JAVA.is_file())
+        self.assertFalse(TARGET_KOTLIN.exists())
+        self.assertEqual(
+            "890a169837ea5eec20e76e22122f7a1df2b4446376a1fe97df099eac430c1d89",
+            sha256(TARGET_JAVA),
+        )
+        self.assertEqual(10, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.java"))))
+        self.assertEqual(
+            7308,
+            sum(len(path.read_text("utf-8").splitlines())
+                for path in (ROOT / "apps/SmartisaxShell/src").rglob("*.java")),
+        )
+        self.assertEqual(24, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.kt"))))
+        for path, expected in FROZEN.items():
+            self.assertEqual(expected, sha256(path), path)
+
+    def test_direct_call_graph_projection_split_and_no_reflection_caller_are_frozen(self):
+        runtime = (SRC / "SmartisaxAgentRuntime.java").read_text("utf-8")
+        portal = (SRC / "DevicePortalService.java").read_text("utf-8")
+        webrtc = (SRC / "SmartisaxWebRtcRuntime.java").read_text("utf-8")
+        projection = (SRC / "SmartisaxProjectionCapture.java").read_text("utf-8")
+        owner = TARGET_JAVA.read_text("utf-8")
+        for token in (
+            "SmartisaxScreenCapture.captureForAgent(context)",
+            "SmartisaxScreenCapture.displayJson(context)",
+            "SmartisaxScreenCapture.realDisplaySize(context)",
+            "SmartisaxScreenCapture.AgentObservation",
+        ):
+            self.assertIn(token, runtime)
+        for token in (
+            "SmartisaxScreenCapture.displayJson(service)",
+            "SmartisaxScreenCapture.realDisplaySize(service)",
+            "SmartisaxScreenCapture.displayRotation(service)",
+            "SmartisaxScreenCapture.capturePng(service)",
+            "SmartisaxScreenCapture.captureBitmap(service)",
+            "new SmartisaxWebRtcRuntime.FrameProvider()",
+            "return screenshotBitmap();",
+        ):
+            self.assertIn(token, portal)
+        self.assertIn("new ScreenFramePump(frameProvider", webrtc)
+        self.assertIn("SmartisaxProjectionCapture.createMediaProjection(context)", webrtc)
+        self.assertIn('CAPTURE_BACKEND_AUTO = "projection-auto"', webrtc)
+        self.assertIn('CAPTURE_BACKEND_BITMAP = "bitmap-i420"', webrtc)
+        self.assertIn("static MediaProjection createMediaProjection(Context context)", projection)
+        self.assertNotIn("SmartisaxScreenCapture", projection)
+        self.assertNotIn("PixelCopy", owner)
+        self.assertNotIn("MediaProjection", owner)
+        reflection_needles = (
+            'Class.forName("com.smartisax.browser.SmartisaxScreenCapture")',
+            'loadClass("com.smartisax.browser.SmartisaxScreenCapture")',
+        )
+        for path in (ROOT / "apps/SmartisaxShell/src").rglob("*"):
+            if path.suffix not in {".java", ".kt"} or path in {TARGET_JAVA, TARGET_KOTLIN}:
+                continue
+            text = path.read_text("utf-8")
+            for needle in reflection_needles:
+                self.assertNotIn(needle, text, path)
+
+    def test_complete_characterization_and_java_lint_lineage_are_exact(self):
+        test = COMPAT.read_text("utf-8")
+        self.assertEqual(12, len(re.findall(r"(?m)^    @Test$", test)))
+        for name in (
+            "outerAndNestedJavaAbiStayCompatible",
+            "displaySuccessAndJsonPreserveValuesAndOrder",
+            "displayFallbackCoversNullInvalidAndRuntimeService",
+            "bitmapResultNullDirectAndNullGraphicBufferStayExact",
+            "missingResultAccessorsMapConversionErrorAndCause",
+            "throwingResultAccessorPreservesInvocationCause",
+            "readableBitmapKeepsSoftwareAndCopiesHardware",
+            "pngMagicRequiresAllEightBytes",
+            "visualSignatureUsesTwelveByTwelveLumaSampling",
+            "observationFingerprintSummaryCloneAndJpegAliasStayExact",
+            "visualComparisonUsesUnsignedDistanceAndSentinels",
+            "materialThresholdsRemainFourteenTwentyEightAndEighteen",
+        ):
+            self.assertIn(f"void {name}(", test)
+
+        owner = TARGET_JAVA.read_text("utf-8")
+        five = '"screenshot", Rect.class, int.class, int.class, boolean.class, int.class'
+        four = '"screenshot", Rect.class, int.class, int.class, int.class'
+        self.assertEqual(1, owner.count(five))
+        self.assertEqual(1, owner.count(four))
+        self.assertLess(owner.index(five), owner.index("catch (NoSuchMethodException ignored)"))
+        self.assertLess(owner.index("catch (NoSuchMethodException ignored)"), owner.index(four))
+        for token in (
+            'Class.forName("android.graphics.GraphicBuffer")',
+            '"wrapHardwareBuffer", graphicBufferClass, colorSpaceClass',
+            '"createFromGraphicBuffer", graphicBufferClass',
+            "surfacecontrol_screenshot_reflection_failed",
+            "surfacecontrol_screenshot_runtime_failed",
+            "surfacecontrol_screenshot_unsupported_bitmap_result",
+            "surfacecontrol_screenshot_buffer_convert_failed class=",
+            "Bitmap.Config.HARDWARE",
+            "Bitmap.Config.ARGB_8888",
+            "Bitmap.CompressFormat.PNG, 100",
+            "Bitmap.CompressFormat.JPEG, AGENT_JPEG_QUALITY",
+            "AGENT_MAX_IMAGE_WIDTH = 720",
+            "AGENT_JPEG_QUALITY = 72",
+            "VISUAL_SIGNATURE_COLUMNS = 12",
+            "VISUAL_SIGNATURE_ROWS = 12",
+            "MATERIAL_VISUAL_DISTANCE = 14.0d",
+            "MATERIAL_VISUAL_CELL_DELTA = 28",
+            "MATERIAL_VISUAL_CHANGED_CELLS = 18",
+        ):
+            self.assertIn(token, owner)
+
+        issues = ET.parse(BASELINE).getroot().findall("issue")
+        self.assertEqual(60, len(issues))
+        screen = []
+        for issue in issues:
+            location = issue.find("location")
+            if (issue.attrib.get("id") == "PrivateApi" and location is not None \
+            and location.attrib.get("file", "").endswith("SmartisaxScreenCapture.java")):
+                screen.append((issue, location))
+        self.assertEqual(1, len(screen))
+        issue, location = screen[0]
+        self.assertEqual(("161", "43"), (location.attrib["line"], location.attrib["column"]))
+        self.assertEqual(
+            "Accessing internal APIs via reflection is not supported and may not work "
+            "on all devices or in the future",
+            issue.attrib["message"],
+        )
+        self.assertIn('Class.forName("android.graphics.GraphicBuffer")', issue.attrib["errorLine1"])
+
+
+if __name__ == "__main__":
+    unittest.main()
+```
+
+- [ ] **Step 4: Run the first complete characterization and record honest GREEN**
+
+```bash
+set -euo pipefail
+export JAVA_HOME=/opt/homebrew/opt/openjdk@21
+export ANDROID_SDK_ROOT="$PWD/third_party/android-sdk"
+bash -euo pipefail -c '{
+  python3 -m unittest tests.test_r2_smartisax_screen_capture_migration -v &&
+  ./gradlew --offline --no-daemon :apps:SmartisaxShell:testDebugUnitTest \
+    --tests com.smartisax.browser.SmartisaxScreenCaptureCompatibilityTest
+} 2>&1 | tee .superpowers/sdd/screen-capture-task-1-characterization.log'
+grep -q "OK" .superpowers/sdd/screen-capture-task-1-characterization.log
+grep -q "BUILD SUCCESSFUL" .superpowers/sdd/screen-capture-task-1-characterization.log
+```
+
+Expected: Python 3/3 and Java compatibility 12/12 pass on the untouched Java owner. If the fixture does not compile or an assertion contradicts the reviewed source, repair the test before continuing and describe that as fixture repair, never RED.
+
+- [ ] **Step 5: Run the Task 1 full gate and preserve the lint snapshot**
+
+```bash
+set -euo pipefail
+export JAVA_HOME=/opt/homebrew/opt/openjdk@21
+export ANDROID_SDK_ROOT="$PWD/third_party/android-sdk"
+bash -euo pipefail -c '{
+  python3 -m unittest discover -s tests -p "test_r2_smartisax_*.py" -v &&
+  ./gradlew --offline --no-daemon :apps:SmartisaxShell:testDebugUnitTest --rerun-tasks &&
+  ./gradlew --offline --no-daemon :apps:SmartisaxShell:lintDebug --rerun-tasks &&
+  python3 tools/r2-agent0-offline-tests.py &&
+  git diff --check
+} 2>&1 | tee .superpowers/sdd/screen-capture-task-1-gate.log'
+python3 - <<'PY'
+import pathlib
+import xml.etree.ElementTree as ET
+
+files = sorted(pathlib.Path(
+    "apps/SmartisaxShell/build/test-results/testDebugUnitTest"
+).glob("TEST-*.xml"))
+assert len(files) == 29, len(files)
+roots = [ET.parse(path).getroot() for path in files]
+assert sum(int(root.attrib["tests"]) for root in roots) == 167
+assert sum(int(root.attrib["failures"]) + int(root.attrib["errors"]) for root in roots) == 0
+PY
+cp apps/SmartisaxShell/lint-baseline.xml \
+  .superpowers/sdd/screen-capture-task-1-lint-baseline.xml
+test -s .superpowers/sdd/screen-capture-task-1-lint-baseline.xml
+test "$(find apps/SmartisaxShell/src -name '*.java' | wc -l | tr -d ' ')" = 10
+test "$(find apps/SmartisaxShell/src -name '*.java' -print0 | xargs -0 wc -l | tail -n 1 | awk '{print $1}')" = 7308
+test "$(find apps/SmartisaxShell/src -name '*.kt' | wc -l | tr -d ' ')" = 24
+test "$(shasum -a 256 apps/SmartisaxShell/src/com/smartisax/browser/SmartisaxScreenCapture.java | awk '{print $1}')" = \
+  "890a169837ea5eec20e76e22122f7a1df2b4446376a1fe97df099eac430c1d89"
+smartisax_available_kib="$(df -Pk ${HOME}/Documents/Smartisax | awk 'NR == 2 { print $4 }')"
+test "$smartisax_available_kib" -ge 52428800
+```
+
+Expected: 43/43 Smartisax Python, 167/167 JVM in 29 XML suites, lint `BUILD SUCCESSFUL`, `PASS_AGENT0_OFFLINE_TESTS`, unchanged 10/7308/24 production, unchanged target/frozen hashes, clean diff check and at least 50 GiB.
+
+- [ ] **Step 6: Commit, report, package and obtain independent Task 1 approval**
+
+```bash
+set -euo pipefail
+git add \
+  apps/SmartisaxShell/test/com/smartisax/browser/SmartisaxScreenCaptureCompatibilityTest.java \
+  tests/test_r2_smartisax_screen_capture_migration.py
+git commit -m "test(shell): characterize screen capture contract"
+${HOME}/.codex/plugins/cache/openai-curated-remote/superpowers/6.1.1/skills/subagent-driven-development/scripts/review-package \
+  "$(sed -n '1p' .superpowers/sdd/screen-capture-task-1-base.txt)" HEAD \
+  .superpowers/sdd/screen-capture-task-1-review.diff
+```
+
+Write `.superpowers/sdd/screen-capture-task-1-report.md` with characterization-first evidence, exact 3/3, 12/12, 43/43 and 167/167 totals, 29 suites, lint snapshot, offline checker, 10/7308/24, eight hashes, disk/diff gates and the no-device/no-public-network statement. Dispatch a fresh read-only reviewer with the brief, report and review package. If either verdict requires changes, send every Critical/Important finding to the same implementer, require a non-amended repair commit plus covering/full tests in the appended report, regenerate the package and re-review. Append the approved commit range and both approval verdicts to the ignored ledger only after review is clean.
+
+---
+
+### Task 2: Replace the single Java owner with behavior-equivalent Kotlin
+
+**Files:**
+
+- Create: `apps/SmartisaxShell/src/com/smartisax/browser/SmartisaxScreenCapture.kt`
+- Delete: `apps/SmartisaxShell/src/com/smartisax/browser/SmartisaxScreenCapture.java`
+- Modify: `apps/SmartisaxShell/test/com/smartisax/browser/SmartisaxScreenCaptureCompatibilityTest.java`
+- Modify: `tests/test_r2_smartisax_screen_capture_migration.py`
+- Modify counts/ownership only: the eight existing modules listed in the File and Responsibility Map
+- Modify source selection/tokens only: `tools/r2-agent0-offline-tests.py`
+- Modify one location only: `apps/SmartisaxShell/lint-baseline.xml`
+
+**Interfaces:**
+
+- Consumes: approved Task 1 compatibility suite and lint snapshot.
+- Produces: one non-public Kotlin owner with unchanged Java ABI/callers and private `Class<?>` SurfaceControl overloads used only by the three new Robolectric tests.
+
+- [ ] **Step 1: Preflight, record approved Task 1 base and generate the Task 2 brief**
+
+```bash
+set -euo pipefail
+test "$PWD" = "${HOME}/Documents/Smartisax/.worktrees/smartisax-kotlin-platform-controls"
+test "$(git branch --show-current)" = "codex/kotlin-platform-controls"
+test -z "$(git status --porcelain)"
+test -s .superpowers/sdd/screen-capture-task-1-lint-baseline.xml
+smartisax_available_kib="$(df -Pk ${HOME}/Documents/Smartisax | awk 'NR == 2 { print $4 }')"
+test "$smartisax_available_kib" -ge 52428800
+git rev-parse HEAD | tee .superpowers/sdd/screen-capture-task-2-base.txt
+${HOME}/.codex/plugins/cache/openai-curated-remote/superpowers/6.1.1/skills/subagent-driven-development/scripts/task-brief \
+  docs/superpowers/plans/2026-07-23-smartisax-kotlin-screen-capture.md 2 \
+  .superpowers/sdd/screen-capture-task-2-brief.md
+```
+
+- [ ] **Step 2: Change ownership/count/checker expectations first and prove genuine RED**
+
+Make these exact expectation changes while `SmartisaxScreenCapture.java` still exists and before creating Kotlin:
+
+```python
+# tests/test_r2_smartisax_screen_capture_migration.py
+self.assertFalse(TARGET_JAVA.exists(), f"deleted Java owner still present: {TARGET_JAVA}")
+self.assertTrue(TARGET_KOTLIN.is_file(), f"Kotlin owner missing: {TARGET_KOTLIN}")
+self.assertEqual(9, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.java"))))
+self.assertEqual(
+    6969,
+    sum(len(path.read_text("utf-8").splitlines())
+        for path in (ROOT / "apps/SmartisaxShell/src").rglob("*.java")),
+)
+self.assertEqual(25, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.kt"))))
+```
+
+Delete the Java target-hash assertion from this new module, retain all seven `FROZEN` hashes, read `owner = TARGET_KOTLIN.read_text("utf-8")`, update the 5/4 source tokens to Kotlin class literals as shown below, and change the compatibility method count to 15:
+
+```python
+normalized_owner = re.sub(r"\s+", " ", owner)
+five = '"screenshot", Rect::class.java, Int::class.javaPrimitiveType, ' \
+       'Int::class.javaPrimitiveType, Boolean::class.javaPrimitiveType, ' \
+       'Int::class.javaPrimitiveType'
+four = '"screenshot", Rect::class.java, Int::class.javaPrimitiveType, ' \
+       'Int::class.javaPrimitiveType, Int::class.javaPrimitiveType'
+self.assertEqual(1, normalized_owner.count(five))
+self.assertEqual(1, normalized_owner.count(four))
+self.assertLess(
+    normalized_owner.index(five),
+    normalized_owner.index("catch (_: NoSuchMethodException)"),
+)
+self.assertLess(
+    normalized_owner.index("catch (_: NoSuchMethodException)"),
+    normalized_owner.index(four),
+)
+self.assertEqual(15, len(re.findall(r"(?m)^    @Test$", test)))
+```
+
+Replace the Task 1 owner-token loop with this final Kotlin-normalized loop:
+
+```python
+for token in (
+    'Class.forName("android.graphics.GraphicBuffer")',
+    '"wrapHardwareBuffer", graphicBufferClass, colorSpaceClass',
+    '"createFromGraphicBuffer", graphicBufferClass',
+    "surfacecontrol_screenshot_reflection_failed",
+    "surfacecontrol_screenshot_runtime_failed",
+    "surfacecontrol_screenshot_unsupported_bitmap_result",
+    "surfacecontrol_screenshot_buffer_convert_failed class=",
+    "Bitmap.Config.HARDWARE",
+    "Bitmap.Config.ARGB_8888",
+    "Bitmap.CompressFormat.PNG, 100",
+    "Bitmap.CompressFormat.JPEG, AGENT_JPEG_QUALITY",
+    "AGENT_MAX_IMAGE_WIDTH = 720",
+    "AGENT_JPEG_QUALITY = 72",
+    "VISUAL_SIGNATURE_COLUMNS = 12",
+    "VISUAL_SIGNATURE_ROWS = 12",
+    "MATERIAL_VISUAL_DISTANCE = 14.0",
+    "MATERIAL_VISUAL_CELL_DELTA = 28",
+    "MATERIAL_VISUAL_CHANGED_CELLS = 18",
+):
+    self.assertIn(token, normalized_owner)
+```
+
+Extend the compatibility-name tuple with these three names so all 15 methods are named, not only counted:
+
+```python
+"fiveArgumentSurfacePathExercisesPngAndAgentPipeline",
+"missingFiveArgumentSurfaceMethodFallsBackToFour",
+"fiveArgumentInvokeFailureNeverFallsBackToFour",
+```
+
+Replace the Java lint-lineage selection/assertions in the third Python test with:
+
+```python
+screen = []
+for issue in issues:
+    location = issue.find("location")
+    if issue.attrib.get("id") == "PrivateApi" and location is not None \
+            and location.attrib.get("file", "").endswith("SmartisaxScreenCapture.kt"):
+        screen.append((issue, location))
+self.assertEqual(1, len(screen))
+issue, location = screen[0]
+self.assertEqual(("330", "42"), (location.attrib["line"], location.attrib["column"]))
+self.assertEqual(
+    "Accessing internal APIs via reflection is not supported and may not work "
+    "on all devices or in the future",
+    issue.attrib["message"],
+)
+self.assertIn('Class.forName("android.graphics.GraphicBuffer")', issue.attrib["errorLine1"])
+self.assertNotIn("SmartisaxScreenCapture.java", BASELINE.read_text("utf-8"))
+```
+
+In all eight existing modules replace count assertions `10/7308/24` with `9/6969/25`. In their frozen maps remove only the `SmartisaxScreenCapture.java` entry; do not replace it with a guessed Kotlin hash. In `test_r2_smartisax_kotlin_migration_baseline.py`, also require the Kotlin target present and Java target absent.
+
+In `tools/r2-agent0-offline-tests.py`, replace the hard-coded Java read with exactly-one selection and require Kotlin:
+
+```python
+capture_path = exactly_one_source(SRC, "SmartisaxScreenCapture")
+require(capture_path.suffix == ".kt", "Kotlin SmartisaxScreenCapture owner")
+capture = capture_path.read_text(encoding="utf-8")
+```
+
+Update only the three existing capture token checks for Kotlin syntax:
+
+```python
+require("image/jpeg" in capture and "Base64.NO_WRAP" in capture, "JPEG base64 observation")
+require('MessageDigest.getInstance("SHA-256")' in capture, "observation fingerprint")
+require("visualSignature" in capture and "materiallyDifferent" in capture,
+        "visual signature material-change detector")
+```
+
+Run the focused Python set and require failure for ownership/count only:
+
+```bash
+set -euo pipefail
+if python3 -m unittest \
+  tests.test_r2_smartisax_screen_capture_migration \
+  tests.test_r2_smartisax_kotlin_migration_baseline \
+  tests.test_r2_smartisax_platform_controls_migration \
+  tests.test_r2_smartisax_wireless_adb_migration \
+  tests.test_r2_smartisax_quick_controls_migration \
+  tests.test_r2_smartisax_theme_heading_migration \
+  tests.test_r2_smartisax_momentary_bridge_migration \
+  tests.test_r2_smartisax_input_controller_migration \
+  tests.test_r2_smartisax_agent_providers_migration -v \
+  > .superpowers/sdd/screen-capture-task-2-ownership-red.log 2>&1; then
+  echo "error: ownership/count suite unexpectedly passed before Kotlin owner" >&2
+  exit 1
+fi
+grep -Eq "deleted Java owner still present|Kotlin owner missing|9 != 10|6969 != 7308|25 != 24" \
+  .superpowers/sdd/screen-capture-task-2-ownership-red.log
+```
+
+- [ ] **Step 3: Add the three private-seam tests and prove behavior RED**
+
+Add these imports to the existing compatibility file:
+
+```java
+import android.graphics.Rect;
+```
+
+Add these exactly three `@Test` methods before the existing helper methods:
+
+```java
+    @Test
+    public void fiveArgumentSurfacePathExercisesPngAndAgentPipeline() throws Exception {
+        FiveAndFourSurfaceControl.reset();
+        Bitmap bitmap = Bitmap.createBitmap(800, 400, Bitmap.Config.ARGB_8888);
+        bitmap.eraseColor(Color.rgb(20, 80, 140));
+        FiveAndFourSurfaceControl.bitmap = bitmap;
+        Context context = RuntimeEnvironment.getApplication();
+
+        byte[] png = (byte[]) invokeHidden(
+                "capturePng",
+                new Class<?>[] {Context.class, Class.class},
+                context,
+                FiveAndFourSurfaceControl.class);
+        assertTrue(png.length >= 8);
+        assertEquals((byte) 0x89, png[0]);
+        assertEquals(0x50, png[1]);
+
+        SmartisaxScreenCapture.AgentObservation observation =
+                (SmartisaxScreenCapture.AgentObservation) invokeHidden(
+                        "captureForAgent",
+                        new Class<?>[] {Context.class, Class.class},
+                        context,
+                        FiveAndFourSurfaceControl.class);
+        assertEquals(800, observation.originalWidth);
+        assertEquals(400, observation.originalHeight);
+        assertEquals(720, observation.scaledWidth);
+        assertEquals(360, observation.scaledHeight);
+        assertTrue(observation.jpegDataUrl().startsWith("data:image/jpeg;base64,/9j/"));
+        assertEquals(2, FiveAndFourSurfaceControl.fiveCalls);
+        assertEquals(0, FiveAndFourSurfaceControl.fourCalls);
+    }
+
+    @Test
+    public void missingFiveArgumentSurfaceMethodFallsBackToFour() throws Exception {
+        FourOnlySurfaceControl.reset();
+        Bitmap bitmap = Bitmap.createBitmap(3, 2, Bitmap.Config.ARGB_8888);
+        FourOnlySurfaceControl.bitmap = bitmap;
+
+        Bitmap captured = (Bitmap) invokeHidden(
+                "captureBitmap",
+                new Class<?>[] {Context.class, Class.class},
+                RuntimeEnvironment.getApplication(),
+                FourOnlySurfaceControl.class);
+        assertSame(bitmap, captured);
+        assertEquals(1, FourOnlySurfaceControl.fourCalls);
+    }
+
+    @Test
+    public void fiveArgumentInvokeFailureNeverFallsBackToFour() throws Exception {
+        FiveThrowsSurfaceControl.reset();
+        IOException error = invokeHiddenIOException(
+                "captureBitmap",
+                new Class<?>[] {Context.class, Class.class},
+                RuntimeEnvironment.getApplication(),
+                FiveThrowsSurfaceControl.class);
+        assertEquals("surfacecontrol_screenshot_reflection_failed", error.getMessage());
+        assertTrue(error.getCause() instanceof InvocationTargetException);
+        assertTrue(error.getCause().getCause() instanceof IllegalStateException);
+        assertEquals("five_boom", error.getCause().getCause().getMessage());
+        assertEquals(1, FiveThrowsSurfaceControl.fiveCalls);
+        assertEquals(0, FiveThrowsSurfaceControl.fourCalls);
+    }
+```
+
+Add these complete public fixtures before `MethodTarget`:
+
+```java
+    public static final class FiveAndFourSurfaceControl {
+        static Bitmap bitmap;
+        static int fiveCalls;
+        static int fourCalls;
+
+        static void reset() {
+            bitmap = null;
+            fiveCalls = 0;
+            fourCalls = 0;
+        }
+
+        public static Bitmap screenshot(
+                Rect crop, int width, int height, boolean identityTransform, int rotation) {
+            fiveCalls++;
+            return bitmap;
+        }
+
+        public static Bitmap screenshot(Rect crop, int width, int height, int rotation) {
+            fourCalls++;
+            return bitmap;
+        }
+    }
+
+    public static final class FourOnlySurfaceControl {
+        static Bitmap bitmap;
+        static int fourCalls;
+
+        static void reset() {
+            bitmap = null;
+            fourCalls = 0;
+        }
+
+        public static Bitmap screenshot(Rect crop, int width, int height, int rotation) {
+            fourCalls++;
+            return bitmap;
+        }
+    }
+
+    public static final class FiveThrowsSurfaceControl {
+        static int fiveCalls;
+        static int fourCalls;
+
+        static void reset() {
+            fiveCalls = 0;
+            fourCalls = 0;
+        }
+
+        public static Bitmap screenshot(
+                Rect crop, int width, int height, boolean identityTransform, int rotation) {
+            fiveCalls++;
+            throw new IllegalStateException("five_boom");
+        }
+
+        public static Bitmap screenshot(Rect crop, int width, int height, int rotation) {
+            fourCalls++;
+            return null;
+        }
+    }
+```
+
+Run just the final three methods against Java and require missing private overloads:
+
+```bash
+set -euo pipefail
+export JAVA_HOME=/opt/homebrew/opt/openjdk@21
+export ANDROID_SDK_ROOT="$PWD/third_party/android-sdk"
+if ./gradlew --offline --no-daemon :apps:SmartisaxShell:testDebugUnitTest \
+  --tests com.smartisax.browser.SmartisaxScreenCaptureCompatibilityTest.fiveArgumentSurfacePathExercisesPngAndAgentPipeline \
+  --tests com.smartisax.browser.SmartisaxScreenCaptureCompatibilityTest.missingFiveArgumentSurfaceMethodFallsBackToFour \
+  --tests com.smartisax.browser.SmartisaxScreenCaptureCompatibilityTest.fiveArgumentInvokeFailureNeverFallsBackToFour \
+  > .superpowers/sdd/screen-capture-task-2-seam-red.log 2>&1; then
+  echo "error: private-seam tests unexpectedly passed before Kotlin owner" >&2
+  exit 1
+fi
+grep -q "NoSuchMethodException" .superpowers/sdd/screen-capture-task-2-seam-red.log
+```
+
+- [ ] **Step 4: Perform the complete single-owner Kotlin transliteration**
+
+Create `apps/SmartisaxShell/src/com/smartisax/browser/SmartisaxScreenCapture.kt` with exactly this implementation, then delete `SmartisaxScreenCapture.java`. Do not change either caller.
+
+```kotlin
+package com.smartisax.browser
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Point
+import android.graphics.Rect
+import android.util.Base64
+import android.view.WindowManager
+import org.json.JSONException
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.security.MessageDigest
+import java.security.NoSuchAlgorithmException
+import kotlin.math.abs
+
+private class SmartisaxScreenCapture private constructor() {
+    class AgentObservation(
+        @JvmField val originalWidth: Int,
+        @JvmField val originalHeight: Int,
+        @JvmField val scaledWidth: Int,
+        @JvmField val scaledHeight: Int,
+        @JvmField val rotation: Int,
+        private val jpegBytes: ByteArray,
+        visualSignature: ByteArray?,
+    ) {
+        private val visualSignature = visualSignature?.clone() ?: ByteArray(0)
+        private val fingerprint = sha256(jpegBytes)
+
+        fun jpegDataUrl(): String =
+            "data:image/jpeg;base64," + Base64.encodeToString(jpegBytes, Base64.NO_WRAP)
+
+        fun fingerprint(): String = fingerprint
+
+        fun canCompareVisual(other: AgentObservation?): Boolean =
+            other != null &&
+                visualSignature.isNotEmpty() &&
+                visualSignature.size == other.visualSignature.size
+
+        fun visualDistance(other: AgentObservation?): Double {
+            if (!canCompareVisual(other)) {
+                return -1.0
+            }
+            var total = 0
+            for (index in visualSignature.indices) {
+                total += abs(
+                    (visualSignature[index].toInt() and 0xff) -
+                        (other!!.visualSignature[index].toInt() and 0xff),
+                )
+            }
+            return total / visualSignature.size.toDouble()
+        }
+
+        fun visualChangedCells(other: AgentObservation?): Int {
+            if (!canCompareVisual(other)) {
+                return 0
+            }
+            var changed = 0
+            for (index in visualSignature.indices) {
+                val delta = abs(
+                    (visualSignature[index].toInt() and 0xff) -
+                        (other!!.visualSignature[index].toInt() and 0xff),
+                )
+                if (delta >= MATERIAL_VISUAL_CELL_DELTA) {
+                    changed++
+                }
+            }
+            return changed
+        }
+
+        fun visualCellCount(): Int = visualSignature.size
+
+        fun materiallyDifferent(other: AgentObservation?): Boolean =
+            canCompareVisual(other) &&
+                (
+                    visualDistance(other) >= MATERIAL_VISUAL_DISTANCE ||
+                        visualChangedCells(other) >= MATERIAL_VISUAL_CHANGED_CELLS
+                )
+
+        @Throws(JSONException::class)
+        fun summaryJson(): JSONObject {
+            val json = JSONObject()
+            json.put("originalWidth", originalWidth)
+            json.put("originalHeight", originalHeight)
+            json.put("scaledWidth", scaledWidth)
+            json.put("scaledHeight", scaledHeight)
+            json.put("rotation", rotation)
+            json.put("mime", "image/jpeg")
+            json.put("jpegBytes", jpegBytes.size)
+            json.put(
+                "visualSignature",
+                "$VISUAL_SIGNATURE_COLUMNS" + "x" + VISUAL_SIGNATURE_ROWS,
+            )
+            if (fingerprint.isNotEmpty()) {
+                json.put("fingerprint", shortFingerprint(fingerprint))
+            }
+            json.put("stored", false)
+            return json
+        }
+
+        companion object {
+            private val HEX = "0123456789abcdef".toCharArray()
+            private const val MATERIAL_VISUAL_DISTANCE = 14.0
+            private const val MATERIAL_VISUAL_CELL_DELTA = 28
+            private const val MATERIAL_VISUAL_CHANGED_CELLS = 18
+
+            private fun sha256(bytes: ByteArray): String {
+                return try {
+                    val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
+                    val builder = StringBuilder(digest.size * 2)
+                    for (value in digest) {
+                        builder.append(HEX[(value.toInt() shr 4) and 0x0f])
+                        builder.append(HEX[value.toInt() and 0x0f])
+                    }
+                    builder.toString()
+                } catch (_: NoSuchAlgorithmException) {
+                    ""
+                }
+            }
+
+            private fun shortFingerprint(value: String): String =
+                if (value.length <= 16) value else value.substring(0, 16)
+        }
+    }
+
+    companion object {
+        const val AGENT_MAX_IMAGE_WIDTH = 720
+        const val AGENT_JPEG_QUALITY = 72
+        private const val VISUAL_SIGNATURE_COLUMNS = 12
+        private const val VISUAL_SIGNATURE_ROWS = 12
+
+        @JvmStatic
+        @Throws(IOException::class)
+        fun captureForAgent(context: Context): AgentObservation =
+            captureForAgent(context, null)
+
+        @Throws(IOException::class)
+        private fun captureForAgent(
+            context: Context,
+            surfaceControlClass: Class<*>?,
+        ): AgentObservation {
+            val raw = captureBitmap(context, surfaceControlClass)
+                ?: throw IOException("surfacecontrol_screenshot_returned_null")
+            val readable = readableBitmap(raw)
+            val originalWidth = Math.max(1, readable!!.width)
+            val originalHeight = Math.max(1, readable.height)
+            var scaledWidth = originalWidth
+            var scaledHeight = originalHeight
+            var scaled = readable
+            if (originalWidth > AGENT_MAX_IMAGE_WIDTH) {
+                scaledWidth = AGENT_MAX_IMAGE_WIDTH
+                scaledHeight = Math.max(
+                    1,
+                    Math.round(
+                        originalHeight * (AGENT_MAX_IMAGE_WIDTH / originalWidth.toFloat()),
+                    ),
+                )
+                scaled = Bitmap.createScaledBitmap(
+                    readable,
+                    scaledWidth,
+                    scaledHeight,
+                    true,
+                )
+            }
+            val visualSignature = visualSignature(scaled)
+            val out = ByteArrayOutputStream(256 * 1024)
+            if (!scaled.compress(Bitmap.CompressFormat.JPEG, AGENT_JPEG_QUALITY, out)) {
+                throw IOException("bitmap_jpeg_compress_failed")
+            }
+            val bytes = out.toByteArray()
+            if (
+                bytes.size < 4 ||
+                bytes[0] != 0xff.toByte() ||
+                bytes[1] != 0xd8.toByte()
+            ) {
+                throw IOException("agent_screenshot_not_jpeg size=${bytes.size}")
+            }
+            return AgentObservation(
+                originalWidth,
+                originalHeight,
+                scaledWidth,
+                scaledHeight,
+                displayRotation(context),
+                bytes,
+                visualSignature,
+            )
+        }
+
+        @JvmStatic
+        @Throws(IOException::class)
+        fun capturePng(context: Context): ByteArray = capturePng(context, null)
+
+        @Throws(IOException::class)
+        private fun capturePng(
+            context: Context,
+            surfaceControlClass: Class<*>?,
+        ): ByteArray {
+            val bitmap = captureBitmap(context, surfaceControlClass)
+                ?: throw IOException("surfacecontrol_screenshot_returned_null")
+            val pngBitmap = readableBitmap(bitmap)
+            val out = ByteArrayOutputStream(1024 * 1024)
+            if (!pngBitmap!!.compress(Bitmap.CompressFormat.PNG, 100, out)) {
+                throw IOException("bitmap_png_compress_failed")
+            }
+            val bytes = out.toByteArray()
+            if (!isPng(bytes)) {
+                throw IOException("surfacecontrol_screenshot_not_png size=${bytes.size}")
+            }
+            return bytes
+        }
+
+        @JvmStatic
+        @Throws(IOException::class)
+        fun captureBitmap(context: Context): Bitmap? = captureBitmap(context, null)
+
+        @Throws(IOException::class)
+        private fun captureBitmap(
+            context: Context,
+            surfaceControlClass: Class<*>?,
+        ): Bitmap? {
+            try {
+                val size = realDisplaySize(context)
+                val rotation = displayRotation(context)
+                val surfaceControl =
+                    surfaceControlClass ?: Class.forName("android.view.SurfaceControl")
+                return try {
+                    val screenshot = surfaceControl.getDeclaredMethod(
+                        "screenshot",
+                        Rect::class.java,
+                        Int::class.javaPrimitiveType,
+                        Int::class.javaPrimitiveType,
+                        Boolean::class.javaPrimitiveType,
+                        Int::class.javaPrimitiveType,
+                    )
+                    bitmapFromSurfaceResult(
+                        screenshot.invoke(
+                            null,
+                            Rect(),
+                            size.x,
+                            size.y,
+                            false,
+                            rotation,
+                        ),
+                    )
+                } catch (_: NoSuchMethodException) {
+                    val screenshot = surfaceControl.getDeclaredMethod(
+                        "screenshot",
+                        Rect::class.java,
+                        Int::class.javaPrimitiveType,
+                        Int::class.javaPrimitiveType,
+                        Int::class.javaPrimitiveType,
+                    )
+                    bitmapFromSurfaceResult(
+                        screenshot.invoke(null, Rect(), size.x, size.y, rotation),
+                    )
+                }
+            } catch (error: ReflectiveOperationException) {
+                throw IOException("surfacecontrol_screenshot_reflection_failed", error)
+            } catch (error: RuntimeException) {
+                throw IOException("surfacecontrol_screenshot_runtime_failed", error)
+            }
+        }
+
+        @JvmStatic
+        @Throws(JSONException::class)
+        fun displayJson(context: Context): JSONObject {
+            val size = realDisplaySize(context)
+            val json = JSONObject()
+            json.put("width", size.x)
+            json.put("height", size.y)
+            json.put("rotation", displayRotation(context))
+            return json
+        }
+
+        @JvmStatic
+        @Suppress("DEPRECATION")
+        fun realDisplaySize(context: Context): Point {
+            val size = Point()
+            try {
+                val windowManager =
+                    context.getSystemService(Context.WINDOW_SERVICE) as WindowManager?
+                val display = windowManager?.defaultDisplay
+                display?.getRealSize(size)
+            } catch (_: RuntimeException) {
+            }
+            if (size.x <= 0 || size.y <= 0) {
+                size.x = 1080
+                size.y = 2340
+            }
+            return size
+        }
+
+        @JvmStatic
+        @Suppress("DEPRECATION")
+        fun displayRotation(context: Context): Int {
+            return try {
+                val windowManager =
+                    context.getSystemService(Context.WINDOW_SERVICE) as WindowManager?
+                windowManager?.defaultDisplay?.rotation ?: 0
+            } catch (_: RuntimeException) {
+                0
+            }
+        }
+
+        private fun readableBitmap(bitmap: Bitmap): Bitmap? {
+            return if (bitmap.config == Bitmap.Config.HARDWARE) {
+                bitmap.copy(Bitmap.Config.ARGB_8888, false)
+            } else {
+                bitmap
+            }
+        }
+
+        @Throws(IOException::class)
+        private fun bitmapFromSurfaceResult(result: Any?): Bitmap? {
+            if (result == null) {
+                return null
+            }
+            if (result is Bitmap) {
+                return result
+            }
+            try {
+                val resultClass = result.javaClass
+                val getGraphicBuffer = resultClass.getDeclaredMethod("getGraphicBuffer")
+                val getColorSpace = resultClass.getDeclaredMethod("getColorSpace")
+                val graphicBuffer = getGraphicBuffer.invoke(result)
+                val colorSpace = getColorSpace.invoke(result)
+                if (graphicBuffer == null) {
+                    return null
+                }
+                val graphicBufferClass = Class.forName("android.graphics.GraphicBuffer")
+                val colorSpaceClass = Class.forName("android.graphics.ColorSpace")
+                try {
+                    val wrap = Bitmap::class.java.getDeclaredMethod(
+                        "wrapHardwareBuffer",
+                        graphicBufferClass,
+                        colorSpaceClass,
+                    )
+                    val bitmap = wrap.invoke(null, graphicBuffer, colorSpace)
+                    if (bitmap is Bitmap) {
+                        return bitmap
+                    }
+                } catch (_: NoSuchMethodException) {
+                    val hardwareBufferClass =
+                        Class.forName("android.hardware.HardwareBuffer")
+                    val create = hardwareBufferClass.getDeclaredMethod(
+                        "createFromGraphicBuffer",
+                        graphicBufferClass,
+                    )
+                    val hardwareBuffer = create.invoke(null, graphicBuffer)
+                    val wrap = Bitmap::class.java.getDeclaredMethod(
+                        "wrapHardwareBuffer",
+                        hardwareBufferClass,
+                        colorSpaceClass,
+                    )
+                    val bitmap = wrap.invoke(null, hardwareBuffer, colorSpace)
+                    if (bitmap is Bitmap) {
+                        return bitmap
+                    }
+                }
+                throw IOException("surfacecontrol_screenshot_unsupported_bitmap_result")
+            } catch (error: ReflectiveOperationException) {
+                throw IOException(
+                    "surfacecontrol_screenshot_buffer_convert_failed class=" +
+                        result.javaClass.name,
+                    error,
+                )
+            }
+        }
+
+        private fun isPng(bytes: ByteArray): Boolean =
+            bytes.size >= 8 &&
+                bytes[0] == 0x89.toByte() &&
+                bytes[1] == 0x50.toByte() &&
+                bytes[2] == 0x4e.toByte() &&
+                bytes[3] == 0x47.toByte() &&
+                bytes[4] == 0x0d.toByte() &&
+                bytes[5] == 0x0a.toByte() &&
+                bytes[6] == 0x1a.toByte() &&
+                bytes[7] == 0x0a.toByte()
+
+        private fun visualSignature(bitmap: Bitmap): ByteArray {
+            val signature = ByteArray(VISUAL_SIGNATURE_COLUMNS * VISUAL_SIGNATURE_ROWS)
+            val width = Math.max(1, bitmap.width)
+            val height = Math.max(1, bitmap.height)
+            var index = 0
+            for (row in 0 until VISUAL_SIGNATURE_ROWS) {
+                val y = Math.min(
+                    height - 1,
+                    Math.max(
+                        0,
+                        Math.round(
+                            ((row + 0.5f) / VISUAL_SIGNATURE_ROWS) * (height - 1),
+                        ),
+                    ),
+                )
+                for (column in 0 until VISUAL_SIGNATURE_COLUMNS) {
+                    val x = Math.min(
+                        width - 1,
+                        Math.max(
+                            0,
+                            Math.round(
+                                ((column + 0.5f) / VISUAL_SIGNATURE_COLUMNS) *
+                                    (width - 1),
+                            ),
+                        ),
+                    )
+                    val pixel = bitmap.getPixel(x, y)
+                    val red = (pixel shr 16) and 0xff
+                    val green = (pixel shr 8) and 0xff
+                    val blue = pixel and 0xff
+                    signature[index++] =
+                        ((red * 30 + green * 59 + blue * 11) / 100).toByte()
+                }
+            }
+            return signature
+        }
+    }
+}
+```
+
+The only testability change is the three private `(Context, Class<?>)` overloads; they hold no state and are absent from the six caller-visible descriptors. The public path still performs `Class.forName("android.view.SurfaceControl")`. The direct GraphicBuffer class lookup remains literal so the one existing `PrivateApi` lineage remains visible to lint. Do not close the fallback `HardwareBuffer`, add a null-copy error, or alter any error boundary in this language-equivalence slice.
+
+- [ ] **Step 5: Relocate the one lint record from fresh evidence and compare all 60 records**
+
+First use `apply_patch` to remove exactly the existing ScreenCapture issue block from `apps/SmartisaxShell/lint-baseline.xml`; do not touch any other record:
+
+```xml
+    <issue
+        id="PrivateApi"
+        message="Accessing internal APIs via reflection is not supported and may not work on all devices or in the future"
+        errorLine1="            Class&lt;?> graphicBufferClass = Class.forName(&quot;android.graphics.GraphicBuffer&quot;);"
+        errorLine2="                                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/com/smartisax/browser/SmartisaxScreenCapture.java"
+            line="161"
+            column="43"/>
+    </issue>
+```
+
+Run lint without that one baseline record and require it to rediscover exactly the Kotlin location generated by the complete source above:
+
+```bash
+set -euo pipefail
+export JAVA_HOME=/opt/homebrew/opt/openjdk@21
+export ANDROID_SDK_ROOT="$PWD/third_party/android-sdk"
+if ./gradlew --offline --no-daemon :apps:SmartisaxShell:lintDebug --rerun-tasks \
+  > .superpowers/sdd/screen-capture-task-2-lint-discovery.log 2>&1; then
+  echo "error: lint unexpectedly passed with ScreenCapture PrivateApi record removed" >&2
+  exit 1
+fi
+test -s apps/SmartisaxShell/build/reports/lint-results-debug.xml
+python3 - <<'PY'
+import pathlib
+import xml.etree.ElementTree as ET
+
+report = pathlib.Path("apps/SmartisaxShell/build/reports/lint-results-debug.xml")
+matches = []
+for issue in ET.parse(report).getroot().findall("issue"):
+    location = issue.find("location")
+    if issue.attrib.get("id") == "PrivateApi" and location is not None \
+            and location.attrib.get("file", "").endswith("SmartisaxScreenCapture.kt") \
+            and "GraphicBuffer" in issue.attrib.get("errorLine1", ""):
+        matches.append((issue, location))
+assert len(matches) == 1, matches
+issue, location = matches[0]
+assert (location.attrib["line"], location.attrib["column"]) == ("330", "42"), location.attrib
+source = pathlib.Path(
+    "apps/SmartisaxShell/src/com/smartisax/browser/SmartisaxScreenCapture.kt"
+).read_text("utf-8").splitlines()
+assert source[329].index('Class.forName("android.graphics.GraphicBuffer")') + 1 == 42
+PY
+```
+
+Now use `apply_patch` to restore the same issue at the discovered Kotlin location. Keep its id, message and both historical error-line attributes byte-identical; change only `file`, `line`, and `column`:
+
+```xml
+    <issue
+        id="PrivateApi"
+        message="Accessing internal APIs via reflection is not supported and may not work on all devices or in the future"
+        errorLine1="            Class&lt;?> graphicBufferClass = Class.forName(&quot;android.graphics.GraphicBuffer&quot;);"
+        errorLine2="                                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/com/smartisax/browser/SmartisaxScreenCapture.kt"
+            line="330"
+            column="42"/>
+    </issue>
+```
+
+Rerun lint, then prove the Task 1 and Task 2 baseline XML differ only by that location:
+
+```bash
+set -euo pipefail
+./gradlew --offline --no-daemon :apps:SmartisaxShell:lintDebug --rerun-tasks \
+  2>&1 | tee .superpowers/sdd/screen-capture-task-2-lint.log
+python3 - <<'PY'
+import collections
+import pathlib
+import xml.etree.ElementTree as ET
+
+before_path = pathlib.Path(".superpowers/sdd/screen-capture-task-1-lint-baseline.xml")
+after_path = pathlib.Path("apps/SmartisaxShell/lint-baseline.xml")
+
+def records(path):
+    result = []
+    for issue in ET.parse(path).getroot().findall("issue"):
+        children = tuple(
+            (child.tag, tuple(sorted(child.attrib.items())), child.text or "")
+            for child in issue
+        )
+        result.append((tuple(sorted(issue.attrib.items())), children))
+    return result
+
+before = records(before_path)
+after = records(after_path)
+assert len(before) == 60, len(before)
+assert len(after) == 60, len(after)
+before_counter = collections.Counter(before)
+after_counter = collections.Counter(after)
+removed = list((before_counter - after_counter).elements())
+added = list((after_counter - before_counter).elements())
+assert len(removed) == 1, removed
+assert len(added) == 1, added
+assert removed[0][0] == added[0][0]
+assert len(removed[0][1]) == len(added[0][1]) == 1
+old_tag, old_items, old_text = removed[0][1][0]
+new_tag, new_items, new_text = added[0][1][0]
+assert (old_tag, old_text, new_tag, new_text) == ("location", "", "location", "")
+old = dict(old_items)
+new = dict(new_items)
+assert old["file"].endswith("SmartisaxScreenCapture.java")
+assert (old["line"], old["column"]) == ("161", "43")
+assert new["file"].endswith("SmartisaxScreenCapture.kt")
+assert (new["line"], new["column"]) == ("330", "42")
+old.update(file=new["file"], line=new["line"], column=new["column"])
+assert old == new
+PY
+```
+
+- [ ] **Step 6: Run focused GREEN and machine-check the complete Java ABI/caller linkage**
+
+```bash
+set -euo pipefail
+export JAVA_HOME=/opt/homebrew/opt/openjdk@21
+export ANDROID_SDK_ROOT="$PWD/third_party/android-sdk"
+bash -euo pipefail -c '{
+  python3 -m unittest \
+    tests.test_r2_smartisax_screen_capture_migration \
+    tests.test_r2_smartisax_kotlin_migration_baseline \
+    tests.test_r2_smartisax_platform_controls_migration \
+    tests.test_r2_smartisax_wireless_adb_migration \
+    tests.test_r2_smartisax_quick_controls_migration \
+    tests.test_r2_smartisax_theme_heading_migration \
+    tests.test_r2_smartisax_momentary_bridge_migration \
+    tests.test_r2_smartisax_input_controller_migration \
+    tests.test_r2_smartisax_agent_providers_migration -v &&
+  ./gradlew --offline --no-daemon :apps:SmartisaxShell:testDebugUnitTest \
+    --tests com.smartisax.browser.SmartisaxScreenCaptureCompatibilityTest
+} 2>&1 | tee .superpowers/sdd/screen-capture-task-2-green.log'
+smartisax_classes="apps/SmartisaxShell/build/intermediates/javac/debug/compileDebugJavaWithJavac/classes:apps/SmartisaxShell/build/tmp/kotlin-classes/debug"
+/opt/homebrew/opt/openjdk@21/bin/javap -classpath "$smartisax_classes" -p -s -v \
+  com.smartisax.browser.SmartisaxScreenCapture \
+  'com.smartisax.browser.SmartisaxScreenCapture$AgentObservation' \
+  2>&1 | tee .superpowers/sdd/screen-capture-task-2-javap.log
+/opt/homebrew/opt/openjdk@21/bin/javap -classpath "$smartisax_classes" -p -c \
+  com.smartisax.browser.SmartisaxAgentRuntime \
+  'com.smartisax.browser.DevicePortalService$PortalServer' \
+  2>&1 | tee .superpowers/sdd/screen-capture-task-2-callers-javap.log
+python3 - <<'PY'
+import pathlib
+import re
+
+text = pathlib.Path(".superpowers/sdd/screen-capture-task-2-javap.log").read_text()
+parts = re.split(r"(?=^Classfile )", text, flags=re.M)
+
+def block(suffix):
+    matches = [
+        part for part in parts
+        if re.search(r"^Classfile .*" + re.escape(suffix) + r"$", part, re.M)
+    ]
+    assert len(matches) == 1, (suffix, len(matches))
+    return matches[0]
+
+outer = block("/SmartisaxScreenCapture.class")
+nested = block("/SmartisaxScreenCapture$AgentObservation.class")
+assert re.search(r"^final class com\.smartisax\.browser\.SmartisaxScreenCapture$", outer, re.M)
+assert not re.search(r"^public .*class com\.smartisax\.browser\.SmartisaxScreenCapture$", outer, re.M)
+assert re.search(
+    r"(?ms)^  private com\.smartisax\.browser\.SmartisaxScreenCapture\(\);"
+    r"\n    descriptor: \(\)V\n    flags: .*ACC_PRIVATE",
+    outer,
+)
+assert len(re.findall(r"^  .*SmartisaxScreenCapture\(.*\);$", outer, re.M)) == 1
+assert "DefaultConstructorMarker" not in outer
+
+outer_methods = {
+    "captureForAgent": r"\(Landroid/content/Context;\)Lcom/smartisax/browser/SmartisaxScreenCapture\$AgentObservation;",
+    "capturePng": r"\(Landroid/content/Context;\)\[B",
+    "captureBitmap": r"\(Landroid/content/Context;\)Landroid/graphics/Bitmap;",
+    "displayJson": r"\(Landroid/content/Context;\)Lorg/json/JSONObject;",
+    "realDisplaySize": r"\(Landroid/content/Context;\)Landroid/graphics/Point;",
+    "displayRotation": r"\(Landroid/content/Context;\)I",
+}
+for name, descriptor in outer_methods.items():
+    pattern = (
+        r"(?ms)^  public static final .* " + name + r"\(.*?\);"
+        r"\n    descriptor: " + descriptor +
+        r"\n    flags: .*ACC_PUBLIC.*ACC_STATIC.*ACC_FINAL"
+    )
+    assert len(re.findall(pattern, outer)) == 1, name
+assert not re.search(r"^  .* INSTANCE;$", outer, re.M)
+
+constructor = (
+    r"(?ms)^  public com\.smartisax\.browser\.SmartisaxScreenCapture\$AgentObservation"
+    r"\(int, int, int, int, int, byte\[\], byte\[\]\);"
+    r"\n    descriptor: \(IIIII\[B\[B\)V"
+)
+assert re.search(constructor, nested)
+for field in ("originalWidth", "originalHeight", "scaledWidth", "scaledHeight", "rotation"):
+    assert re.search(
+        r"(?ms)^  public final int " + field + r";\n    descriptor: I"
+        r"\n    flags: .*ACC_PUBLIC.*ACC_FINAL",
+        nested,
+    ), field
+for name, descriptor in {
+    "jpegDataUrl": r"\(\)Ljava/lang/String;",
+    "fingerprint": r"\(\)Ljava/lang/String;",
+    "canCompareVisual": r"\(Lcom/smartisax/browser/SmartisaxScreenCapture\$AgentObservation;\)Z",
+    "visualDistance": r"\(Lcom/smartisax/browser/SmartisaxScreenCapture\$AgentObservation;\)D",
+    "visualChangedCells": r"\(Lcom/smartisax/browser/SmartisaxScreenCapture\$AgentObservation;\)I",
+    "visualCellCount": r"\(\)I",
+    "materiallyDifferent": r"\(Lcom/smartisax/browser/SmartisaxScreenCapture\$AgentObservation;\)Z",
+    "summaryJson": r"\(\)Lorg/json/JSONObject;",
+}.items():
+    assert re.search(
+        r"(?ms)^  public final .* " + name + r"\(.*?\);"
+        r"\n    descriptor: " + descriptor,
+        nested,
+    ), name
+for getter in (
+    "getOriginalWidth", "getOriginalHeight", "getScaledWidth",
+    "getScaledHeight", "getRotation",
+):
+    assert getter not in nested
+
+callers = pathlib.Path(
+    ".superpowers/sdd/screen-capture-task-2-callers-javap.log"
+).read_text()
+for method, descriptor in outer_methods.items():
+    if method == "captureForAgent":
+        assert re.search(
+            r"invokestatic .*// Method com/smartisax/browser/SmartisaxScreenCapture\."
+            + method + ":" + descriptor,
+            callers,
+        ), method
+    elif method in {"capturePng", "captureBitmap", "displayJson", "realDisplaySize", "displayRotation"}:
+        assert re.search(
+            r"invokestatic .*// Method com/smartisax/browser/SmartisaxScreenCapture\."
+            + method + ":" + descriptor,
+            callers,
+        ), method
+assert "SmartisaxScreenCapture$Companion." not in callers
+assert "SmartisaxScreenCapture.INSTANCE" not in callers
+PY
+```
+
+Expected: focused Python 33/33, compatibility 15/15, exact outer/nested ABI, and all six caller-visible methods linked by unchanged Java `invokestatic`. The private `(Context,Class)` overloads may appear only in `javap -p`; they are not caller-visible production API.
+
+- [ ] **Step 7: Run the Task 2 full gate**
+
+```bash
+set -euo pipefail
+export JAVA_HOME=/opt/homebrew/opt/openjdk@21
+export ANDROID_SDK_ROOT="$PWD/third_party/android-sdk"
+bash -euo pipefail -c '{
+  python3 -m unittest discover -s tests -p "test_r2_smartisax_*.py" -v &&
+  ./gradlew --offline --no-daemon :apps:SmartisaxShell:testDebugUnitTest --rerun-tasks &&
+  ./gradlew --offline --no-daemon :apps:SmartisaxShell:lintDebug --rerun-tasks &&
+  python3 tools/r2-agent0-offline-tests.py &&
+  test "$(find apps/SmartisaxShell/src -name "*.java" | wc -l | tr -d " ")" = 9 &&
+  test "$(find apps/SmartisaxShell/src -name "*.java" -print0 | xargs -0 wc -l | tail -n 1 | awk "{print \$1}")" = 6969 &&
+  test "$(find apps/SmartisaxShell/src -name "*.kt" | wc -l | tr -d " ")" = 25 &&
+  test ! -e apps/SmartisaxShell/src/com/smartisax/browser/SmartisaxScreenCapture.java &&
+  test -f apps/SmartisaxShell/src/com/smartisax/browser/SmartisaxScreenCapture.kt &&
+  git diff --check
+} 2>&1 | tee .superpowers/sdd/screen-capture-task-2-gate.log'
+python3 - <<'PY'
+import pathlib
+import xml.etree.ElementTree as ET
+
+files = sorted(pathlib.Path(
+    "apps/SmartisaxShell/build/test-results/testDebugUnitTest"
+).glob("TEST-*.xml"))
+assert len(files) == 29, len(files)
+roots = [ET.parse(path).getroot() for path in files]
+assert sum(int(root.attrib["tests"]) for root in roots) == 170
+assert sum(int(root.attrib["failures"]) + int(root.attrib["errors"]) for root in roots) == 0
+assert len(ET.parse("apps/SmartisaxShell/lint-baseline.xml").getroot().findall("issue")) == 60
+PY
+while read -r smartisax_source_path smartisax_expected_sha; do
+  test "$(shasum -a 256 "$smartisax_source_path" | awk '{print $1}')" = "$smartisax_expected_sha"
+done <<'HASHES'
+apps/SmartisaxShell/src/com/smartisax/browser/SmartisaxProjectionCapture.java cd9111d2cbbe92504925dbd195bfa1eb39a866d1b42bb1311d11b6fc8f40417e
+apps/SmartisaxShell/src/com/smartisax/browser/SmartisaxAgentRuntime.java 9cb61ab450ddf463d856d376f85cd51712066ab98a459a185a67d205d48e208f
+apps/SmartisaxShell/src/com/smartisax/browser/DevicePortalService.java 7fd2bcc982e408759d97119b079521e2986d6fef32bbf81e66356d8dfaa863a3
+apps/SmartisaxShell/src/com/smartisax/browser/SmartisaxWebRtcRuntime.java 0d5e03251d8f8d5af4971845ffcf75af9836ff33aaa027c908c11528df9b6daf
+apps/SmartisaxShell/src/com/smartisax/browser/SmartisaxAgentProvider.kt 0c08a0990080e42e77e4a904d1233d763479134e599cc7c2c06beb813a73193f
+apps/SmartisaxShell/AndroidManifest.xml 652b6b7493038815829a2f18f7402b3f168cd3ef98f9b9603f194ceb8d90a22a
+apps/SmartisaxShell/build.gradle.kts b3e4c2edd38ad923b3237fe13842a2fdd60b8f6165fd0f5e03712d36e8a28327
+HASHES
+smartisax_available_kib="$(df -Pk ${HOME}/Documents/Smartisax | awk 'NR == 2 { print $4 }')"
+test "$smartisax_available_kib" -ge 52428800
+```
+
+- [ ] **Step 8: Commit, report, package and obtain independent Task 2 approval**
+
+```bash
+set -euo pipefail
+git add \
+  apps/SmartisaxShell/src/com/smartisax/browser/SmartisaxScreenCapture.java \
+  apps/SmartisaxShell/src/com/smartisax/browser/SmartisaxScreenCapture.kt \
+  apps/SmartisaxShell/test/com/smartisax/browser/SmartisaxScreenCaptureCompatibilityTest.java \
+  apps/SmartisaxShell/lint-baseline.xml \
+  tests/test_r2_smartisax_screen_capture_migration.py \
+  tests/test_r2_smartisax_kotlin_migration_baseline.py \
+  tests/test_r2_smartisax_platform_controls_migration.py \
+  tests/test_r2_smartisax_wireless_adb_migration.py \
+  tests/test_r2_smartisax_quick_controls_migration.py \
+  tests/test_r2_smartisax_theme_heading_migration.py \
+  tests/test_r2_smartisax_momentary_bridge_migration.py \
+  tests/test_r2_smartisax_input_controller_migration.py \
+  tests/test_r2_smartisax_agent_providers_migration.py \
+  tools/r2-agent0-offline-tests.py
+git commit -m "refactor(shell): migrate screen capture to Kotlin"
+${HOME}/.codex/plugins/cache/openai-curated-remote/superpowers/6.1.1/skills/subagent-driven-development/scripts/review-package \
+  "$(sed -n '1p' .superpowers/sdd/screen-capture-task-2-base.txt)" HEAD \
+  .superpowers/sdd/screen-capture-task-2-review.diff
+```
+
+Write `.superpowers/sdd/screen-capture-task-2-report.md` with both genuine RED causes, focused/full GREEN, exact 33/33, 15/15, 43/43 and 170/170 totals, 29 suites, ABI/caller bytecode, lint 60 one-location proof, offline checker, 9/6969/25, seven hashes, disk/diff gates, the remaining physical-R2 limitation and no-device/no-public-network statement. Dispatch a fresh read-only reviewer with the Task 2 brief, report and review package and require separate specification-compliance and code-quality verdicts. If either verdict requires changes, send the complete Critical/Important list to the Task 2 implementer, require non-amended repair commits plus covering and full-test evidence in the appended report, regenerate the package and repeat review until both verdicts are approved. Append the final approved range and both verdicts to the ignored ledger only after review is clean.
+
+## Slice Completion Gate and Full-Slice Review
+
+After Task 2 dual approval, run this complete release-level gate from the committed clean tree:
+
+```bash
+set -euo pipefail
+{
+export JAVA_HOME=/opt/homebrew/opt/openjdk@21
+export ANDROID_SDK_ROOT="$PWD/third_party/android-sdk"
+export AAPT2="$PWD/third_party/android-build-tools/build-tools_r35.0.1_macosx/android-15/aapt2"
+test "$PWD" = "${HOME}/Documents/Smartisax/.worktrees/smartisax-kotlin-platform-controls"
+test "$(git branch --show-current)" = "codex/kotlin-platform-controls"
+test -z "$(git status --porcelain)"
+smartisax_available_kib="$(df -Pk ${HOME}/Documents/Smartisax | awk 'NR == 2 { print $4 }')"
+test "$smartisax_available_kib" -ge 52428800
+
+python3 -m unittest discover -s tests -p 'test_r2_smartisax_*.py' -v
+./gradlew --offline --no-daemon :apps:SmartisaxShell:testDebugUnitTest --rerun-tasks
+python3 - <<'PY'
+import pathlib
+import xml.etree.ElementTree as ET
+
+files = sorted(pathlib.Path(
+    "apps/SmartisaxShell/build/test-results/testDebugUnitTest"
+).glob("TEST-*.xml"))
+assert len(files) == 29, len(files)
+roots = [ET.parse(path).getroot() for path in files]
+assert sum(int(root.attrib["tests"]) for root in roots) == 170
+assert sum(int(root.attrib["failures"]) + int(root.attrib["errors"]) for root in roots) == 0
+PY
+
+smartisax_classes="apps/SmartisaxShell/build/intermediates/javac/debug/compileDebugJavaWithJavac/classes:apps/SmartisaxShell/build/tmp/kotlin-classes/debug"
+/opt/homebrew/opt/openjdk@21/bin/javap -classpath "$smartisax_classes" -p -s -v \
+  com.smartisax.browser.SmartisaxScreenCapture \
+  'com.smartisax.browser.SmartisaxScreenCapture$AgentObservation' \
+  2>&1 | tee .superpowers/sdd/screen-capture-full-slice-javap.log
+/opt/homebrew/opt/openjdk@21/bin/javap -classpath "$smartisax_classes" -p -c \
+  com.smartisax.browser.SmartisaxAgentRuntime \
+  'com.smartisax.browser.DevicePortalService$PortalServer' \
+  2>&1 | tee .superpowers/sdd/screen-capture-full-slice-callers-javap.log
+python3 - <<'PY'
+import pathlib
+import re
+
+abi = pathlib.Path(".superpowers/sdd/screen-capture-full-slice-javap.log").read_text()
+callers = pathlib.Path(
+    ".superpowers/sdd/screen-capture-full-slice-callers-javap.log"
+).read_text()
+assert re.search(r"^final class com\.smartisax\.browser\.SmartisaxScreenCapture$", abi, re.M)
+assert not re.search(r"^public .*class com\.smartisax\.browser\.SmartisaxScreenCapture$", abi, re.M)
+assert re.search(
+    r"(?ms)private com\.smartisax\.browser\.SmartisaxScreenCapture\(\);"
+    r"\n    descriptor: \(\)V\n    flags: .*ACC_PRIVATE",
+    abi,
+)
+assert "DefaultConstructorMarker" not in abi
+descriptors = {
+    "captureForAgent": r"\(Landroid/content/Context;\)Lcom/smartisax/browser/SmartisaxScreenCapture\$AgentObservation;",
+    "capturePng": r"\(Landroid/content/Context;\)\[B",
+    "captureBitmap": r"\(Landroid/content/Context;\)Landroid/graphics/Bitmap;",
+    "displayJson": r"\(Landroid/content/Context;\)Lorg/json/JSONObject;",
+    "realDisplaySize": r"\(Landroid/content/Context;\)Landroid/graphics/Point;",
+    "displayRotation": r"\(Landroid/content/Context;\)I",
+}
+for name, descriptor in descriptors.items():
+    assert re.search(
+        r"(?ms)public static final .* " + name + r"\(.*?\);"
+        r"\n    descriptor: " + descriptor +
+        r"\n    flags: .*ACC_PUBLIC.*ACC_STATIC.*ACC_FINAL",
+        abi,
+    ), name
+    assert re.search(
+        r"invokestatic .*// Method com/smartisax/browser/SmartisaxScreenCapture\."
+        + name + ":" + descriptor,
+        callers,
+    ), name
+assert re.search(
+    r"(?ms)SmartisaxScreenCapture\$AgentObservation"
+    r"\(int, int, int, int, int, byte\[\], byte\[\]\);"
+    r"\n    descriptor: \(IIIII\[B\[B\)V",
+    abi,
+)
+for field in ("originalWidth", "originalHeight", "scaledWidth", "scaledHeight", "rotation"):
+    assert re.search(
+        r"(?ms)public final int " + field + r";\n    descriptor: I"
+        r"\n    flags: .*ACC_PUBLIC.*ACC_FINAL",
+        abi,
+    ), field
+assert "SmartisaxScreenCapture$Companion." not in callers
+assert "SmartisaxScreenCapture.INSTANCE" not in callers
+PY
+
+./gradlew --offline --no-daemon :apps:SmartisaxShell:lintDebug --rerun-tasks
+python3 - <<'PY'
+import xml.etree.ElementTree as ET
+
+issues = ET.parse("apps/SmartisaxShell/lint-baseline.xml").getroot().findall("issue")
+assert len(issues) == 60, len(issues)
+matches = []
+for issue in issues:
+    location = issue.find("location")
+    if issue.attrib.get("id") == "PrivateApi" and location is not None \
+            and location.attrib.get("file", "").endswith("SmartisaxScreenCapture.kt"):
+        matches.append((issue, location))
+assert len(matches) == 1, matches
+assert (matches[0][1].attrib["line"], matches[0][1].attrib["column"]) == ("330", "42")
+PY
+
+tools/r2-build-smartisax-shell.sh
+python3 tools/r2-agent0-offline-tests.py
+python3 tools/r2-verify-smartisax-apk.py \
+  hard-rom/build/apk/SmartisaxShell.apk --aapt2 "$AAPT2"
+python3 tools/r2-compare-smartisax-manifests.py \
+  hard-rom/build/apk/SmartisaxShell-legacy.apk \
+  hard-rom/build/apk/SmartisaxShell.apk \
+  --aapt2 "$AAPT2"
+test "$(unzip -Z1 hard-rom/build/apk/SmartisaxShell.apk \
+  | awk -F/ '$1 == "lib" && $3 == "libjingle_peerconnection_so.so" { print $2 }' \
+  | sort -u | paste -sd, -)" = "arm64-v8a,armeabi-v7a,x86,x86_64"
+smartisax_manifest_apk_sha="$(awk -F= '$1 == "sha256.apk" { print $2 }' \
+  hard-rom/build/apk/SmartisaxShell.SHA256SUMS.txt)"
+smartisax_actual_apk_sha="$(shasum -a 256 hard-rom/build/apk/SmartisaxShell.apk \
+  | awk '{print $1}')"
+test -n "$smartisax_manifest_apk_sha"
+test "$smartisax_manifest_apk_sha" = "$smartisax_actual_apk_sha"
+shasum -a 256 hard-rom/build/apk/SmartisaxShell.SHA256SUMS.txt
+
+test "$(find apps/SmartisaxShell/src -name '*.java' | wc -l | tr -d ' ')" = 9
+test "$(find apps/SmartisaxShell/src -name '*.java' -print0 | xargs -0 wc -l \
+  | tail -n 1 | awk '{print $1}')" = 6969
+test "$(find apps/SmartisaxShell/src -name '*.kt' | wc -l | tr -d ' ')" = 25
+test ! -e apps/SmartisaxShell/src/com/smartisax/browser/SmartisaxScreenCapture.java
+test -f apps/SmartisaxShell/src/com/smartisax/browser/SmartisaxScreenCapture.kt
+while read -r smartisax_source_path smartisax_expected_sha; do
+  test "$(shasum -a 256 "$smartisax_source_path" | awk '{print $1}')" = "$smartisax_expected_sha"
+done <<'HASHES'
+apps/SmartisaxShell/src/com/smartisax/browser/SmartisaxProjectionCapture.java cd9111d2cbbe92504925dbd195bfa1eb39a866d1b42bb1311d11b6fc8f40417e
+apps/SmartisaxShell/src/com/smartisax/browser/SmartisaxAgentRuntime.java 9cb61ab450ddf463d856d376f85cd51712066ab98a459a185a67d205d48e208f
+apps/SmartisaxShell/src/com/smartisax/browser/DevicePortalService.java 7fd2bcc982e408759d97119b079521e2986d6fef32bbf81e66356d8dfaa863a3
+apps/SmartisaxShell/src/com/smartisax/browser/SmartisaxWebRtcRuntime.java 0d5e03251d8f8d5af4971845ffcf75af9836ff33aaa027c908c11528df9b6daf
+apps/SmartisaxShell/src/com/smartisax/browser/SmartisaxAgentProvider.kt 0c08a0990080e42e77e4a904d1233d763479134e599cc7c2c06beb813a73193f
+apps/SmartisaxShell/AndroidManifest.xml 652b6b7493038815829a2f18f7402b3f168cd3ef98f9b9603f194ceb8d90a22a
+apps/SmartisaxShell/build.gradle.kts b3e4c2edd38ad923b3237fe13842a2fdd60b8f6165fd0f5e03712d36e8a28327
+HASHES
+
+git diff --check e92a5d4234b8053b8113f32411cadd6266b824b1..HEAD
+test -z "$(git status --porcelain)"
+smartisax_available_kib="$(df -Pk ${HOME}/Documents/Smartisax | awk 'NR == 2 { print $4 }')"
+test "$smartisax_available_kib" -ge 52428800
+df -Pk ${HOME}/Documents/Smartisax
+} 2>&1 | tee .superpowers/sdd/screen-capture-full-slice.log
+test -s .superpowers/sdd/screen-capture-full-slice.log
+```
+
+Write `.superpowers/sdd/screen-capture-full-slice-verification.md` with the exact commands and evidence: 43/43 Python, 170/170 JVM in 29 suites, outer/nested/caller ABI, lint 60 with only the one approved location migration, signed offline APK, `PASS_AGENT0_OFFLINE_TESTS`, APK verifier, semantic manifest equality, four exact ABIs, APK/checksum-manifest equality, 9/6969/25, seven frozen hashes, clean tree, disk gate and no device/public-network command.
+
+Generate the full review package and obtain fresh whole-slice dual approval:
+
+```bash
+set -euo pipefail
+${HOME}/.codex/plugins/cache/openai-curated-remote/superpowers/6.1.1/skills/subagent-driven-development/scripts/review-package \
+  e92a5d4234b8053b8113f32411cadd6266b824b1 HEAD \
+  .superpowers/sdd/screen-capture-full-slice-review.diff
+```
+
+Dispatch one fresh final reviewer with the plan, full verification report and package. Require separate specification and code-quality verdicts with zero unresolved Critical/Important findings. If findings exist, dispatch one fixer with the entire list, require non-amended commits and covering/full release evidence, regenerate the package and re-review. Record final approval in the ignored ledger.
+
+This slice ends at offline/release evidence. Do not use `finishing-a-development-branch`, migrate Projection/Agent Runtime/Portal/WebRTC, or run the R2. Real SurfaceControl/GraphicBuffer/HARDWARE correctness, sustained Portal/WebRTC bitmap frames and resource behavior remain a later separately authorized physical-device gate.
