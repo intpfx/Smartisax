@@ -699,6 +699,319 @@ public final class SmartisaxWebRtcRuntimeCompatibilityTest {
         assertTrue(sessions.isEmpty());
     }
 
+    @Test
+    public void factoryInitializationIsOnceAndKeepsExactOptions() throws Exception {
+        assertSeam("FactoryRuntime", "AndroidFactoryRuntime");
+        setStaticField("initialized", true);
+        invokeOwnerFlexible("ensureInitialized", new Class<?>[] {Context.class}, new Object[] {null});
+        assertTrue((Boolean) getStaticField("initialized"));
+        String bytecode = javap(OWNER + "$AndroidFactoryRuntime");
+        assertTrue(bytecode.contains("WebRTC-H264HighProfile/Enabled/"));
+        assertTrue(bytecode.contains("jingle_peerconnection_so"));
+        assertTrue(bytecode.contains("setEnableInternalTracer"));
+        assertTrue(bytecode.contains("setVideoEncoderFactory"));
+        assertTrue(bytecode.contains("setVideoDecoderFactory"));
+    }
+
+    @Test
+    public void peerConnectionConfigurationKeepsHostOnlyUnifiedPlanPolicy() throws Exception {
+        assertSeam("PeerConnectionRuntime", "RuntimeSession");
+        String bytecode = javap(OWNER + "$RuntimeSession");
+        for (String fragment : Arrays.asList(
+                "RTCConfiguration",
+                "UNIFIED_PLAN",
+                "MAXBUNDLE",
+                "REQUIRE",
+                "DISABLED",
+                "GATHER_ONCE",
+                "ALL",
+                "ECDSA")) {
+            assertTrue(fragment, bytecode.contains(fragment));
+        }
+        assertFalse(bytecode.contains("IceServer.builder"));
+    }
+
+    @Test
+    public void answerOrdersRemoteCreateLocalIceGuardPumpAndJson() throws Exception {
+        assertSeam("PeerConnectionRuntime", "RuntimeSession");
+        String bytecode = javap(OWNER + "$RuntimeSession");
+        assertOrdered(
+                bytecode,
+                "createPeerConnection",
+                "createVideoSource",
+                "createVideoTrack",
+                "addTrack",
+                "awaitSetRemote",
+                "awaitCreateAnswer",
+                "awaitSetLocal",
+                "awaitIceComplete",
+                "getLocalDescription",
+                "ProjectionDisplayGuard",
+                "startFramePump",
+                "NativeAnswer");
+    }
+
+    @Test
+    public void answerFailureClosesPartialResourcesBeforeRethrow() throws Exception {
+        assertSeam("PeerConnectionRuntime", "RuntimeSession");
+        String bytecode = javap(OWNER + "$RuntimeSession");
+        assertTrue(bytecode.contains("java/lang/RuntimeException"));
+        assertTrue(bytecode.contains("java/io/IOException"));
+        assertTrue(bytecode.contains("org/json/JSONException"));
+        assertTrue(countLines(bytecode, "invokevirtual", "Method close:()V") >= 3);
+    }
+
+    @Test
+    public void sdpWaitMapsTimeoutFailureAndInterruptExactly() throws Exception {
+        assertSeam("SdpWaitRuntime", "AwaitSdpObserver");
+        Object observer = constructNested("AwaitSdpObserver", new Class<?>[] {});
+        invokeInstance(observer, "onSetFailure", new Class<?>[] {String.class}, new Object[] {null});
+        IOException failure = assertThrows(
+                IOException.class,
+                () -> invokeInstance(
+                        observer, "await", new Class<?>[] {String.class}, "set_remote"));
+        assertEquals("set_remote_set_failure", failure.getMessage());
+        String bytecode = javap(OWNER + "$AwaitSdpObserver");
+        assertTrue(bytecode.contains("Thread.currentThread"));
+        assertTrue(bytecode.contains("Thread.interrupt"));
+        assertTrue(bytecode.contains("4500"));
+    }
+
+    @Test
+    public void iceCandidateAggregationKeepsOrderAndJsonShape() throws Exception {
+        assertSeam("PeerConnectionRuntime", "RuntimeSession");
+        List<IceCandidate> candidates = Collections.synchronizedList(new ArrayList<>());
+        Object observer = constructNested(
+                "PeerObserver",
+                new Class<?>[] {List.class, SmartisaxWebRtcRuntime.InputHandler.class},
+                candidates,
+                null);
+        invokeInstance(
+                observer,
+                "onIceCandidate",
+                new Class<?>[] {IceCandidate.class},
+                new IceCandidate("first", 0, "a"));
+        invokeInstance(
+                observer,
+                "onIceCandidate",
+                new Class<?>[] {IceCandidate.class},
+                new IceCandidate("second", 1, "b"));
+        JSONArray json = (JSONArray) invokeOwnerFlexible(
+                "candidatesJson", new Class<?>[] {List.class}, candidates);
+        assertEquals("first", json.getJSONObject(0).getString("sdpMid"));
+        assertEquals("second", json.getJSONObject(1).getString("sdpMid"));
+    }
+
+    @Test
+    public void dataChannelClassificationUsesMoveLabelAndRegistersObserver() throws Exception {
+        assertSeam("DataChannelRuntime", "PeerObserver");
+        String bytecode = javap(OWNER + "$PeerObserver");
+        assertTrue(bytecode.contains("toLowerCase"));
+        assertTrue(bytecode.contains("move"));
+        assertTrue(bytecode.contains("registerObserver"));
+        assertTrue(bytecode.contains("moveChannel"));
+        assertTrue(bytecode.contains("inputChannel"));
+    }
+
+    @Test
+    public void pingAckKeepsTimingSeqClientAndResultOrder() throws Exception {
+        assertSeam("DataChannelRuntime", "PeerObserver");
+        String bytecode = javap(OWNER + "$PeerObserver");
+        assertOrdered(
+                bytecode,
+                "String ok",
+                "String mode",
+                "String receivedElapsedMs",
+                "String ackElapsedMs",
+                "String seq",
+                "String clientElapsedMs",
+                "String type",
+                "String result");
+        assertTrue(bytecode.contains("String ping"));
+        assertTrue(bytecode.contains("webrtc-datachannel-input"));
+    }
+
+    @Test
+    public void inputHandlerAndThrowableAckEnvelopesStayExact() throws Exception {
+        assertSeam("DataChannelRuntime", "PeerObserver");
+        String bytecode = javap(OWNER + "$PeerObserver");
+        assertTrue(bytecode.contains("InputHandler.handle"));
+        assertTrue(bytecode.contains("input_handler_unavailable"));
+        assertTrue(bytecode.contains("input_message_must_be_text_json"));
+        assertTrue(bytecode.contains("String error"));
+        assertTrue(bytecode.contains("java/lang/Throwable"));
+    }
+
+    @Test
+    public void dataChannelCloseOrdersCloseThenUnregisterAndSwallowsRuntime() throws Exception {
+        assertSeam("DataChannelRuntime", "PeerObserver");
+        String bytecode = javap(OWNER + "$PeerObserver$Companion");
+        assertOrdered(bytecode, "DataChannel.close", "DataChannel.unregisterObserver");
+        assertTrue(bytecode.contains("java/lang/RuntimeException"));
+    }
+
+    @Test
+    public void runtimeSessionCloseKeepsPumpGuardChannelPeerTrackSourceOrder() throws Exception {
+        assertSeam("SessionRuntime", "RuntimeSession");
+        String bytecode = javap(OWNER + "$RuntimeSession");
+        assertOrdered(
+                bytecode,
+                "CapturePump.stop",
+                "ProjectionDisplayGuard.release",
+                "PeerObserver.closeDataChannel",
+                "PeerConnection.close",
+                "PeerConnection.dispose",
+                "VideoTrack.dispose",
+                "VideoSource.dispose");
+    }
+
+    @Test
+    public void projectionPumpStartKeepsProjectionTextureDisplayCallbackOrder() throws Exception {
+        assertSeam("ProjectionRuntime", "ProjectionTextureFramePump");
+        String bytecode = javap(OWNER + "$ProjectionTextureFramePump");
+        assertOrdered(
+                bytecode,
+                "SmartisaxProjectionCapture$Companion.createMediaProjection",
+                "SurfaceTextureHelper.create",
+                "setTextureSize",
+                "startListening",
+                "android/view/Surface",
+                "createVirtualDisplay",
+                "registerCallback",
+                "onCapturerStarted",
+                "startContinuityTicker");
+    }
+
+    @Test
+    public void projectionPumpStartFailureCleansPartialResourcesAndWrapsCause() throws Exception {
+        assertSeam("ProjectionRuntime", "ProjectionTextureFramePump");
+        String bytecode = javap(OWNER + "$ProjectionTextureFramePump");
+        assertTrue(bytecode.contains("projection_texture_start_failed"));
+        assertTrue(bytecode.contains("projection_create_virtual_display_returned_null"));
+        assertTrue(bytecode.contains("java/lang/Throwable"));
+        assertTrue(bytecode.contains("Method stop:()V"));
+    }
+
+    @Test
+    public void projectionFrameRetainFreshTimestampReleaseAndDropSpacingStayExact() throws Exception {
+        assertSeam("ProjectionRuntime", "ProjectionTextureFramePump");
+        String bytecode = javap(OWNER + "$ProjectionTextureFramePump");
+        String onFrame = methodSection(
+                bytecode,
+                "public void onFrame",
+                "private final org.webrtc.VideoFrame wrapWithFreshTimestamp");
+        String wrap = methodSection(
+                bytecode,
+                "private final org.webrtc.VideoFrame wrapWithFreshTimestamp",
+                "public void stop");
+        assertOrdered(
+                wrap,
+                "VideoFrame.getBuffer",
+                "VideoFrame$Buffer.retain",
+                "System.nanoTime",
+                "VideoFrame.\"<init>\"");
+        assertOrdered(
+                onFrame,
+                "wrapWithFreshTimestamp",
+                "CapturerObserver.onFrameCaptured",
+                "VideoFrame.release");
+        assertTrue(bytecode.contains("droppedFrames"));
+        assertTrue(bytecode.contains("frameIntervalMs"));
+    }
+
+    @Test
+    public void projectionStopKeepsTickerListenerDisplaySurfaceProjectionHelperObserverOrder()
+            throws Exception {
+        assertSeam("ProjectionRuntime", "ProjectionTextureFramePump");
+        String bytecode = javap(OWNER + "$ProjectionTextureFramePump");
+        assertOrdered(
+                bytecode,
+                "removeCallbacks",
+                "stopListening",
+                "VirtualDisplay.release",
+                "Surface.release",
+                "MediaProjection.stop",
+                "SurfaceTextureHelper.dispose",
+                "onCapturerStopped");
+    }
+
+    @Test
+    public void continuityTickerCoalescesPendingAndKeepsFullFrameSpacing() throws Exception {
+        assertSeam("ProjectionRuntime", "ProjectionTextureFramePump");
+        String bytecode = javap(OWNER + "$ProjectionTextureFramePump");
+        for (String fragment : Arrays.asList(
+                "pendingContinuityFrames",
+                "continuityFrameSkips",
+                "mediaCallbackTailFrameSpacingMs",
+                "postContinuityTick",
+                "forceFrame")) {
+            assertTrue(fragment, bytecode.contains(fragment));
+        }
+        assertEquals(1, getStaticField("PROJECTION_MAX_PENDING_CONTINUITY_FRAMES"));
+    }
+
+    @Test
+    public void normalUrgentAndBurstBoostSchedulingKeepsTokensAndCounters() throws Exception {
+        assertSeam("ProjectionRuntime", "ProjectionTextureFramePump");
+        String bytecode = javap(OWNER + "$ProjectionTextureFramePump");
+        for (String fragment : Arrays.asList(
+                "requestInputFrameBoost",
+                "requestUrgentInputFrameBoost",
+                "requestInputFrameBoostBurst",
+                "inputFrameBoostScheduleToken",
+                "pendingInputFrameBoostBurstFrames",
+                "activeInputFrameBoostBurstFrames",
+                "inputFrameBoostBurstRetries",
+                "scheduleNextInputFrameBoostBurst")) {
+            assertTrue(fragment, bytecode.contains(fragment));
+        }
+    }
+
+    @Test
+    public void bitmapPumpCaptureScaleConvertFrameReleaseAndRecycleStayExact() throws Exception {
+        assertSeam("BitmapRuntime", "ScreenFramePump");
+        String bytecode = javap(OWNER + "$ScreenFramePump");
+        assertOrdered(
+                bytecode,
+                "FrameProvider.capture",
+                "FrameProvider.displaySize",
+                "Bitmap.createScaledBitmap",
+                "readableArgb8888",
+                "bitmapToI420",
+                "VideoFrame",
+                "onFrameCaptured",
+                "VideoFrame.release",
+                "Bitmap.recycle");
+        assertTrue(bytecode.contains("SmartisaxWebRtcScreenFrames"));
+        assertTrue(bytecode.contains("Thread.join"));
+        assertTrue(bytecode.contains("Thread.interrupt"));
+    }
+
+    private static void assertSeam(String seamName, String implementationName) throws Exception {
+        Class<?> seam = nested(seamName);
+        Class<?> implementation = nested(implementationName);
+        assertTrue(seam.isInterface());
+        assertTrue(seam.isAssignableFrom(implementation));
+        assertTrue(Modifier.isPrivate(seam.getModifiers()));
+    }
+
+    private static void assertOrdered(String text, String... fragments) {
+        int cursor = -1;
+        for (String fragment : fragments) {
+            int next = text.indexOf(fragment, cursor + 1);
+            assertTrue("missing or out of order: " + fragment, next > cursor);
+            cursor = next;
+        }
+    }
+
+    private static String methodSection(String text, String start, String end) {
+        int first = text.indexOf(start);
+        int last = text.indexOf(end, first + 1);
+        assertTrue("missing method start: " + start, first >= 0);
+        assertTrue("missing method end: " + end, last > first);
+        return text.substring(first, last);
+    }
+
     private static CapturerObserver capturerObserver(List<String> events) {
         return (CapturerObserver) Proxy.newProxyInstance(
                 SmartisaxWebRtcRuntimeCompatibilityTest.class.getClassLoader(),

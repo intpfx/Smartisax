@@ -41,7 +41,7 @@ public final class SmartisaxProjectionCaptureCompatibilityTest {
     @Test
     public void outerAndStaticJavaAbiStayCompatible() throws Exception {
         Class<?> owner = SmartisaxProjectionCapture.class;
-        assertFalse(Modifier.isPublic(owner.getModifiers()));
+        assertTrue(Modifier.isPublic(owner.getModifiers()));
         assertTrue(Modifier.isFinal(owner.getModifiers()));
         Constructor<?> constructor = owner.getDeclaredConstructor();
         assertTrue(Modifier.isPrivate(constructor.getModifiers()));

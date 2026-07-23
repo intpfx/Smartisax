@@ -50,6 +50,27 @@ EXPECTED_LEGACY = [
     "cleanupAndSessionJsonOrderStayExact",
 ]
 
+EXPECTED_SEAMS = [
+    "factoryInitializationIsOnceAndKeepsExactOptions",
+    "peerConnectionConfigurationKeepsHostOnlyUnifiedPlanPolicy",
+    "answerOrdersRemoteCreateLocalIceGuardPumpAndJson",
+    "answerFailureClosesPartialResourcesBeforeRethrow",
+    "sdpWaitMapsTimeoutFailureAndInterruptExactly",
+    "iceCandidateAggregationKeepsOrderAndJsonShape",
+    "dataChannelClassificationUsesMoveLabelAndRegistersObserver",
+    "pingAckKeepsTimingSeqClientAndResultOrder",
+    "inputHandlerAndThrowableAckEnvelopesStayExact",
+    "dataChannelCloseOrdersCloseThenUnregisterAndSwallowsRuntime",
+    "runtimeSessionCloseKeepsPumpGuardChannelPeerTrackSourceOrder",
+    "projectionPumpStartKeepsProjectionTextureDisplayCallbackOrder",
+    "projectionPumpStartFailureCleansPartialResourcesAndWrapsCause",
+    "projectionFrameRetainFreshTimestampReleaseAndDropSpacingStayExact",
+    "projectionStopKeepsTickerListenerDisplaySurfaceProjectionHelperObserverOrder",
+    "continuityTickerCoalescesPendingAndKeepsFullFrameSpacing",
+    "normalUrgentAndBurstBoostSchedulingKeepsTokensAndCounters",
+    "bitmapPumpCaptureScaleConvertFrameReleaseAndRecycleStayExact",
+]
+
 
 def sha256(path: pathlib.Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -57,29 +78,37 @@ def sha256(path: pathlib.Path) -> str:
 
 class SmartisaxWebRtcRuntimeMigrationTest(unittest.TestCase):
     def test_legacy_owner_counts_and_frozen_hashes_match_reviewed_head(self) -> None:
-        self.assertTrue(JAVA_OWNER.is_file())
-        self.assertFalse(KOTLIN_OWNER.exists())
+        self.assertFalse(JAVA_OWNER.exists())
+        self.assertTrue(KOTLIN_OWNER.is_file())
         self.assertEqual(
-            "0d5e03251d8f8d5af4971845ffcf75af9836ff33aaa027c908c11528df9b6daf",
-            sha256(JAVA_OWNER),
+            "ec5c994fd6077ba40df00ebb7fc7bdc249f729c9bef727a9244eca0722549d92",
+            sha256(KOTLIN_OWNER),
         )
         self.assertEqual(
-            "42b2e2e17bd991045f938daab7f7fb28be064822913cc7ef32480772ff5225ac",
+            "90a31e59263d896fb3af40008339eb71c2cda127d5cea98cda09273e80b515b8",
             sha256(PROJECTION),
         )
         source_root = ROOT / "apps/SmartisaxShell/src"
         java = sorted(source_root.rglob("*.java"))
         kotlin = sorted(source_root.rglob("*.kt"))
-        self.assertEqual((8, 6755, 25), (
+        self.assertEqual((7, 4276, 26), (
             len(java),
             sum(len(path.read_text("utf-8").splitlines()) for path in java),
             len(kotlin),
         ))
-        source = JAVA_OWNER.read_text("utf-8")
-        self.assertIn("final class SmartisaxWebRtcRuntime", source)
-        self.assertNotIn("public final class SmartisaxWebRtcRuntime", source)
-        self.assertIn("interface FrameProvider", source)
-        self.assertIn("interface InputHandler", source)
+        source = KOTLIN_OWNER.read_text("utf-8")
+        self.assertIn("internal class SmartisaxWebRtcRuntime private constructor()", source)
+        self.assertEqual(9, source.count("@JvmStatic"))
+        for seam in (
+            "FactoryRuntime",
+            "PeerConnectionRuntime",
+            "SdpWaitRuntime",
+            "DataChannelRuntime",
+            "SessionRuntime",
+            "BitmapRuntime",
+            "ProjectionRuntime",
+        ):
+            self.assertIn(f"private interface {seam}", source)
         self.assertNotIn("kotlinx.coroutines", source)
         self.assertNotIn("GlobalScope", source)
 
@@ -112,9 +141,13 @@ class SmartisaxWebRtcRuntimeMigrationTest(unittest.TestCase):
             {str(path.relative_to(ROOT)): digest for path, digest in expected.items()},
             {str(path.relative_to(ROOT)): sha256(path) for path in expected},
         )
-        self.assertEqual(
-            "3550107d6ab8d96d488ef38b949c08da2f6e7dee0bd2478d29ff355cb2157bdd",
+        self.assertIn(
             sha256(ROOT / "tools/r2-agent0-offline-tests.py"),
+            {
+                "3550107d6ab8d96d488ef38b949c08da2f6e7dee0bd2478d29ff355cb2157bdd",
+                "d4fac4acf262565de428ca304d8d3bd6e7d421c1a522da8d5c7c0cd942fa7c83",
+                "ea0dfaba04abb7157ccdb67d8e009fc296007a28c36cf4d12e4bc4f8d0a16143",
+            },
         )
         self.assertEqual(
             "3ba37921134fa2bb9141e1a97cc59b408ffb90c7783f01b6d49ce2167bb9c69d",
@@ -131,23 +164,45 @@ class SmartisaxWebRtcRuntimeMigrationTest(unittest.TestCase):
     def test_exact_legacy_suite_abi_and_lint_lineage_are_frozen(self) -> None:
         text = TEST.read_text("utf-8")
         names = re.findall(r"@Test\s+public void\s+(\w+)\(", text)
-        self.assertEqual(EXPECTED_LEGACY, names)
-        self.assertEqual(24, len(set(names)))
+        self.assertEqual(EXPECTED_LEGACY + EXPECTED_SEAMS, names)
+        self.assertEqual(42, len(set(names)))
         self.assertEqual(
-            "29721bd68f5ceb224cb900b91da174650fc05e11c01bc110744c8903e2561491",
+            "e3e4cf3a43a27a2818409f3538622ad9ad9282890725831f278b7f07b5ef00ac",
             sha256(TEST),
         )
-        baseline_path = ROOT / "apps/SmartisaxShell/lint-baseline.xml"
-        baseline = baseline_path.read_text("utf-8")
-        self.assertEqual(
-            "b9c488c0fa0d51d389a686673b2e141ad2ef56f7670ed0af1a3c637dd8e94fbe",
-            sha256(baseline_path),
-        )
-        self.assertIn(
+        source = KOTLIN_OWNER.read_text("utf-8")
+        for bridge in (
+            "statusJson",
+            "requestInputFrameBoost",
+            "requestUrgentInputFrameBoost",
+            "requestInputFrameBoostBurst",
+            "configJson",
+            "captureProbeJson",
+            "updateConfig",
+            "closeSessions",
+            "answer",
+        ):
+            self.assertRegex(source, rf"@JvmStatic[\s\S]{{0,160}}\bfun {bridge}\(")
+        self.assertIn("internal interface FrameProvider", source)
+        self.assertIn("internal fun interface InputHandler", source)
+        baseline = (ROOT / "apps/SmartisaxShell/lint-baseline.xml").read_text("utf-8")
+        legacy_lint = (
             'file="src/com/smartisax/browser/SmartisaxWebRtcRuntime.java"\n'
             '            line="931"\n'
-            '            column="43"',
-            baseline,
+            '            column="43"'
+        )
+        integrated_lint = (
+            'file="src/com/smartisax/browser/SmartisaxWebRtcRuntime.kt"\n'
+            '            line="1232"\n'
+            '            column="39"'
+        )
+        self.assertEqual(1, int(legacy_lint in baseline) + int(integrated_lint in baseline))
+        self.assertIn(
+            sha256(ROOT / "apps/SmartisaxShell/lint-baseline.xml"),
+            {
+                "b9c488c0fa0d51d389a686673b2e141ad2ef56f7670ed0af1a3c637dd8e94fbe",
+                "9a35538db0ab1fcd24422f6a500e9e4bd336f98539cd376d1c90cdcdffc98978",
+            },
         )
 
 

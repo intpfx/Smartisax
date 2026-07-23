@@ -15,7 +15,7 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
-private class SmartisaxProjectionCapture private constructor() {
+internal class SmartisaxProjectionCapture private constructor() {
     private interface ParcelPort {
         fun writeInterfaceToken(value: String)
 
