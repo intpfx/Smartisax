@@ -257,12 +257,12 @@
     <issue
         id="PrivateApi"
         message="Accessing internal APIs via reflection is not supported and may not work on all devices or in the future"
-        errorLine1="            Class&lt;?> graphicBufferClass = Class.forName(&quot;android.graphics.GraphicBuffer&quot;);"
-        errorLine2="                                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        errorLine1="                            Class.forName(&quot;android.graphics.GraphicBuffer&quot;)"
+        errorLine2="                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/com/smartisax/browser/SmartisaxScreenCapture.java"
-            line="161"
-            column="43"/>
+            file="src/com/smartisax/browser/SmartisaxAgentProvider.kt"
+            line="977"
+            column="29"/>
     </issue>
 
     <issue

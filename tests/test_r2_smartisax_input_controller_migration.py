@@ -14,7 +14,6 @@ FROZEN = {
     "DevicePortalService.java": "7fd2bcc982e408759d97119b079521e2986d6fef32bbf81e66356d8dfaa863a3",
     "SmartisaxAgentRuntime.java": "9cb61ab450ddf463d856d376f85cd51712066ab98a459a185a67d205d48e208f",
     "SmartisaxOneStepController.java": "a5d1df9e1d5595543c398dd90bd81e4dd8ea5b3c18a296b0237b923b64ea17a7",
-    "SmartisaxScreenCapture.java": "890a169837ea5eec20e76e22122f7a1df2b4446376a1fe97df099eac430c1d89",
     "SmartisaxProjectionCapture.java": "cd9111d2cbbe92504925dbd195bfa1eb39a866d1b42bb1311d11b6fc8f40417e",
     "SmartisaxTouchMarker.java": "7aacc6fea710fb5b9fe763cecbb3868d817dfb91d97d503246a696bf06e4af1e",
     "SmartisaxWebRtcRuntime.java": "0d5e03251d8f8d5af4971845ffcf75af9836ff33aaa027c908c11528df9b6daf",
@@ -238,9 +237,9 @@ class SmartisaxInputControllerMigrationTest(unittest.TestCase):
         messages = "\n".join(controller_issues)
         self.assertIn("Reflective access to getInstance", messages)
         self.assertIn("Reflective access to injectInputEvent", messages)
-        self.assertEqual(10, len(list(SOURCE.rglob("*.java"))))
+        self.assertEqual(9, len(list(SOURCE.rglob("*.java"))))
         self.assertEqual(24, len(list(SOURCE.rglob("*.kt"))))
-        self.assertEqual(7308, sum(len(path.read_text("utf-8").splitlines()) for path in SOURCE.rglob("*.java")))
+        self.assertEqual(6969, sum(len(path.read_text("utf-8").splitlines()) for path in SOURCE.rglob("*.java")))
 
 
 if __name__ == "__main__":

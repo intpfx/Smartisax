@@ -15,13 +15,16 @@ import android.content.ContextWrapper;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Point;
+import android.graphics.Rect;
 import android.util.Base64;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.lang.reflect.Proxy;
 import java.security.MessageDigest;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -365,6 +368,160 @@ public class SmartisaxScreenCaptureCompatibilityTest {
         assertEquals(18, base.visualChangedCells(observation(eighteenCells)));
     }
 
+    @Test
+    public void fiveArgumentSurfacePathExercisesPngAndAgentPipeline() throws Exception {
+        FiveAndFourSurfaceControl.reset();
+        Bitmap bitmap = Bitmap.createBitmap(800, 400, Bitmap.Config.ARGB_8888);
+        bitmap.eraseColor(Color.rgb(20, 80, 140));
+        FiveAndFourSurfaceControl.bitmap = bitmap;
+        Context context = RuntimeEnvironment.getApplication();
+
+        byte[] png = (byte[]) invokeHidden(
+                "capturePng",
+                new Class<?>[] {Context.class, Class.class},
+                context,
+                FiveAndFourSurfaceControl.class);
+        assertTrue(png.length >= 8);
+        assertEquals((byte) 0x89, png[0]);
+        assertEquals(0x50, png[1]);
+
+        SmartisaxScreenCapture.AgentObservation observation =
+                (SmartisaxScreenCapture.AgentObservation) invokeHidden(
+                        "captureForAgent",
+                        new Class<?>[] {Context.class, Class.class},
+                        context,
+                        FiveAndFourSurfaceControl.class);
+        assertEquals(800, observation.originalWidth);
+        assertEquals(400, observation.originalHeight);
+        assertEquals(720, observation.scaledWidth);
+        assertEquals(360, observation.scaledHeight);
+        assertTrue(observation.jpegDataUrl().startsWith("data:image/jpeg;base64,/9j/"));
+        assertEquals(2, FiveAndFourSurfaceControl.fiveCalls);
+        assertEquals(0, FiveAndFourSurfaceControl.fourCalls);
+    }
+
+    @Test
+    public void missingFiveArgumentSurfaceMethodFallsBackToFour() throws Exception {
+        FourOnlySurfaceControl.reset();
+        Bitmap bitmap = Bitmap.createBitmap(3, 2, Bitmap.Config.ARGB_8888);
+        FourOnlySurfaceControl.bitmap = bitmap;
+
+        Bitmap captured = (Bitmap) invokeHidden(
+                "captureBitmap",
+                new Class<?>[] {Context.class, Class.class},
+                RuntimeEnvironment.getApplication(),
+                FourOnlySurfaceControl.class);
+        assertSame(bitmap, captured);
+        assertEquals(1, FourOnlySurfaceControl.fourCalls);
+    }
+
+    @Test
+    public void fiveArgumentInvokeFailureNeverFallsBackToFour() throws Exception {
+        FiveThrowsSurfaceControl.reset();
+        IOException error = invokeHiddenIOException(
+                "captureBitmap",
+                new Class<?>[] {Context.class, Class.class},
+                RuntimeEnvironment.getApplication(),
+                FiveThrowsSurfaceControl.class);
+        assertEquals("surfacecontrol_screenshot_reflection_failed", error.getMessage());
+        assertTrue(error.getCause() instanceof InvocationTargetException);
+        assertTrue(error.getCause().getCause() instanceof IllegalStateException);
+        assertEquals("five_boom", error.getCause().getCause().getMessage());
+        assertEquals(1, FiveThrowsSurfaceControl.fiveCalls);
+        assertEquals(0, FiveThrowsSurfaceControl.fourCalls);
+    }
+
+    @Test
+    public void preferredGraphicBufferWrapReturnsBitmap() throws Exception {
+        PreferredBitmapOwner.reset();
+        FakeHardwareBuffer.reset();
+        Bitmap expected = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888);
+        PreferredBitmapOwner.result = expected;
+
+        Bitmap actual = (Bitmap) invokeConversion(
+                new FakeSurfaceResult(), PreferredBitmapOwner.class);
+
+        assertSame(expected, actual);
+        assertEquals(1, PreferredBitmapOwner.preferredCalls);
+        assertEquals(0, FakeHardwareBuffer.createCalls);
+    }
+
+    @Test
+    public void missingGraphicBufferWrapUsesHardwareBufferFallback() throws Exception {
+        FallbackBitmapOwner.reset();
+        FakeHardwareBuffer.reset();
+        Bitmap expected = Bitmap.createBitmap(3, 2, Bitmap.Config.ARGB_8888);
+        FallbackBitmapOwner.result = expected;
+
+        Bitmap actual = (Bitmap) invokeConversion(
+                new FakeSurfaceResult(), FallbackBitmapOwner.class);
+
+        assertSame(expected, actual);
+        assertEquals(1, FakeHardwareBuffer.createCalls);
+        assertEquals(1, FallbackBitmapOwner.fallbackCalls);
+    }
+
+    @Test
+    public void nonBitmapGraphicBufferWrapIsUnsupported() throws Exception {
+        PreferredBitmapOwner.reset();
+        FakeHardwareBuffer.reset();
+        PreferredBitmapOwner.result = new Object();
+
+        IOException error = invokeConversionIOException(
+                new FakeSurfaceResult(), PreferredBitmapOwner.class);
+
+        assertEquals(
+                "surfacecontrol_screenshot_unsupported_bitmap_result",
+                error.getMessage());
+        assertNull(error.getCause());
+        assertEquals(1, PreferredBitmapOwner.preferredCalls);
+        assertEquals(0, FakeHardwareBuffer.createCalls);
+    }
+
+    @Test
+    public void pngCompressFalsePreservesExactError() throws Exception {
+        Bitmap bitmap = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888);
+        Object encoder = bitmapEncoder(
+                Bitmap.CompressFormat.PNG, 100, false, new byte[0]);
+
+        IOException error = invokeEncodingIOException("encodePng", bitmap, encoder);
+
+        assertEquals("bitmap_png_compress_failed", error.getMessage());
+    }
+
+    @Test
+    public void pngBadMagicPreservesExactError() throws Exception {
+        Bitmap bitmap = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888);
+        Object encoder = bitmapEncoder(
+                Bitmap.CompressFormat.PNG, 100, true, new byte[] {1, 2, 3});
+
+        IOException error = invokeEncodingIOException("encodePng", bitmap, encoder);
+
+        assertEquals("surfacecontrol_screenshot_not_png size=3", error.getMessage());
+    }
+
+    @Test
+    public void jpegCompressFalsePreservesExactError() throws Exception {
+        Bitmap bitmap = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888);
+        Object encoder = bitmapEncoder(
+                Bitmap.CompressFormat.JPEG, 72, false, new byte[0]);
+
+        IOException error = invokeEncodingIOException("encodeJpeg", bitmap, encoder);
+
+        assertEquals("bitmap_jpeg_compress_failed", error.getMessage());
+    }
+
+    @Test
+    public void jpegBadMagicPreservesExactError() throws Exception {
+        Bitmap bitmap = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888);
+        Object encoder = bitmapEncoder(
+                Bitmap.CompressFormat.JPEG, 72, true, new byte[] {0, 1, 2, 3});
+
+        IOException error = invokeEncodingIOException("encodeJpeg", bitmap, encoder);
+
+        assertEquals("agent_screenshot_not_jpeg size=4", error.getMessage());
+    }
+
     private static SmartisaxScreenCapture.AgentObservation observation(byte[] signature) {
         return new SmartisaxScreenCapture.AgentObservation(
                 1, 1, 1, 1, 0, new byte[] {1}, signature);
@@ -453,6 +610,216 @@ public class SmartisaxScreenCaptureCompatibilityTest {
 
         public Object getColorSpace() {
             return null;
+        }
+    }
+
+    private static Object invokeConversion(Object result, Class<?> bitmapOwner)
+            throws Exception {
+        Class<?> resolverType = privateNestedType("ClassResolver");
+        Class<?> invokerType = privateNestedType("MethodInvoker");
+        return invokeHidden(
+                "bitmapFromSurfaceResult",
+                new Class<?>[] {Object.class, Class.class, resolverType, invokerType},
+                result,
+                bitmapOwner,
+                classResolver(resolverType),
+                methodInvoker(invokerType));
+    }
+
+    private static IOException invokeConversionIOException(Object result, Class<?> bitmapOwner)
+            throws Exception {
+        try {
+            invokeConversion(result, bitmapOwner);
+            fail("expected conversion IOException");
+            return null;
+        } catch (InvocationTargetException error) {
+            assertTrue(error.getCause() instanceof IOException);
+            return (IOException) error.getCause();
+        }
+    }
+
+    private static IOException invokeEncodingIOException(
+            String methodName, Bitmap bitmap, Object encoder) throws Exception {
+        Class<?> encoderType = privateNestedType("BitmapEncoder");
+        return invokeHiddenIOException(
+                methodName,
+                new Class<?>[] {Bitmap.class, encoderType},
+                bitmap,
+                encoder);
+    }
+
+    private static Class<?> privateNestedType(String simpleName) throws Exception {
+        return Class.forName(OWNER.getName() + "$" + simpleName);
+    }
+
+    private static Object classResolver(Class<?> resolverType) {
+        return Proxy.newProxyInstance(
+                OWNER.getClassLoader(),
+                new Class<?>[] {resolverType},
+                (proxy, method, arguments) -> {
+                    String name = (String) arguments[0];
+                    if ("android.graphics.GraphicBuffer".equals(name)) {
+                        return FakeGraphicBuffer.class;
+                    }
+                    if ("android.graphics.ColorSpace".equals(name)) {
+                        return FakeColorSpace.class;
+                    }
+                    if ("android.hardware.HardwareBuffer".equals(name)) {
+                        return FakeHardwareBuffer.class;
+                    }
+                    throw new ClassNotFoundException(name);
+                });
+    }
+
+    private static Object methodInvoker(Class<?> invokerType) {
+        return Proxy.newProxyInstance(
+                OWNER.getClassLoader(),
+                new Class<?>[] {invokerType},
+                (proxy, method, arguments) -> {
+                    Method target = (Method) arguments[0];
+                    Object receiver = arguments[1];
+                    Object[] targetArguments = (Object[]) arguments[2];
+                    return target.invoke(receiver, targetArguments);
+                });
+    }
+
+    private static Object bitmapEncoder(
+            Bitmap.CompressFormat expectedFormat,
+            int expectedQuality,
+            boolean result,
+            byte[] bytes) throws Exception {
+        Class<?> encoderType = privateNestedType("BitmapEncoder");
+        return Proxy.newProxyInstance(
+                OWNER.getClassLoader(),
+                new Class<?>[] {encoderType},
+                (proxy, method, arguments) -> {
+                    assertSame(expectedFormat, arguments[1]);
+                    assertEquals(expectedQuality, ((Integer) arguments[2]).intValue());
+                    ((OutputStream) arguments[3]).write(bytes);
+                    return result;
+                });
+    }
+
+    public static final class FiveAndFourSurfaceControl {
+        static Bitmap bitmap;
+        static int fiveCalls;
+        static int fourCalls;
+
+        static void reset() {
+            bitmap = null;
+            fiveCalls = 0;
+            fourCalls = 0;
+        }
+
+        public static Bitmap screenshot(
+                Rect crop, int width, int height, boolean identityTransform, int rotation) {
+            fiveCalls++;
+            return bitmap;
+        }
+
+        public static Bitmap screenshot(Rect crop, int width, int height, int rotation) {
+            fourCalls++;
+            return bitmap;
+        }
+    }
+
+    public static final class FourOnlySurfaceControl {
+        static Bitmap bitmap;
+        static int fourCalls;
+
+        static void reset() {
+            bitmap = null;
+            fourCalls = 0;
+        }
+
+        public static Bitmap screenshot(Rect crop, int width, int height, int rotation) {
+            fourCalls++;
+            return bitmap;
+        }
+    }
+
+    public static final class FiveThrowsSurfaceControl {
+        static int fiveCalls;
+        static int fourCalls;
+
+        static void reset() {
+            fiveCalls = 0;
+            fourCalls = 0;
+        }
+
+        public static Bitmap screenshot(
+                Rect crop, int width, int height, boolean identityTransform, int rotation) {
+            fiveCalls++;
+            throw new IllegalStateException("five_boom");
+        }
+
+        public static Bitmap screenshot(Rect crop, int width, int height, int rotation) {
+            fourCalls++;
+            return null;
+        }
+    }
+
+    public static final class FakeSurfaceResult {
+        private final FakeGraphicBuffer graphicBuffer = new FakeGraphicBuffer();
+        private final FakeColorSpace colorSpace = new FakeColorSpace();
+
+        public FakeGraphicBuffer getGraphicBuffer() {
+            return graphicBuffer;
+        }
+
+        public FakeColorSpace getColorSpace() {
+            return colorSpace;
+        }
+    }
+
+    public static final class FakeGraphicBuffer {
+    }
+
+    public static final class FakeColorSpace {
+    }
+
+    public static final class FakeHardwareBuffer {
+        static int createCalls;
+
+        static void reset() {
+            createCalls = 0;
+        }
+
+        public static FakeHardwareBuffer createFromGraphicBuffer(FakeGraphicBuffer buffer) {
+            createCalls++;
+            return new FakeHardwareBuffer();
+        }
+    }
+
+    public static final class PreferredBitmapOwner {
+        static Object result;
+        static int preferredCalls;
+
+        static void reset() {
+            result = null;
+            preferredCalls = 0;
+        }
+
+        public static Object wrapHardwareBuffer(
+                FakeGraphicBuffer graphicBuffer, FakeColorSpace colorSpace) {
+            preferredCalls++;
+            return result;
+        }
+    }
+
+    public static final class FallbackBitmapOwner {
+        static Object result;
+        static int fallbackCalls;
+
+        static void reset() {
+            result = null;
+            fallbackCalls = 0;
+        }
+
+        public static Object wrapHardwareBuffer(
+                FakeHardwareBuffer hardwareBuffer, FakeColorSpace colorSpace) {
+            fallbackCalls++;
+            return result;
         }
     }
 

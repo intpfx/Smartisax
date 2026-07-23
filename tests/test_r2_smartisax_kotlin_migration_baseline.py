@@ -1,7 +1,9 @@
+import hashlib
 import importlib.util
 import json
 import pathlib
 import re
+import subprocess
 import unittest
 import xml.etree.ElementTree as ET
 
@@ -54,8 +56,8 @@ class SmartisaxKotlinMigrationBaselineTest(unittest.TestCase):
             "package": "com.smartisax.browser", "version_name": "0.7.19",
             "version_code": 70, "min_sdk": 30, "target_sdk": 30,
         })
-        self.assertEqual(baseline["java"]["file_count"], 10)
-        self.assertEqual(baseline["java"]["line_count"], 7308)
+        self.assertEqual(baseline["java"]["file_count"], 9)
+        self.assertEqual(baseline["java"]["line_count"], 6969)
         self.assertEqual(baseline["kotlin"]["file_count"], 24)
         bridge = shell_bridge_source(ROOT / "apps/SmartisaxShell/src/com/smartisax/browser")
         self.assertEqual(bridge.name, "ShellBridge.kt")
@@ -90,13 +92,31 @@ class SmartisaxKotlinMigrationBaselineTest(unittest.TestCase):
         self.assertFalse((source / "SmartisaxAgentConfig.kt").exists())
         self.assertFalse((source / "SmartisaxAgentProviders.java").exists())
         self.assertFalse((source / "SmartisaxAgentProviders.kt").exists())
+        self.assertFalse((source / "SmartisaxScreenCapture.java").exists())
+        self.assertFalse((source / "SmartisaxScreenCapture.kt").exists())
         text = provider.read_text("utf-8")
         self.assertEqual(text.count("private interface SmartisaxAgentProvider"), 1)
         self.assertEqual(text.count("private class SmartisaxAgentAction"), 1)
         self.assertEqual(text.count("private class SmartisaxAgentConfig private constructor("), 1)
         self.assertEqual(text.count("internal object SmartisaxAgentConfigFacade"), 1)
         self.assertEqual(text.count("private class SmartisaxAgentProviders private constructor()"), 1)
-        self.assertEqual(len(list(source.glob("*.java"))), 10)
+        self.assertEqual(text.count("private class SmartisaxScreenCapture private constructor()"), 1)
+        base_provider = subprocess.check_output(
+            [
+                "git",
+                "show",
+                "e92a5d4234b8053b8113f32411cadd6266b824b1:"
+                "apps/SmartisaxShell/src/com/smartisax/browser/SmartisaxAgentProvider.kt",
+            ],
+            cwd=ROOT,
+        )
+        self.assertEqual(29747, len(base_provider))
+        self.assertEqual(
+            "0c08a0990080e42e77e4a904d1233d763479134e599cc7c2c06beb813a73193f",
+            hashlib.sha256(base_provider).hexdigest(),
+        )
+        self.assertTrue(provider.read_bytes().startswith(base_provider))
+        self.assertEqual(len(list(source.glob("*.java"))), 9)
 
     def test_agent_config_and_providers_offline_guard_tracks_co_location(self):
         source = ROOT / "apps/SmartisaxShell/src/com/smartisax/browser"
@@ -109,7 +129,7 @@ class SmartisaxKotlinMigrationBaselineTest(unittest.TestCase):
         text = provider.read_text("utf-8")
         self.assertEqual(text.count("private class SmartisaxAgentConfig"), 1)
         self.assertEqual(text.count("private class SmartisaxAgentProviders"), 1)
-        self.assertEqual(len(list(source.glob("*.java"))), 10)
+        self.assertEqual(len(list(source.glob("*.java"))), 9)
         offline = (ROOT / "tools/r2-agent0-offline-tests.py").read_text("utf-8")
         self.assertIn('SRC / "SmartisaxAgentProvider.kt"', offline)
         self.assertIn('not (SRC / "SmartisaxAgentConfig.kt").exists()', offline)

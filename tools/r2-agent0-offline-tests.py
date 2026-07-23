@@ -2185,7 +2185,15 @@ def main() -> None:
     providers = provider_source
     require(not (SRC / "SmartisaxAgentConfig.kt").exists(), "deleted standalone Agent Config owner")
     require(not (SRC / "SmartisaxAgentProviders.java").exists(), "deleted Java Agent Providers owner")
-    capture = (SRC / "SmartisaxScreenCapture.java").read_text(encoding="utf-8")
+    capture_path = exactly_one_source(SRC, "SmartisaxAgentProvider")
+    require(capture_path.suffix == ".kt", "Kotlin SmartisaxAgentProvider container")
+    capture = capture_path.read_text(encoding="utf-8")
+    require(
+        capture.count("private class SmartisaxScreenCapture private constructor()") == 1,
+        "exactly one co-located private SmartisaxScreenCapture owner",
+    )
+    require(not (SRC / "SmartisaxScreenCapture.java").exists(), "deleted Java ScreenCapture owner")
+    require(not (SRC / "SmartisaxScreenCapture.kt").exists(), "no standalone Kotlin ScreenCapture owner")
     one_step = (SRC / "SmartisaxOneStepController.java").read_text(encoding="utf-8")
     accessibility = (SRC / "SmartisaxAccessibilityService.java").read_text(encoding="utf-8")
     input_controller_path = exactly_one_source(SRC, "SmartisaxInputController")
@@ -2267,8 +2275,9 @@ def main() -> None:
     require("https://api.xiaomimimo.com/v1/chat/completions" in config, "MiMo API URL")
     require("https://api.deepseek.com" in config, "DeepSeek API base URL")
     require("image/jpeg" in capture and "Base64.NO_WRAP" in capture, "JPEG base64 observation")
-    require("MessageDigest.getInstance(\"SHA-256\")" in capture, "observation fingerprint")
-    require("visualSignature" in capture and "materiallyDifferent" in capture, "visual signature material-change detector")
+    require('MessageDigest.getInstance("SHA-256")' in capture, "observation fingerprint")
+    require("visualSignature" in capture and "materiallyDifferent" in capture,
+            "visual signature material-change detector")
     require("KEYCODE_BACK" in input_controller and "KEYCODE_HOME" in input_controller, "key injection allowlist")
     require("Never request shell, root, adb, fastboot" in providers, "provider safety prompt")
     require("prefer click_node" in providers, "provider accessibility node preference")

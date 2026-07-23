@@ -1,6 +1,7 @@
 import hashlib
 import pathlib
 import re
+import subprocess
 import unittest
 import xml.etree.ElementTree as ET
 
@@ -13,7 +14,6 @@ JVM_TEST = ROOT / "apps/SmartisaxShell/test/com/smartisax/browser/SmartisaxAgent
 BASELINE = ROOT / "apps/SmartisaxShell/lint-baseline.xml"
 FROZEN = {
     RUNTIME: "9cb61ab450ddf463d856d376f85cd51712066ab98a459a185a67d205d48e208f",
-    SRC / "SmartisaxScreenCapture.java": "890a169837ea5eec20e76e22122f7a1df2b4446376a1fe97df099eac430c1d89",
     SRC / "DevicePortalService.java": "7fd2bcc982e408759d97119b079521e2986d6fef32bbf81e66356d8dfaa863a3",
     SRC / "ShellBridge.kt": "b95a18ec3dcf9799bf3160bf1ed6c85c6a950e11ccad17db733415d19ad0cee1",
     SRC / "SmartisaxInputController.kt": "0c51a676a5a4806913c45ab59ba91c76a971d69e67d3c271f4647e73134ccfe2",
@@ -41,11 +41,24 @@ class SmartisaxAgentProvidersMigrationTest(unittest.TestCase):
         self.assertEqual(1, source.count("private class SmartisaxAgentConfig private constructor("))
         self.assertEqual(1, source.count("internal object SmartisaxAgentConfigFacade"))
         self.assertEqual(1, source.count("private class SmartisaxAgentProviders private constructor()"))
-        providers = source[source.index("private class SmartisaxAgentProviders private constructor()") :]
+        base_provider = subprocess.check_output(
+            [
+                "git",
+                "show",
+                "e92a5d4234b8053b8113f32411cadd6266b824b1:"
+                "apps/SmartisaxShell/src/com/smartisax/browser/SmartisaxAgentProvider.kt",
+            ],
+            cwd=ROOT,
+        ).decode("utf-8")
+        self.assertEqual(29747, len(base_provider.encode("utf-8")))
+        self.assertTrue(source.startswith(base_provider))
+        providers = base_provider[
+            base_provider.index("private class SmartisaxAgentProviders private constructor()") :
+        ]
         self.assertEqual(1, providers.count("companion object"))
         self.assertRegex(source, r"@JvmStatic\s+@Throws\(IOException::class\)\s+fun create\(id: String\?\)")
-        self.assertEqual(10, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.java"))))
-        self.assertEqual(7308, sum(len(path.read_text("utf-8").splitlines()) for path in (ROOT / "apps/SmartisaxShell/src").rglob("*.java")))
+        self.assertEqual(9, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.java"))))
+        self.assertEqual(6969, sum(len(path.read_text("utf-8").splitlines()) for path in (ROOT / "apps/SmartisaxShell/src").rglob("*.java")))
         self.assertEqual(24, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.kt"))))
         runtime = RUNTIME.read_text("utf-8")
         self.assertEqual(1, runtime.count("SmartisaxAgentProviders.create("))

@@ -72,7 +72,7 @@ class SmartisaxQuickControlsMigrationTest(unittest.TestCase):
         self.assertNotIn("injectInputEventMethod", gateway)
 
     def test_source_counts_match_momentary_bridge_boundary(self):
-        self.assertEqual(10, len(list(SOURCE.rglob("*.java"))))
+        self.assertEqual(9, len(list(SOURCE.rglob("*.java"))))
         self.assertEqual(24, len(list(SOURCE.rglob("*.kt"))))
 
     def test_quick_contract_only_classifies_momentary_keys(self):

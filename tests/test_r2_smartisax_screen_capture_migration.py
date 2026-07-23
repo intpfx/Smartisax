@@ -1,6 +1,7 @@
 import hashlib
 import pathlib
 import re
+import subprocess
 import unittest
 import xml.etree.ElementTree as ET
 
@@ -9,14 +10,16 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 SRC = ROOT / "apps/SmartisaxShell/src/com/smartisax/browser"
 TARGET_JAVA = SRC / "SmartisaxScreenCapture.java"
 TARGET_KOTLIN = SRC / "SmartisaxScreenCapture.kt"
+PROVIDER_KOTLIN = SRC / "SmartisaxAgentProvider.kt"
 COMPAT = ROOT / "apps/SmartisaxShell/test/com/smartisax/browser/SmartisaxScreenCaptureCompatibilityTest.java"
 BASELINE = ROOT / "apps/SmartisaxShell/lint-baseline.xml"
+EXPECTED_LINT_LINE = "977"
+EXPECTED_LINT_COLUMN = "29"
 FROZEN = {
     SRC / "SmartisaxProjectionCapture.java": "cd9111d2cbbe92504925dbd195bfa1eb39a866d1b42bb1311d11b6fc8f40417e",
     SRC / "SmartisaxAgentRuntime.java": "9cb61ab450ddf463d856d376f85cd51712066ab98a459a185a67d205d48e208f",
     SRC / "DevicePortalService.java": "7fd2bcc982e408759d97119b079521e2986d6fef32bbf81e66356d8dfaa863a3",
     SRC / "SmartisaxWebRtcRuntime.java": "0d5e03251d8f8d5af4971845ffcf75af9836ff33aaa027c908c11528df9b6daf",
-    SRC / "SmartisaxAgentProvider.kt": "0c08a0990080e42e77e4a904d1233d763479134e599cc7c2c06beb813a73193f",
     ROOT / "apps/SmartisaxShell/AndroidManifest.xml": "652b6b7493038815829a2f18f7402b3f168cd3ef98f9b9603f194ceb8d90a22a",
     ROOT / "apps/SmartisaxShell/build.gradle.kts": "b3e4c2edd38ad923b3237fe13842a2fdd60b8f6165fd0f5e03712d36e8a28327",
 }
@@ -28,15 +31,12 @@ def sha256(path: pathlib.Path) -> str:
 
 class SmartisaxScreenCaptureMigrationTest(unittest.TestCase):
     def test_java_owner_counts_and_frozen_hashes_match_reviewed_base(self):
-        self.assertTrue(TARGET_JAVA.is_file())
-        self.assertFalse(TARGET_KOTLIN.exists())
+        self.assertFalse(TARGET_JAVA.exists(), f"deleted Java owner still present: {TARGET_JAVA}")
+        self.assertFalse(TARGET_KOTLIN.exists(), f"standalone Kotlin owner is forbidden: {TARGET_KOTLIN}")
+        self.assertTrue(PROVIDER_KOTLIN.is_file(), f"co-located Kotlin container missing: {PROVIDER_KOTLIN}")
+        self.assertEqual(9, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.java"))))
         self.assertEqual(
-            "890a169837ea5eec20e76e22122f7a1df2b4446376a1fe97df099eac430c1d89",
-            sha256(TARGET_JAVA),
-        )
-        self.assertEqual(10, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.java"))))
-        self.assertEqual(
-            7308,
+            6969,
             sum(len(path.read_text("utf-8").splitlines())
                 for path in (ROOT / "apps/SmartisaxShell/src").rglob("*.java")),
         )
@@ -49,7 +49,7 @@ class SmartisaxScreenCaptureMigrationTest(unittest.TestCase):
         portal = (SRC / "DevicePortalService.java").read_text("utf-8")
         webrtc = (SRC / "SmartisaxWebRtcRuntime.java").read_text("utf-8")
         projection = (SRC / "SmartisaxProjectionCapture.java").read_text("utf-8")
-        owner = TARGET_JAVA.read_text("utf-8")
+        owner = PROVIDER_KOTLIN.read_text("utf-8")
         for token in (
             "SmartisaxScreenCapture.captureForAgent(context)",
             "SmartisaxScreenCapture.displayJson(context)",
@@ -88,7 +88,7 @@ class SmartisaxScreenCaptureMigrationTest(unittest.TestCase):
 
     def test_complete_characterization_and_java_lint_lineage_are_exact(self):
         test = COMPAT.read_text("utf-8")
-        self.assertEqual(12, len(re.findall(r"(?m)^    @Test$", test)))
+        self.assertEqual(22, len(re.findall(r"(?m)^    @Test$", test)))
         for name in (
             "outerAndNestedJavaAbiStayCompatible",
             "displaySuccessAndJsonPreserveValuesAndOrder",
@@ -104,6 +104,19 @@ class SmartisaxScreenCaptureMigrationTest(unittest.TestCase):
             "materialThresholdsRemainFourteenTwentyEightAndEighteen",
         ):
             self.assertIn(f"void {name}(", test)
+        for name in (
+            "fiveArgumentSurfacePathExercisesPngAndAgentPipeline",
+            "missingFiveArgumentSurfaceMethodFallsBackToFour",
+            "fiveArgumentInvokeFailureNeverFallsBackToFour",
+            "preferredGraphicBufferWrapReturnsBitmap",
+            "missingGraphicBufferWrapUsesHardwareBufferFallback",
+            "nonBitmapGraphicBufferWrapIsUnsupported",
+            "pngCompressFalsePreservesExactError",
+            "pngBadMagicPreservesExactError",
+            "jpegCompressFalsePreservesExactError",
+            "jpegBadMagicPreservesExactError",
+        ):
+            self.assertIn("public void " + name + "(", test)
 
         required_coverage = (
             "assertEquals(76, redSignature[0] & 0xff);",
@@ -118,13 +131,41 @@ class SmartisaxScreenCaptureMigrationTest(unittest.TestCase):
         missing = [token for token in required_coverage if token not in test]
         self.assertEqual([], missing, "screen_capture_characterization_coverage_missing")
 
-        owner = TARGET_JAVA.read_text("utf-8")
-        five = '"screenshot", Rect.class, int.class, int.class, boolean.class, int.class'
-        four = '"screenshot", Rect.class, int.class, int.class, int.class'
-        self.assertEqual(1, owner.count(five))
-        self.assertEqual(1, owner.count(four))
-        self.assertLess(owner.index(five), owner.index("catch (NoSuchMethodException ignored)"))
-        self.assertLess(owner.index("catch (NoSuchMethodException ignored)"), owner.index(four))
+        owner = PROVIDER_KOTLIN.read_text("utf-8")
+        normalized_owner = re.sub(r"\s+", " ", owner)
+        base_provider = subprocess.check_output(
+            ["git", "show", "e92a5d4234b8053b8113f32411cadd6266b824b1:"
+             "apps/SmartisaxShell/src/com/smartisax/browser/SmartisaxAgentProvider.kt"],
+            cwd=ROOT,
+        )
+        provider_bytes = PROVIDER_KOTLIN.read_bytes()
+        self.assertEqual(29747, len(base_provider))
+        self.assertEqual(
+            "0c08a0990080e42e77e4a904d1233d763479134e599cc7c2c06beb813a73193f",
+            hashlib.sha256(base_provider).hexdigest(),
+        )
+        self.assertTrue(provider_bytes.startswith(base_provider))
+        self.assertEqual(
+            1,
+            provider_bytes[len(base_provider):].decode("utf-8").count(
+                "private class SmartisaxScreenCapture private constructor()"
+            ),
+        )
+        five = '"screenshot", android.graphics.Rect::class.java, Int::class.javaPrimitiveType, ' \
+               'Int::class.javaPrimitiveType, Boolean::class.javaPrimitiveType, ' \
+               'Int::class.javaPrimitiveType'
+        four = '"screenshot", android.graphics.Rect::class.java, Int::class.javaPrimitiveType, ' \
+               'Int::class.javaPrimitiveType, Int::class.javaPrimitiveType'
+        self.assertEqual(1, normalized_owner.count(five))
+        self.assertEqual(1, normalized_owner.count(four))
+        self.assertLess(
+            normalized_owner.index(five),
+            normalized_owner.index("catch (_: NoSuchMethodException)"),
+        )
+        self.assertLess(
+            normalized_owner.index("catch (_: NoSuchMethodException)"),
+            normalized_owner.index(four),
+        )
         for token in (
             'Class.forName("android.graphics.GraphicBuffer")',
             '"wrapHardwareBuffer", graphicBufferClass, colorSpaceClass',
@@ -141,29 +182,49 @@ class SmartisaxScreenCaptureMigrationTest(unittest.TestCase):
             "AGENT_JPEG_QUALITY = 72",
             "VISUAL_SIGNATURE_COLUMNS = 12",
             "VISUAL_SIGNATURE_ROWS = 12",
-            "MATERIAL_VISUAL_DISTANCE = 14.0d",
+            "MATERIAL_VISUAL_DISTANCE = 14.0",
             "MATERIAL_VISUAL_CELL_DELTA = 28",
             "MATERIAL_VISUAL_CHANGED_CELLS = 18",
+            "fun captureForAgent(context: Context?): AgentObservation",
+            "fun capturePng(context: Context?): ByteArray",
+            "fun captureBitmap(context: Context?): android.graphics.Bitmap?",
+            "fun displayJson(context: Context?): JSONObject",
+            "fun realDisplaySize(context: Context?): android.graphics.Point",
+            "fun displayRotation(context: Context?): Int",
+            'context?.getSystemService(Context.WINDOW_SERVICE)',
         ):
-            self.assertIn(token, owner)
+            self.assertIn(token, normalized_owner)
+        self.assertEqual(2, owner.count('@android.annotation.SuppressLint("UseKtx")'))
+        self.assertNotIn('@android.annotation.SuppressLint("PrivateApi")', owner)
+        self.assertIn(
+            '@android.annotation.SuppressLint("UseKtx") private fun captureForAgent(',
+            owner,
+        )
+        self.assertIn(
+            '@android.annotation.SuppressLint("UseKtx") private fun visualSignature(',
+            owner,
+        )
 
         issues = ET.parse(BASELINE).getroot().findall("issue")
         self.assertEqual(60, len(issues))
         screen = []
         for issue in issues:
             location = issue.find("location")
-            if (issue.attrib.get("id") == "PrivateApi" and location is not None \
-            and location.attrib.get("file", "").endswith("SmartisaxScreenCapture.java")):
+            if issue.attrib.get("id") == "PrivateApi" and location is not None \
+                    and location.attrib.get("file", "").endswith("SmartisaxAgentProvider.kt"):
                 screen.append((issue, location))
         self.assertEqual(1, len(screen))
         issue, location = screen[0]
-        self.assertEqual(("161", "43"), (location.attrib["line"], location.attrib["column"]))
+        self.assertEqual((EXPECTED_LINT_LINE, EXPECTED_LINT_COLUMN),
+                         (location.attrib["line"], location.attrib["column"]))
         self.assertEqual(
             "Accessing internal APIs via reflection is not supported and may not work "
             "on all devices or in the future",
             issue.attrib["message"],
         )
         self.assertIn('Class.forName("android.graphics.GraphicBuffer")', issue.attrib["errorLine1"])
+        self.assertNotIn("SmartisaxScreenCapture.java", BASELINE.read_text("utf-8"))
+        self.assertNotIn("SmartisaxScreenCapture.kt", BASELINE.read_text("utf-8"))
 
 
 if __name__ == "__main__":

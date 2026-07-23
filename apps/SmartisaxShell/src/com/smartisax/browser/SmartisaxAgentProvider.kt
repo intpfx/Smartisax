@@ -652,3 +652,529 @@ private class SmartisaxAgentProviders private constructor() {
         }
     }
 }
+
+private class SmartisaxScreenCapture private constructor() {
+    private fun interface ClassResolver {
+        @Throws(ReflectiveOperationException::class)
+        fun resolve(className: String): Class<*>
+    }
+
+    private fun interface MethodInvoker {
+        @Throws(ReflectiveOperationException::class)
+        fun invoke(
+            method: java.lang.reflect.Method,
+            receiver: Any?,
+            arguments: Array<out Any?>,
+        ): Any?
+    }
+
+    private fun interface BitmapEncoder {
+        @Throws(IOException::class)
+        fun compress(
+            bitmap: android.graphics.Bitmap,
+            format: android.graphics.Bitmap.CompressFormat,
+            quality: Int,
+            output: java.io.OutputStream,
+        ): Boolean
+    }
+
+    class AgentObservation(
+        @JvmField val originalWidth: Int,
+        @JvmField val originalHeight: Int,
+        @JvmField val scaledWidth: Int,
+        @JvmField val scaledHeight: Int,
+        @JvmField val rotation: Int,
+        private val jpegBytes: ByteArray,
+        visualSignature: ByteArray?,
+    ) {
+        private val visualSignature = visualSignature?.clone() ?: ByteArray(0)
+        private val fingerprint = sha256(jpegBytes)
+
+        fun jpegDataUrl(): String =
+            "data:image/jpeg;base64," +
+                android.util.Base64.encodeToString(jpegBytes, android.util.Base64.NO_WRAP)
+
+        fun fingerprint(): String = fingerprint
+
+        fun canCompareVisual(other: AgentObservation?): Boolean =
+            other != null &&
+                visualSignature.isNotEmpty() &&
+                visualSignature.size == other.visualSignature.size
+
+        fun visualDistance(other: AgentObservation?): Double {
+            if (!canCompareVisual(other)) {
+                return -1.0
+            }
+            var total = 0
+            for (index in visualSignature.indices) {
+                total += kotlin.math.abs(
+                    (visualSignature[index].toInt() and 0xff) -
+                        (other!!.visualSignature[index].toInt() and 0xff),
+                )
+            }
+            return total / visualSignature.size.toDouble()
+        }
+
+        fun visualChangedCells(other: AgentObservation?): Int {
+            if (!canCompareVisual(other)) {
+                return 0
+            }
+            var changed = 0
+            for (index in visualSignature.indices) {
+                val delta = kotlin.math.abs(
+                    (visualSignature[index].toInt() and 0xff) -
+                        (other!!.visualSignature[index].toInt() and 0xff),
+                )
+                if (delta >= MATERIAL_VISUAL_CELL_DELTA) {
+                    changed++
+                }
+            }
+            return changed
+        }
+
+        fun visualCellCount(): Int = visualSignature.size
+
+        fun materiallyDifferent(other: AgentObservation?): Boolean =
+            canCompareVisual(other) &&
+                (
+                    visualDistance(other) >= MATERIAL_VISUAL_DISTANCE ||
+                        visualChangedCells(other) >= MATERIAL_VISUAL_CHANGED_CELLS
+                )
+
+        @Throws(JSONException::class)
+        fun summaryJson(): JSONObject {
+            val json = JSONObject()
+            json.put("originalWidth", originalWidth)
+            json.put("originalHeight", originalHeight)
+            json.put("scaledWidth", scaledWidth)
+            json.put("scaledHeight", scaledHeight)
+            json.put("rotation", rotation)
+            json.put("mime", "image/jpeg")
+            json.put("jpegBytes", jpegBytes.size)
+            json.put(
+                "visualSignature",
+                "$VISUAL_SIGNATURE_COLUMNS" + "x" + VISUAL_SIGNATURE_ROWS,
+            )
+            if (fingerprint.isNotEmpty()) {
+                json.put("fingerprint", shortFingerprint(fingerprint))
+            }
+            json.put("stored", false)
+            return json
+        }
+
+        companion object {
+            private val HEX = "0123456789abcdef".toCharArray()
+            private const val MATERIAL_VISUAL_DISTANCE = 14.0
+            private const val MATERIAL_VISUAL_CELL_DELTA = 28
+            private const val MATERIAL_VISUAL_CHANGED_CELLS = 18
+
+            private fun sha256(bytes: ByteArray): String {
+                return try {
+                    val digest =
+                        java.security.MessageDigest.getInstance("SHA-256")
+                            .digest(bytes)
+                    val builder = StringBuilder(digest.size * 2)
+                    for (value in digest) {
+                        builder.append(HEX[(value.toInt() shr 4) and 0x0f])
+                        builder.append(HEX[value.toInt() and 0x0f])
+                    }
+                    builder.toString()
+                } catch (_: java.security.NoSuchAlgorithmException) {
+                    ""
+                }
+            }
+
+            private fun shortFingerprint(value: String): String =
+                if (value.length <= 16) value else value.substring(0, 16)
+        }
+    }
+
+    companion object {
+        const val AGENT_MAX_IMAGE_WIDTH = 720
+        const val AGENT_JPEG_QUALITY = 72
+        private const val VISUAL_SIGNATURE_COLUMNS = 12
+        private const val VISUAL_SIGNATURE_ROWS = 12
+
+        @JvmStatic
+        @Throws(IOException::class)
+        fun captureForAgent(context: Context?): AgentObservation =
+            captureForAgent(context, null)
+
+        @Throws(IOException::class)
+        @android.annotation.SuppressLint("UseKtx") private fun captureForAgent(
+            context: Context?,
+            surfaceControlClass: Class<*>?,
+        ): AgentObservation {
+            val raw = captureBitmap(context, surfaceControlClass)
+                ?: throw IOException("surfacecontrol_screenshot_returned_null")
+            val readable = readableBitmap(raw)
+            val originalWidth = Math.max(1, readable!!.width)
+            val originalHeight = Math.max(1, readable.height)
+            var scaledWidth = originalWidth
+            var scaledHeight = originalHeight
+            var scaled = readable
+            if (originalWidth > AGENT_MAX_IMAGE_WIDTH) {
+                scaledWidth = AGENT_MAX_IMAGE_WIDTH
+                scaledHeight = Math.max(
+                    1,
+                    Math.round(
+                        originalHeight * (AGENT_MAX_IMAGE_WIDTH / originalWidth.toFloat()),
+                    ),
+                )
+                scaled = android.graphics.Bitmap.createScaledBitmap(
+                    readable,
+                    scaledWidth,
+                    scaledHeight,
+                    true,
+                )
+            }
+            val visualSignature = visualSignature(scaled)
+            val bytes = encodeJpeg(scaled)
+            return AgentObservation(
+                originalWidth,
+                originalHeight,
+                scaledWidth,
+                scaledHeight,
+                displayRotation(context),
+                bytes,
+                visualSignature,
+            )
+        }
+
+        @JvmStatic
+        @Throws(IOException::class)
+        fun capturePng(context: Context?): ByteArray = capturePng(context, null)
+
+        @Throws(IOException::class)
+        private fun capturePng(
+            context: Context?,
+            surfaceControlClass: Class<*>?,
+        ): ByteArray {
+            val bitmap = captureBitmap(context, surfaceControlClass)
+                ?: throw IOException("surfacecontrol_screenshot_returned_null")
+            val pngBitmap = readableBitmap(bitmap)
+            return encodePng(pngBitmap!!)
+        }
+
+        @JvmStatic
+        @Throws(IOException::class)
+        fun captureBitmap(context: Context?): android.graphics.Bitmap? =
+            captureBitmap(context, null)
+
+        @Throws(IOException::class)
+        private fun captureBitmap(
+            context: Context?,
+            surfaceControlClass: Class<*>?,
+        ): android.graphics.Bitmap? {
+            try {
+                val size = realDisplaySize(context)
+                val rotation = displayRotation(context)
+                val surfaceControl =
+                    surfaceControlClass ?: Class.forName("android.view.SurfaceControl")
+                return try {
+                    val screenshot = surfaceControl.getDeclaredMethod(
+                        "screenshot",
+                        android.graphics.Rect::class.java,
+                        Int::class.javaPrimitiveType,
+                        Int::class.javaPrimitiveType,
+                        Boolean::class.javaPrimitiveType,
+                        Int::class.javaPrimitiveType,
+                    )
+                    bitmapFromSurfaceResult(
+                        screenshot.invoke(
+                            null,
+                            android.graphics.Rect(),
+                            size.x,
+                            size.y,
+                            false,
+                            rotation,
+                        ),
+                    )
+                } catch (_: NoSuchMethodException) {
+                    val screenshot = surfaceControl.getDeclaredMethod(
+                        "screenshot",
+                        android.graphics.Rect::class.java,
+                        Int::class.javaPrimitiveType,
+                        Int::class.javaPrimitiveType,
+                        Int::class.javaPrimitiveType,
+                    )
+                    bitmapFromSurfaceResult(
+                        screenshot.invoke(
+                            null,
+                            android.graphics.Rect(),
+                            size.x,
+                            size.y,
+                            rotation,
+                        ),
+                    )
+                }
+            } catch (error: ReflectiveOperationException) {
+                throw IOException("surfacecontrol_screenshot_reflection_failed", error)
+            } catch (error: RuntimeException) {
+                throw IOException("surfacecontrol_screenshot_runtime_failed", error)
+            }
+        }
+
+        @JvmStatic
+        @Throws(JSONException::class)
+        fun displayJson(context: Context?): JSONObject {
+            val size = realDisplaySize(context)
+            val json = JSONObject()
+            json.put("width", size.x)
+            json.put("height", size.y)
+            json.put("rotation", displayRotation(context))
+            return json
+        }
+
+        @JvmStatic
+        @Suppress("DEPRECATION")
+        fun realDisplaySize(context: Context?): android.graphics.Point {
+            val size = android.graphics.Point()
+            try {
+                val windowManager =
+                    context?.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager?
+                val display = windowManager?.defaultDisplay
+                display?.getRealSize(size)
+            } catch (_: RuntimeException) {
+            }
+            if (size.x <= 0 || size.y <= 0) {
+                size.x = 1080
+                size.y = 2340
+            }
+            return size
+        }
+
+        @JvmStatic
+        @Suppress("DEPRECATION")
+        fun displayRotation(context: Context?): Int {
+            return try {
+                val windowManager =
+                    context?.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager?
+                windowManager?.defaultDisplay?.rotation ?: 0
+            } catch (_: RuntimeException) {
+                0
+            }
+        }
+
+        private fun readableBitmap(
+            bitmap: android.graphics.Bitmap,
+        ): android.graphics.Bitmap? {
+            return if (bitmap.config == android.graphics.Bitmap.Config.HARDWARE) {
+                bitmap.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+            } else {
+                bitmap
+            }
+        }
+
+        @Throws(IOException::class)
+        private fun bitmapFromSurfaceResult(result: Any?): android.graphics.Bitmap? =
+            bitmapFromSurfaceResult(
+                result,
+                android.graphics.Bitmap::class.java,
+                ClassResolver { className ->
+                    when (className) {
+                        "android.graphics.GraphicBuffer" ->
+                            Class.forName("android.graphics.GraphicBuffer")
+                        "android.graphics.ColorSpace" ->
+                            Class.forName("android.graphics.ColorSpace")
+                        "android.hardware.HardwareBuffer" ->
+                            Class.forName("android.hardware.HardwareBuffer")
+                        else -> Class.forName(className)
+                    }
+                },
+                MethodInvoker { method, receiver, arguments ->
+                    method.invoke(receiver, *arguments)
+                },
+            )
+
+        @Throws(IOException::class)
+        private fun bitmapFromSurfaceResult(
+            result: Any?,
+            bitmapOwner: Class<*>,
+            resolver: ClassResolver,
+            invoker: MethodInvoker,
+        ): android.graphics.Bitmap? {
+            if (result == null) {
+                return null
+            }
+            if (result is android.graphics.Bitmap) {
+                return result
+            }
+            try {
+                val resultClass = result.javaClass
+                val getGraphicBuffer = resultClass.getDeclaredMethod("getGraphicBuffer")
+                val getColorSpace = resultClass.getDeclaredMethod("getColorSpace")
+                val graphicBuffer =
+                    invoker.invoke(getGraphicBuffer, result, emptyArray<Any?>())
+                val colorSpace =
+                    invoker.invoke(getColorSpace, result, emptyArray<Any?>())
+                if (graphicBuffer == null) {
+                    return null
+                }
+                val graphicBufferClass = resolver.resolve("android.graphics.GraphicBuffer")
+                val colorSpaceClass = resolver.resolve("android.graphics.ColorSpace")
+                try {
+                    val wrap = bitmapOwner.getDeclaredMethod(
+                        "wrapHardwareBuffer",
+                        graphicBufferClass,
+                        colorSpaceClass,
+                    )
+                    val bitmap = invoker.invoke(
+                        wrap,
+                        null,
+                        arrayOf(graphicBuffer, colorSpace),
+                    )
+                    if (bitmap is android.graphics.Bitmap) {
+                        return bitmap
+                    }
+                } catch (_: NoSuchMethodException) {
+                    val hardwareBufferClass =
+                        resolver.resolve("android.hardware.HardwareBuffer")
+                    val create = hardwareBufferClass.getDeclaredMethod(
+                        "createFromGraphicBuffer",
+                        graphicBufferClass,
+                    )
+                    val hardwareBuffer = invoker.invoke(
+                        create,
+                        null,
+                        arrayOf(graphicBuffer),
+                    )
+                    val wrap = bitmapOwner.getDeclaredMethod(
+                        "wrapHardwareBuffer",
+                        hardwareBufferClass,
+                        colorSpaceClass,
+                    )
+                    val bitmap = invoker.invoke(
+                        wrap,
+                        null,
+                        arrayOf(hardwareBuffer, colorSpace),
+                    )
+                    if (bitmap is android.graphics.Bitmap) {
+                        return bitmap
+                    }
+                }
+                throw IOException("surfacecontrol_screenshot_unsupported_bitmap_result")
+            } catch (error: ReflectiveOperationException) {
+                throw IOException(
+                    "surfacecontrol_screenshot_buffer_convert_failed class=" +
+                        result.javaClass.name,
+                    error,
+                )
+            }
+        }
+
+        @Throws(IOException::class)
+        private fun encodePng(bitmap: android.graphics.Bitmap): ByteArray =
+            encodePng(
+                bitmap,
+                BitmapEncoder { value, format, quality, output ->
+                    value.compress(format, quality, output)
+                },
+            )
+
+        @Throws(IOException::class)
+        private fun encodePng(
+            bitmap: android.graphics.Bitmap,
+            encoder: BitmapEncoder,
+        ): ByteArray {
+            val output = java.io.ByteArrayOutputStream(1024 * 1024)
+            if (!encoder.compress(
+                    bitmap,
+                    android.graphics.Bitmap.CompressFormat.PNG,
+                    100,
+                    output,
+                )
+            ) {
+                throw IOException("bitmap_png_compress_failed")
+            }
+            val bytes = output.toByteArray()
+            if (!isPng(bytes)) {
+                throw IOException("surfacecontrol_screenshot_not_png size=${bytes.size}")
+            }
+            return bytes
+        }
+
+        @Throws(IOException::class)
+        private fun encodeJpeg(bitmap: android.graphics.Bitmap): ByteArray =
+            encodeJpeg(
+                bitmap,
+                BitmapEncoder { value, format, quality, output ->
+                    value.compress(format, quality, output)
+                },
+            )
+
+        @Throws(IOException::class)
+        private fun encodeJpeg(
+            bitmap: android.graphics.Bitmap,
+            encoder: BitmapEncoder,
+        ): ByteArray {
+            val output = java.io.ByteArrayOutputStream(256 * 1024)
+            if (!encoder.compress(
+                    bitmap,
+                    android.graphics.Bitmap.CompressFormat.JPEG,
+                    AGENT_JPEG_QUALITY,
+                    output,
+                )
+            ) {
+                throw IOException("bitmap_jpeg_compress_failed")
+            }
+            val bytes = output.toByteArray()
+            if (
+                bytes.size < 4 ||
+                bytes[0] != 0xff.toByte() ||
+                bytes[1] != 0xd8.toByte()
+            ) {
+                throw IOException("agent_screenshot_not_jpeg size=${bytes.size}")
+            }
+            return bytes
+        }
+
+        private fun isPng(bytes: ByteArray): Boolean =
+            bytes.size >= 8 &&
+                bytes[0] == 0x89.toByte() &&
+                bytes[1] == 0x50.toByte() &&
+                bytes[2] == 0x4e.toByte() &&
+                bytes[3] == 0x47.toByte() &&
+                bytes[4] == 0x0d.toByte() &&
+                bytes[5] == 0x0a.toByte() &&
+                bytes[6] == 0x1a.toByte() &&
+                bytes[7] == 0x0a.toByte()
+
+        @android.annotation.SuppressLint("UseKtx") private fun visualSignature(bitmap: android.graphics.Bitmap): ByteArray {
+            val signature = ByteArray(VISUAL_SIGNATURE_COLUMNS * VISUAL_SIGNATURE_ROWS)
+            val width = Math.max(1, bitmap.width)
+            val height = Math.max(1, bitmap.height)
+            var index = 0
+            for (row in 0 until VISUAL_SIGNATURE_ROWS) {
+                val y = Math.min(
+                    height - 1,
+                    Math.max(
+                        0,
+                        Math.round(
+                            ((row + 0.5f) / VISUAL_SIGNATURE_ROWS) * (height - 1),
+                        ),
+                    ),
+                )
+                for (column in 0 until VISUAL_SIGNATURE_COLUMNS) {
+                    val x = Math.min(
+                        width - 1,
+                        Math.max(
+                            0,
+                            Math.round(
+                                ((column + 0.5f) / VISUAL_SIGNATURE_COLUMNS) *
+                                    (width - 1),
+                            ),
+                        ),
+                    )
+                    val pixel = bitmap.getPixel(x, y)
+                    val red = (pixel shr 16) and 0xff
+                    val green = (pixel shr 8) and 0xff
+                    val blue = pixel and 0xff
+                    signature[index++] =
+                        ((red * 30 + green * 59 + blue * 11) / 100).toByte()
+                }
+            }
+            return signature
+        }
+    }
+}
