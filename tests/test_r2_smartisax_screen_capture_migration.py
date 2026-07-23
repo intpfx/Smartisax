@@ -34,13 +34,13 @@ class SmartisaxScreenCaptureMigrationTest(unittest.TestCase):
         self.assertFalse(TARGET_JAVA.exists(), f"deleted Java owner still present: {TARGET_JAVA}")
         self.assertFalse(TARGET_KOTLIN.exists(), f"standalone Kotlin owner is forbidden: {TARGET_KOTLIN}")
         self.assertTrue(PROVIDER_KOTLIN.is_file(), f"co-located Kotlin container missing: {PROVIDER_KOTLIN}")
-        self.assertEqual(8, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.java"))))
+        self.assertEqual(7, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.java"))))
         self.assertEqual(
-            6706,
+            6125,
             sum(len(path.read_text("utf-8").splitlines())
                 for path in (ROOT / "apps/SmartisaxShell/src").rglob("*.java")),
         )
-        self.assertEqual(25, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.kt"))))
+        self.assertEqual(26, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.kt"))))
         for path, expected in FROZEN.items():
             self.assertEqual(expected, sha256(path), path)
 

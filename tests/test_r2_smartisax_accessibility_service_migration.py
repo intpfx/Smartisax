@@ -28,9 +28,19 @@ LEGACY_TEST_NAMES = {
     "traversalBoundsUsefulRulesAndNoWindowRecycleContractStayExact",
     "eventInterruptAndJsonPutFailureBoundariesStayNoOp",
 }
+SEAM_TEST_NAMES = {
+    "seamLifecyclePublishesIdentityBeforeInfoAndClearsByIdentity",
+    "seamSettingsColonWritesSwallowExceptionButPropagateError",
+    "seamTreeCombinesActiveAndWindowRootsIncludingDuplicates",
+    "seamTraversalIncludesDepthEightCapsAt120AndRecyclesAcquisitions",
+    "seamWindowNullAndRuntimeErrorsKeepExactJson",
+    "seamFindReturnsCopyAndRecyclesSearchOwnership",
+    "seamClickClimbsAncestorAndRecyclesEveryOwnedNode",
+    "seamClickFailureEnvelopesAndWindowSearchErrorsStayExact",
+    "seamTargetSummaryCountsSamplesOrdersAndOmitsBounds",
+    "seamNodeWindowHashTrimAndErrorJsonStayExact",
+}
 FROZEN = {
-    SRC / "SmartisaxAccessibilityService.java":
-        "07874a2b61b84fc3764964d8eda51aad0b34dcac0f4b5e39bad42e9b8f24cd1d",
     SRC / "SmartisaxAgentRuntime.java":
         "9cb61ab450ddf463d856d376f85cd51712066ab98a459a185a67d205d48e208f",
     ROOT / "apps/SmartisaxShell/AndroidManifest.xml":
@@ -61,56 +71,65 @@ def python_test_count():
 
 
 class SmartisaxAccessibilityServiceMigrationTest(unittest.TestCase):
-    def test_legacy_fixture_names_owner_and_frozen_neighbors_are_exact(self):
-        self.assertTrue(TARGET_JAVA.is_file())
-        self.assertFalse(TARGET_KOTLIN.exists())
+    def test_kotlin_owner_fixture_and_publication_contract_are_exact(self):
+        self.assertFalse(
+            TARGET_JAVA.exists(), f"deleted Java owner still present: {TARGET_JAVA}"
+        )
+        self.assertTrue(TARGET_KOTLIN.is_file())
         self.assertTrue(COMPAT.is_file())
         methods = set(re.findall(
             r"@Test\s+public void\s+(\w+)\s*\(", COMPAT.read_text("utf-8")
         ))
-        self.assertEqual(LEGACY_TEST_NAMES, methods)
-        self.assertEqual(12, len(methods))
-        for path, expected in FROZEN.items():
-            self.assertEqual(expected, sha256(path), path)
+        self.assertEqual(LEGACY_TEST_NAMES | SEAM_TEST_NAMES, methods)
+        self.assertEqual(22, len(methods))
+        target = TARGET_KOTLIN.read_text("utf-8")
+        self.assertEqual(4, target.count("@JvmStatic"))
+        self.assertNotIn("@Throws", target)
+        for token in (
+            "class SmartisaxAccessibilityService : AccessibilityService()",
+            "@Volatile",
+            "private var activeService: SmartisaxAccessibilityService? = null",
+            "private interface Runtime",
+            "private interface ServiceHandle",
+            "private interface WindowHandle",
+            "private interface NodeHandle",
+            "private interface LifecycleRuntime",
+            "private object AndroidRuntime : Runtime",
+            "private object AndroidLifecycleRuntime : LifecycleRuntime",
+            "private fun adaptWindows(",
+            "windows?.mapNotNull",
+            "trim { it <= ' ' }",
+            "MAX_NODES = 120",
+            "MAX_DEPTH = 8",
+            "android_accessibility_active_plus_windows",
+            "accessibility_service_not_connected",
+            "accessibility_node_not_found",
+            "accessibility_node_not_clickable",
+            "accessibility_click_rejected",
+        ):
+            self.assertIn(token, target)
 
-    def test_legacy_counts_and_repository_totals_are_exact(self):
+    def test_final_counts_and_repository_totals_are_exact(self):
         production = ROOT / "apps/SmartisaxShell/src"
-        self.assertEqual(8, len(list(production.rglob("*.java"))))
+        self.assertEqual(7, len(list(production.rglob("*.java"))))
         self.assertEqual(
-            6706,
+            6125,
             sum(len(path.read_text("utf-8").splitlines())
                 for path in production.rglob("*.java")),
         )
-        self.assertEqual(25, len(list(production.rglob("*.kt"))))
+        self.assertEqual(26, len(list(production.rglob("*.kt"))))
         self.assertEqual(49, python_test_count())
-        self.assertEqual(31, len(list(
+        files = list(
             (ROOT / "apps/SmartisaxShell/build/test-results/testDebugUnitTest")
             .glob("TEST-*.xml")
-        )))
-
-    def test_manifest_xml_runtime_lint_and_plan_contract_are_frozen(self):
-        manifest = (ROOT / "apps/SmartisaxShell/AndroidManifest.xml").read_text("utf-8")
-        config = (
-            ROOT / "apps/SmartisaxShell/res/xml/smartisax_accessibility_service.xml"
-        ).read_text("utf-8")
-        runtime = (SRC / "SmartisaxAgentRuntime.java").read_text("utf-8")
-        self.assertIn('android:name=".SmartisaxAccessibilityService"', manifest)
-        self.assertIn(
-            'android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"',
-            manifest,
         )
-        self.assertIn("android.accessibilityservice.AccessibilityService", manifest)
-        for token in (
-            'android:accessibilityEventTypes="typeWindowStateChanged|'
-            'typeWindowContentChanged|typeWindowsChanged"',
-            'android:accessibilityFeedbackType="feedbackGeneric"',
-            'android:accessibilityFlags="flagReportViewIds|'
-            'flagRetrieveInteractiveWindows|flagIncludeNotImportantViews"',
-            'android:notificationTimeout="80"',
-            'android:canRetrieveWindowContent="true"',
-            'android:canPerformGestures="false"',
-        ):
-            self.assertIn(token, config)
+        self.assertEqual(31, len(files))
+
+    def test_kotlin_abi_runtime_manifest_xml_lint_and_frozen_files_are_exact(self):
+        self.assertTrue(TARGET_KOTLIN.is_file())
+        for path, expected in FROZEN.items():
+            self.assertEqual(expected, sha256(path), path)
+        runtime = (SRC / "SmartisaxAgentRuntime.java").read_text("utf-8")
         self.assertEqual(
             1, runtime.count("SmartisaxAccessibilityService.treeJson(context)")
         )
@@ -125,9 +144,26 @@ class SmartisaxAccessibilityServiceMigrationTest(unittest.TestCase):
         )
         self.assertEqual(60, len(ET.parse(BASELINE).getroot().findall("issue")))
         self.assertNotIn("SmartisaxAccessibilityService", BASELINE.read_text("utf-8"))
-        plan = PLAN.read_text("utf-8")
-        self.assertEqual(1, len(re.findall(r"^## Task 1:", plan, re.M)))
-        self.assertEqual(1, len(re.findall(r"^## Task 2:", plan, re.M)))
+        manifest = (ROOT / "apps/SmartisaxShell/AndroidManifest.xml").read_text("utf-8")
+        config = (
+            ROOT / "apps/SmartisaxShell/res/xml/smartisax_accessibility_service.xml"
+        ).read_text("utf-8")
+        self.assertIn('android:name=".SmartisaxAccessibilityService"', manifest)
+        self.assertIn(
+            'android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"',
+            manifest,
+        )
+        for token in (
+            'android:accessibilityEventTypes="typeWindowStateChanged|'
+            'typeWindowContentChanged|typeWindowsChanged"',
+            'android:accessibilityFeedbackType="feedbackGeneric"',
+            'android:accessibilityFlags="flagReportViewIds|'
+            'flagRetrieveInteractiveWindows|flagIncludeNotImportantViews"',
+            'android:notificationTimeout="80"',
+            'android:canRetrieveWindowContent="true"',
+            'android:canPerformGestures="false"',
+        ):
+            self.assertIn(token, config)
 
 
 if __name__ == "__main__":

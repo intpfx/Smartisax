@@ -16,7 +16,7 @@ PLAN = ROOT / "docs/superpowers/plans/2026-07-23-smartisax-kotlin-one-step.md"
 FROZEN = {
     SRC / "SmartisaxAgentRuntime.java": "9cb61ab450ddf463d856d376f85cd51712066ab98a459a185a67d205d48e208f",
     SRC / "SmartisaxInputController.kt": "0c51a676a5a4806913c45ab59ba91c76a971d69e67d3c271f4647e73134ccfe2",
-    SRC / "SmartisaxAccessibilityService.java": "07874a2b61b84fc3764964d8eda51aad0b34dcac0f4b5e39bad42e9b8f24cd1d",
+    SRC / "SmartisaxAccessibilityService.kt": "de76a45235882874d7d7e84d8b48f32c2a6946ba932ecadd31487515323520e1",
     SRC / "SmartisaxAgentProvider.kt": "c8b035a7187458378310674c6736ffd72daaeef5d8e5ab36ade702e19af0d09a",
     SRC / "DevicePortalService.java": "7fd2bcc982e408759d97119b079521e2986d6fef32bbf81e66356d8dfaa863a3",
     SRC / "SmartisaxProjectionCapture.java": "cd9111d2cbbe92504925dbd195bfa1eb39a866d1b42bb1311d11b6fc8f40417e",
@@ -68,12 +68,12 @@ class SmartisaxOneStepControllerMigrationTest(unittest.TestCase):
         ))
         self.assertEqual(LEGACY_TEST_NAMES | SEAM_TEST_NAMES, methods)
         self.assertEqual(22, len(methods))
-        self.assertEqual(8, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.java"))))
-        self.assertEqual(6706, sum(
+        self.assertEqual(7, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.java"))))
+        self.assertEqual(6125, sum(
             len(path.read_text("utf-8").splitlines())
             for path in (ROOT / "apps/SmartisaxShell/src").rglob("*.java")
         ))
-        self.assertEqual(25, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.kt"))))
+        self.assertEqual(26, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.kt"))))
 
     def test_runtime_input_and_ten_neighbors_are_frozen(self):
         for path, expected in FROZEN.items():

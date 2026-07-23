@@ -248,9 +248,9 @@ class SmartisaxInputControllerMigrationTest(unittest.TestCase):
         messages = "\n".join(controller_issues)
         self.assertIn("Reflective access to getInstance", messages)
         self.assertIn("Reflective access to injectInputEvent", messages)
-        self.assertEqual(8, len(list(SOURCE.rglob("*.java"))))
-        self.assertEqual(25, len(list(SOURCE.rglob("*.kt"))))
-        self.assertEqual(6706, sum(len(path.read_text("utf-8").splitlines()) for path in SOURCE.rglob("*.java")))
+        self.assertEqual(7, len(list(SOURCE.rglob("*.java"))))
+        self.assertEqual(26, len(list(SOURCE.rglob("*.kt"))))
+        self.assertEqual(6125, sum(len(path.read_text("utf-8").splitlines()) for path in SOURCE.rglob("*.java")))
 
 
 if __name__ == "__main__":

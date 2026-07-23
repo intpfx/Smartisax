@@ -2197,7 +2197,12 @@ def main() -> None:
     one_step_path = exactly_one_source(SRC, "SmartisaxOneStepController")
     require(one_step_path.suffix == ".kt", "Kotlin SmartisaxOneStepController owner")
     one_step = one_step_path.read_text(encoding="utf-8")
-    accessibility = (SRC / "SmartisaxAccessibilityService.java").read_text(encoding="utf-8")
+    accessibility_path = exactly_one_source(SRC, "SmartisaxAccessibilityService")
+    require(
+        accessibility_path.suffix == ".kt",
+        "Kotlin SmartisaxAccessibilityService owner",
+    )
+    accessibility = accessibility_path.read_text(encoding="utf-8")
     input_controller_path = exactly_one_source(SRC, "SmartisaxInputController")
     require(input_controller_path.suffix == ".kt", "Kotlin SmartisaxInputController owner")
     input_controller = input_controller_path.read_text(encoding="utf-8")
@@ -2257,11 +2262,20 @@ def main() -> None:
     require("accessibilityTree" in runtime and "accessibilityTree" in providers, "accessibility tree step prompt")
     require("android.accessibilityservice.AccessibilityService" in (ROOT / "apps" / "SmartisaxShell" / "AndroidManifest.xml").read_text(encoding="utf-8"), "accessibility service manifest")
     require("canRetrieveWindowContent" in (ROOT / "apps" / "SmartisaxShell" / "res" / "xml" / "smartisax_accessibility_service.xml").read_text(encoding="utf-8"), "accessibility service config")
-    require("AccessibilityNodeInfo.ACTION_CLICK" in accessibility, "accessibility click execution")
-    require("ENABLED_ACCESSIBILITY_SERVICES" in accessibility, "accessibility auto-enable attempt")
+    require(
+        "AccessibilityNodeInfo.ACTION_CLICK" in accessibility,
+        "accessibility click execution",
+    )
+    require(
+        "Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES" in accessibility,
+        "accessibility auto-enable attempt",
+    )
     require("MAX_NODES = 120" in accessibility, "accessibility compact tree bound")
-    require("FLAG_RETRIEVE_INTERACTIVE_WINDOWS" in accessibility, "interactive window retrieval flag")
-    require("getWindows()" in accessibility, "accessibility getWindows collection")
+    require(
+        "AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS" in accessibility,
+        "interactive window retrieval flag",
+    )
+    require("service.windows" in accessibility, "accessibility getWindows collection")
     require("android_accessibility_active_plus_windows" in accessibility, "active plus windows tree source marker")
     require("windowCount" in accessibility and "rootCount" in accessibility, "accessibility window/root summary")
     require("IWINDOW_MANAGER_REQUEST_ZOOM = 2001" in one_step, "One Step WindowManager transact code")
