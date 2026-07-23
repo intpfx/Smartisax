@@ -84,7 +84,7 @@ STATUS_KEYS = [
     "region",
     "color",
 ]
-EXPECT_KOTLIN = False
+EXPECT_KOTLIN = True
 
 
 def sha256(path: pathlib.Path) -> str:

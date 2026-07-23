@@ -367,6 +367,141 @@ public final class SmartisaxTouchMarkerCompatibilityTest {
         Shadows.shadowOf(Looper.getMainLooper()).idle();
     }
 
+    @Test
+    public void privateMainDispatcherDefersThenAppliesShowState() throws Exception {
+        SmartisaxTouchMarker.MarkerView marker =
+                new SmartisaxTouchMarker.MarkerView(RuntimeEnvironment.getApplication());
+        Class<?> mainType = privateOuterType("MainDispatcher");
+        Class<?> hideType = privateOuterType("HideDispatcher");
+        final Runnable[] queued = new Runnable[1];
+        Object main = Proxy.newProxyInstance(
+                OWNER.getClassLoader(),
+                new Class<?>[] {mainType},
+                (proxy, method, arguments) -> {
+                    queued[0] = (Runnable) arguments[0];
+                    return null;
+                });
+        Object hide = Proxy.newProxyInstance(
+                OWNER.getClassLoader(),
+                new Class<?>[] {hideType},
+                (proxy, method, arguments) -> null);
+
+        invokeMarkerHidden(
+                marker,
+                "show",
+                new Class<?>[] {
+                        long.class, int.class, String.class, long.class, int.class, int.class,
+                        long.class, mainType, hideType
+                },
+                9L, Color.CYAN, null, 123456L, 17, 23, 400L, main, hide);
+        assertNotNull(queued[0]);
+        assertFalse(booleanField(marker, "active"));
+
+        queued[0].run();
+        assertTrue(booleanField(marker, "active"));
+        assertEquals(9L, longField(marker, "activeGeneration"));
+        assertEquals("", stringField(marker, "activeType"));
+        assertEquals(17, intField(marker, "inputX"));
+        assertEquals(23, intField(marker, "inputY"));
+        assertEquals(1600L, longField(marker, "visibleUntilElapsedMs"));
+    }
+
+    @Test
+    public void privateHideDispatcherCancelsThenSchedulesExactDeadline() throws Exception {
+        SmartisaxTouchMarker.MarkerView marker =
+                new SmartisaxTouchMarker.MarkerView(RuntimeEnvironment.getApplication());
+        Class<?> mainType = privateOuterType("MainDispatcher");
+        Class<?> hideType = privateOuterType("HideDispatcher");
+        ArrayList<String> calls = new ArrayList<>();
+        final Runnable[] scheduled = new Runnable[1];
+        Object main = Proxy.newProxyInstance(
+                OWNER.getClassLoader(),
+                new Class<?>[] {mainType},
+                (proxy, method, arguments) -> {
+                    ((Runnable) arguments[0]).run();
+                    return null;
+                });
+        Object hide = Proxy.newProxyInstance(
+                OWNER.getClassLoader(),
+                new Class<?>[] {hideType},
+                (proxy, method, arguments) -> {
+                    if ("cancel".equals(method.getName())) {
+                        calls.add("cancel");
+                    } else if ("schedule".equals(method.getName())) {
+                        calls.add("schedule:" + arguments[1]);
+                        scheduled[0] = (Runnable) arguments[0];
+                    }
+                    return null;
+                });
+
+        invokeMarkerHidden(
+                marker,
+                "show",
+                new Class<?>[] {
+                        long.class, int.class, String.class, long.class, int.class, int.class,
+                        long.class, mainType, hideType
+                },
+                4L, Color.MAGENTA, "move", 8L, 3, 5, 700L, main, hide);
+        assertEquals(Arrays.asList("cancel", "schedule:1200"), calls);
+        assertSame(objectField(marker, "hide"), scheduled[0]);
+        assertTrue(booleanField(marker, "active"));
+        scheduled[0].run();
+        assertFalse(booleanField(marker, "active"));
+    }
+
+    @Test
+    public void privateDrawDispatcherOrdersTelemetryUrgentBurstAndGuardsGeneration()
+            throws Exception {
+        SmartisaxTouchMarker.MarkerView marker =
+                new SmartisaxTouchMarker.MarkerView(RuntimeEnvironment.getApplication());
+        Class<?> boostType = privateOuterType("DrawBoostDispatcher");
+        ArrayList<String> calls = new ArrayList<>();
+        Object boost = Proxy.newProxyInstance(
+                OWNER.getClassLoader(),
+                new Class<?>[] {boostType},
+                (proxy, method, arguments) -> {
+                    if ("remember".equals(method.getName())) {
+                        calls.add(
+                                "remember:" + arguments[0] + ":" + arguments[1] + ":"
+                                        + arguments[3]);
+                    } else if ("urgent".equals(method.getName())) {
+                        calls.add("urgent:" + arguments[0]);
+                    } else if ("burst".equals(method.getName())) {
+                        calls.add("burst:" + arguments[0] + ":" + arguments[1]);
+                    }
+                    return null;
+                });
+        setField(marker, "activeGeneration", 41L);
+        invokeMarkerHidden(
+                marker,
+                "armDrawSyncedBoost",
+                new Class<?>[] {long.class, long.class, boostType},
+                41L,
+                900L,
+                boost);
+        ViewTreeObserver.OnDrawListener listener =
+                (ViewTreeObserver.OnDrawListener) objectField(marker, "drawBoostListener");
+        listener.onDraw();
+        assertEquals(3, calls.size());
+        assertTrue(calls.get(0).startsWith("remember:41:900:4"));
+        assertEquals("urgent:touch-marker-drawn-urgent", calls.get(1));
+        assertEquals("burst:touch-marker-drawn-burst-presentation-tail:4", calls.get(2));
+        listener.onDraw();
+        assertEquals(3, calls.size());
+
+        setField(marker, "activeGeneration", 43L);
+        invokeMarkerHidden(
+                marker,
+                "armDrawSyncedBoost",
+                new Class<?>[] {long.class, long.class, boostType},
+                42L,
+                901L,
+                boost);
+        ((ViewTreeObserver.OnDrawListener) objectField(marker, "drawBoostListener")).onDraw();
+        assertEquals(3, calls.size());
+        invokeMarkerHidden(marker, "removeDrawBoostListener", new Class<?>[] {});
+    }
+
     private static FrameLayout attachRoot() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         FrameLayout root = new FrameLayout(activity);
