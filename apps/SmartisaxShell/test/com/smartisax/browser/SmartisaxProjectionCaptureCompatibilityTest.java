@@ -367,5 +367,597 @@ public final class SmartisaxProjectionCaptureCompatibilityTest {
         return result;
     }
 
-    // Task 2 appends exactly ten @Test methods and their private reflection fixture here.
+    private static final String COMPANION_BINARY =
+            "com.smartisax.browser.SmartisaxProjectionCapture$Companion";
+    private static final String BINDER_RUNTIME_BINARY =
+            "com.smartisax.browser.SmartisaxProjectionCapture$BinderRuntime";
+    private static final String PARCEL_PORT_BINARY =
+            "com.smartisax.browser.SmartisaxProjectionCapture$ParcelPort";
+    private static final String INTENT_RUNTIME_BINARY =
+            "com.smartisax.browser.SmartisaxProjectionCapture$IntentRuntime";
+    private static final String PROBE_RUNTIME_BINARY =
+            "com.smartisax.browser.SmartisaxProjectionCapture$ProbeRuntime";
+    private static final String CLASS_RESOLVER_BINARY =
+            "com.smartisax.browser.SmartisaxProjectionCapture$ClassResolver";
+
+    @Test
+    public void permissionTransactionKeepsPayloadReplyAndRecycleOrder() throws Exception {
+        List<String> events = new ArrayList<>();
+        Object data = parcelPort("data", events, 0, null, null);
+        Object reply = parcelPort("reply", events, 1, null, null);
+        Object runtime = binderRuntime(new Binder(), data, reply, true, events);
+
+        assertEquals(
+                true,
+                invokeCompanion(
+                        "hasProjectionPermission",
+                        new Class<?>[] {Context.class, seam(BINDER_RUNTIME_BINARY)},
+                        CONTEXT,
+                        runtime));
+        assertEquals(
+                Arrays.asList(
+                        "service:media_projection",
+                        "obtain:data",
+                        "obtain:reply",
+                        "data.token:android.media.projection.IMediaProjectionManager",
+                        "data.int:10042",
+                        "data.string:com.smartisax.browser",
+                        "transact:1:0",
+                        "reply.readException",
+                        "reply.readInt",
+                        "reply.recycle",
+                        "data.recycle"),
+                events);
+    }
+
+    @Test
+    public void permissionFalseTransactKeepsExactErrorAndRecycleOrder() throws Exception {
+        List<String> events = new ArrayList<>();
+        Object runtime = binderRuntime(
+                new Binder(),
+                parcelPort("data", events, 0, null, null),
+                parcelPort("reply", events, 0, null, null),
+                false,
+                events);
+
+        IOException error = assertThrows(
+                IOException.class,
+                () -> invokeCompanion(
+                        "hasProjectionPermission",
+                        new Class<?>[] {Context.class, seam(BINDER_RUNTIME_BINARY)},
+                        CONTEXT,
+                        runtime));
+        assertEquals("media_projection_transact_1_returned_false", error.getMessage());
+        assertEquals("transact:1:0", events.get(6));
+        assertEquals(
+                Arrays.asList("reply.recycle", "data.recycle"),
+                events.subList(events.size() - 2, events.size()));
+        assertFalse(events.contains("reply.readException"));
+    }
+
+    @Test
+    public void createTransactionKeepsTypePermanentReplyAndRecycleOrder() throws Exception {
+        List<String> events = new ArrayList<>();
+        Binder token = new Binder();
+        Object runtime = binderRuntime(
+                new Binder(),
+                parcelPort("data", events, 0, null, null),
+                parcelPort("reply", events, 0, token, null),
+                true,
+                events);
+
+        assertSame(
+                token,
+                invokeCompanion(
+                        "createProjectionToken",
+                        new Class<?>[] {Context.class, seam(BINDER_RUNTIME_BINARY)},
+                        CONTEXT,
+                        runtime));
+        assertEquals(
+                Arrays.asList(
+                        "service:media_projection",
+                        "obtain:data",
+                        "obtain:reply",
+                        "data.token:android.media.projection.IMediaProjectionManager",
+                        "data.int:10042",
+                        "data.string:com.smartisax.browser",
+                        "data.int:0",
+                        "data.int:1",
+                        "transact:2:0",
+                        "reply.readException",
+                        "reply.readBinder",
+                        "reply.recycle",
+                        "data.recycle"),
+                events);
+    }
+
+    @Test
+    public void createNullBinderErrorsOnlyAfterBothParcelsRecycle() throws Exception {
+        List<String> events = new ArrayList<>();
+        Object runtime = binderRuntime(
+                new Binder(),
+                parcelPort("data", events, 0, null, null),
+                parcelPort("reply", events, 0, null, null),
+                true,
+                events);
+
+        IOException error = assertThrows(
+                IOException.class,
+                () -> invokeCompanion(
+                        "createProjectionToken",
+                        new Class<?>[] {Context.class, seam(BINDER_RUNTIME_BINARY)},
+                        CONTEXT,
+                        runtime));
+        assertEquals("createProjection_returned_null", error.getMessage());
+        assertEquals(
+                Arrays.asList("reply.readBinder", "reply.recycle", "data.recycle"),
+                events.subList(events.size() - 3, events.size()));
+    }
+
+    @Test
+    public void replyExceptionRecyclesPermissionAndCreateParcels() throws Exception {
+        for (int code : new int[] {1, 2}) {
+            List<String> events = new ArrayList<>();
+            Object runtime = binderRuntime(
+                    new Binder(),
+                    parcelPort("data", events, 0, null, null),
+                    parcelPort(
+                            "reply",
+                            events,
+                            0,
+                            new Binder(),
+                            new SecurityException("denied-" + code)),
+                    true,
+                    events);
+            String method = code == 1 ? "hasProjectionPermission" : "createProjectionToken";
+            SecurityException error = assertThrows(
+                    SecurityException.class,
+                    () -> invokeCompanion(
+                            method,
+                            new Class<?>[] {Context.class, seam(BINDER_RUNTIME_BINARY)},
+                            CONTEXT,
+                            runtime));
+            assertEquals("denied-" + code, error.getMessage());
+            assertEquals("transact:" + code + ":0", events.get(code == 1 ? 6 : 8));
+            assertEquals(
+                    Arrays.asList("reply.readException", "reply.recycle", "data.recycle"),
+                    events.subList(events.size() - 3, events.size()));
+            assertFalse(events.contains("reply.readInt"));
+            assertFalse(events.contains("reply.readBinder"));
+        }
+    }
+
+    @Test
+    public void serviceLookupRejectsNullAndNonBinderWithExactNameAndError() throws Exception {
+        for (Object service : new Object[] {null, new Object()}) {
+            List<String> events = new ArrayList<>();
+            Object runtime = binderRuntime(
+                    service,
+                    parcelPort("data", events, 0, null, null),
+                    parcelPort("reply", events, 0, null, null),
+                    true,
+                    events);
+            IOException error = assertThrows(
+                    IOException.class,
+                    () -> invokeCompanion(
+                            "hasProjectionPermission",
+                            new Class<?>[] {Context.class, seam(BINDER_RUNTIME_BINARY)},
+                            CONTEXT,
+                            runtime));
+            assertEquals("media_projection_service_binder_unavailable", error.getMessage());
+            assertEquals(Arrays.asList("service:media_projection"), events);
+        }
+    }
+
+    @Test
+    public void intentBridgeKeepsExtraResultServiceAndSwallowedFailures() throws Exception {
+        Binder token = new Binder();
+        List<String> events = new ArrayList<>();
+        android.content.Intent[] captured = new android.content.Intent[1];
+        Object runtime = intentRuntime(events, captured, null, null);
+
+        assertNull(invokeCompanion(
+                "mediaProjectionFromIntent",
+                new Class<?>[] {
+                        Context.class, Object.class, seam(INTENT_RUNTIME_BINARY)
+                },
+                CONTEXT,
+                token,
+                runtime));
+        assertEquals(
+                token,
+                captured[0]
+                        .getExtras()
+                        .getBinder("android.media.projection.extra.EXTRA_MEDIA_PROJECTION"));
+        assertEquals(
+                Arrays.asList(
+                        "manager:media_projection",
+                        "projection:" + Activity.RESULT_OK),
+                events);
+
+        events.clear();
+        assertNull(invokeCompanion(
+                "mediaProjectionFromIntent",
+                new Class<?>[] {
+                        Context.class, Object.class, seam(INTENT_RUNTIME_BINARY)
+                },
+                CONTEXT,
+                new Object(),
+                runtime));
+        assertTrue(events.isEmpty());
+
+        Object throwing = intentRuntime(
+                events,
+                captured,
+                null,
+                new IllegalStateException("intent-failed"));
+        assertNull(invokeCompanion(
+                "mediaProjectionFromIntent",
+                new Class<?>[] {
+                        Context.class, Object.class, seam(INTENT_RUNTIME_BINARY)
+                },
+                null,
+                token,
+                throwing));
+    }
+
+    @Test
+    public void publicCreateSeamKeepsNullIoAndWrappedThrowableBoundaries() throws Exception {
+        List<String> events = new ArrayList<>();
+        Object binderRuntime = binderRuntime(
+                new Binder(),
+                parcelPort("data", events, 0, null, null),
+                parcelPort("reply", events, 0, new Binder(), null),
+                true,
+                events);
+        Object nullIntent = intentRuntime(
+                new ArrayList<>(), new android.content.Intent[1], null, null);
+        IOException nullError = assertThrows(
+                IOException.class,
+                () -> invokeCompanion(
+                        "createMediaProjection",
+                        new Class<?>[] {
+                                Context.class,
+                                seam(BINDER_RUNTIME_BINARY),
+                                seam(INTENT_RUNTIME_BINARY)
+                        },
+                        CONTEXT,
+                        binderRuntime,
+                        nullIntent));
+        assertEquals("media_projection_intent_returned_null", nullError.getMessage());
+
+        Object falseRuntime = binderRuntime(
+                new Binder(),
+                parcelPort("data", new ArrayList<>(), 0, null, null),
+                parcelPort("reply", new ArrayList<>(), 0, null, null),
+                false,
+                new ArrayList<>());
+        IOException io = assertThrows(
+                IOException.class,
+                () -> invokeCompanion(
+                        "createMediaProjection",
+                        new Class<?>[] {
+                                Context.class,
+                                seam(BINDER_RUNTIME_BINARY),
+                                seam(INTENT_RUNTIME_BINARY)
+                        },
+                        CONTEXT,
+                        falseRuntime,
+                        nullIntent));
+        assertEquals("media_projection_transact_2_returned_false", io.getMessage());
+
+        Object exploding = seamProxy(BINDER_RUNTIME_BINARY, (proxy, method, args) -> {
+            if ("service".equals(method.getName())) {
+                throw new IllegalStateException("service-boom");
+            }
+            return defaultValue(method.getReturnType());
+        });
+        IOException wrapped = assertThrows(
+                IOException.class,
+                () -> invokeCompanion(
+                        "createMediaProjection",
+                        new Class<?>[] {
+                                Context.class,
+                                seam(BINDER_RUNTIME_BINARY),
+                                seam(INTENT_RUNTIME_BINARY)
+                        },
+                        CONTEXT,
+                        exploding,
+                        nullIntent));
+        assertEquals("create_media_projection_failed", wrapped.getMessage());
+        assertEquals("service-boom", wrapped.getCause().getMessage());
+    }
+
+    @Test
+    public void probeSeamKeepsOrderIndependentFailuresAndStopPolicy() throws Exception {
+        Object resolver = seamProxy(CLASS_RESOLVER_BINARY, (proxy, method, args) -> String.class);
+        int[] stops = {0};
+        Object success = probeRuntime(true, new Object(), stops, true, null, null);
+        JSONObject json = (JSONObject) invokeCompanion(
+                "probe",
+                new Class<?>[] {
+                        Context.class,
+                        Point.class,
+                        seam(PROBE_RUNTIME_BINARY),
+                        seam(CLASS_RESOLVER_BINARY)
+                },
+                CONTEXT,
+                new Point(1080, 2340),
+                success,
+                resolver);
+        assertEquals(
+                Arrays.asList(
+                        "ok", "backend", "goal", "source", "copyPath", "tokenRoute",
+                        "display", "classes", "permission", "createProjection",
+                        "mediaProjectionClass"),
+                keys(json));
+        assertEquals(
+                Arrays.asList(
+                        "hasProjectionPermission", "binderCreateProjection", "route"),
+                keys(json.getJSONObject("permission")));
+        assertEquals(1, stops[0]);
+
+        Object permissionFailure = probeRuntime(
+                false,
+                new Object(),
+                new int[1],
+                false,
+                new SecurityException("permission"),
+                null);
+        JSONObject permissionJson = (JSONObject) invokeCompanion(
+                "probe",
+                new Class<?>[] {
+                        Context.class,
+                        Point.class,
+                        seam(PROBE_RUNTIME_BINARY),
+                        seam(CLASS_RESOLVER_BINARY)
+                },
+                CONTEXT,
+                null,
+                permissionFailure,
+                resolver);
+        assertEquals("failed", permissionJson.getJSONObject("permission")
+                .getString("binderCreateProjection"));
+        assertEquals("ok", permissionJson.getString("createProjection"));
+
+        Object creationFailure = probeRuntime(
+                true,
+                null,
+                new int[1],
+                false,
+                null,
+                new IOException("creation"));
+        JSONObject creationJson = (JSONObject) invokeCompanion(
+                "probe",
+                new Class<?>[] {
+                        Context.class,
+                        Point.class,
+                        seam(PROBE_RUNTIME_BINARY),
+                        seam(CLASS_RESOLVER_BINARY)
+                },
+                CONTEXT,
+                null,
+                creationFailure,
+                resolver);
+        assertTrue(creationJson.getJSONObject("permission")
+                .getBoolean("hasProjectionPermission"));
+        assertEquals("failed", creationJson.getString("createProjection"));
+        assertTrue(creationJson.getString("createProjectionError").contains("creation"));
+    }
+
+    @Test
+    public void classDisplayAndFloatRoundSeamsKeepExactOrderingAndFailures() throws Exception {
+        Object resolver = seamProxy(CLASS_RESOLVER_BINARY, (proxy, method, args) -> {
+            String name = (String) args[0];
+            if (name.equals("android.os.ServiceManager")
+                    || name.equals("org.webrtc.SurfaceTextureHelper")) {
+                throw new ClassNotFoundException(name);
+            }
+            return String.class;
+        });
+        JSONObject classes = (JSONObject) invokeCompanion(
+                "classesJson",
+                new Class<?>[] {seam(CLASS_RESOLVER_BINARY)},
+                resolver);
+        assertEquals(
+                Arrays.asList(
+                        "MediaProjection",
+                        "MediaProjectionManager",
+                        "IMediaProjectionManager",
+                        "ServiceManager",
+                        "ServiceManagerError",
+                        "ScreenCapturerAndroid",
+                        "SurfaceTextureHelper",
+                        "SurfaceTextureHelperError"),
+                keys(classes));
+        assertFalse(classes.getBoolean("ServiceManager"));
+        assertFalse(classes.getBoolean("SurfaceTextureHelper"));
+
+        JSONObject display = invokePrivateJson(
+                "displayJson", new Class<?>[] {Point.class}, new Point(1080, 1777));
+        assertEquals(Arrays.asList("width", "height", "targets"), keys(display));
+        assertEquals(1778, display.getJSONArray("targets").getJSONObject(0).getInt("height"));
+        assertEquals(30, display.getJSONArray("targets").getJSONObject(0).getInt("fps"));
+        assertEquals(60, display.getJSONArray("targets").getJSONObject(1).getInt("fps"));
+        assertEquals(0, invokePrivateInt("even", new Class<?>[] {int.class}, -1));
+    }
+
+    private interface SeamInvocation {
+        Object invoke(Object proxy, Method method, Object[] args) throws Throwable;
+    }
+
+    private static Class<?> seam(String binaryName) throws ClassNotFoundException {
+        return Class.forName(binaryName);
+    }
+
+    private static Object companion() throws Exception {
+        Class<?> type = Class.forName(COMPANION_BINARY);
+        java.lang.reflect.Field field =
+                SmartisaxProjectionCapture.class.getDeclaredField("Companion");
+        field.setAccessible(true);
+        Object value = field.get(null);
+        assertTrue(type.isInstance(value));
+        return value;
+    }
+
+    private static Object invokeCompanion(
+            String name, Class<?>[] parameters, Object... args) throws Exception {
+        Object receiver = companion();
+        Method method = receiver.getClass().getDeclaredMethod(name, parameters);
+        method.setAccessible(true);
+        try {
+            return method.invoke(receiver, args);
+        } catch (InvocationTargetException error) {
+            Throwable cause = error.getCause();
+            if (cause instanceof Exception) throw (Exception) cause;
+            if (cause instanceof Error) throw (Error) cause;
+            throw new AssertionError(cause);
+        }
+    }
+
+    private static Object seamProxy(String binaryName, SeamInvocation invocation)
+            throws Exception {
+        Class<?> type = seam(binaryName);
+        return Proxy.newProxyInstance(
+                SmartisaxProjectionCaptureCompatibilityTest.class.getClassLoader(),
+                new Class<?>[] {type},
+                (proxy, method, args) -> {
+                    if ("toString".equals(method.getName())) return binaryName;
+                    if ("hashCode".equals(method.getName())) {
+                        return System.identityHashCode(proxy);
+                    }
+                    if ("equals".equals(method.getName())) return proxy == args[0];
+                    return invocation.invoke(proxy, method, args);
+                });
+    }
+
+    private static Object parcelPort(
+            String label,
+            List<String> events,
+            int readInt,
+            IBinder readBinder,
+            RuntimeException readException)
+            throws Exception {
+        return seamProxy(PARCEL_PORT_BINARY, (proxy, method, args) -> {
+            switch (method.getName()) {
+                case "writeInterfaceToken":
+                    events.add(label + ".token:" + args[0]);
+                    return null;
+                case "writeInt":
+                    events.add(label + ".int:" + args[0]);
+                    return null;
+                case "writeString":
+                    events.add(label + ".string:" + args[0]);
+                    return null;
+                case "readException":
+                    events.add(label + ".readException");
+                    if (readException != null) throw readException;
+                    return null;
+                case "readInt":
+                    events.add(label + ".readInt");
+                    return readInt;
+                case "readStrongBinder":
+                    events.add(label + ".readBinder");
+                    return readBinder;
+                case "recycle":
+                    events.add(label + ".recycle");
+                    return null;
+                default:
+                    throw new AssertionError("unexpected parcel method " + method.getName());
+            }
+        });
+    }
+
+    private static Object binderRuntime(
+            Object service,
+            Object data,
+            Object reply,
+            boolean transact,
+            List<String> events)
+            throws Exception {
+        int[] obtains = {0};
+        return seamProxy(BINDER_RUNTIME_BINARY, (proxy, method, args) -> {
+            switch (method.getName()) {
+                case "service":
+                    events.add("service:" + args[0]);
+                    return service;
+                case "obtainParcel":
+                    Object result = obtains[0]++ == 0 ? data : reply;
+                    events.add(result == data ? "obtain:data" : "obtain:reply");
+                    return result;
+                case "uid":
+                    return 10042;
+                case "packageName":
+                    return "com.smartisax.browser";
+                case "transact":
+                    events.add("transact:" + args[1] + ":" + args[4]);
+                    return transact;
+                default:
+                    throw new AssertionError("unexpected runtime method " + method.getName());
+            }
+        });
+    }
+
+    private static Object intentRuntime(
+            List<String> events,
+            android.content.Intent[] captured,
+            MediaProjection result,
+            RuntimeException failure)
+            throws Exception {
+        Object manager = new Object();
+        return seamProxy(INTENT_RUNTIME_BINARY, (proxy, method, args) -> {
+            switch (method.getName()) {
+                case "manager":
+                    events.add("manager:" + args[1]);
+                    if (failure != null) throw failure;
+                    return manager;
+                case "mediaProjection":
+                    events.add("projection:" + args[1]);
+                    captured[0] = (android.content.Intent) args[2];
+                    if (failure != null) throw failure;
+                    return result;
+                default:
+                    throw new AssertionError("unexpected intent method " + method.getName());
+            }
+        });
+    }
+
+    private static Object probeRuntime(
+            boolean permission,
+            Object projection,
+            int[] stops,
+            boolean stopThrows,
+            RuntimeException permissionFailure,
+            Exception creationFailure)
+            throws Exception {
+        return seamProxy(PROBE_RUNTIME_BINARY, (proxy, method, args) -> {
+            switch (method.getName()) {
+                case "hasProjectionPermission":
+                    if (permissionFailure != null) throw permissionFailure;
+                    return permission;
+                case "createMediaProjection":
+                    if (creationFailure != null) throw creationFailure;
+                    return projection;
+                case "stop":
+                    stops[0]++;
+                    if (stopThrows) throw new IllegalStateException("stop");
+                    return null;
+                default:
+                    throw new AssertionError("unexpected probe method " + method.getName());
+            }
+        });
+    }
+
+    private static Object defaultValue(Class<?> type) {
+        if (!type.isPrimitive()) return null;
+        if (type == boolean.class) return false;
+        if (type == byte.class) return (byte) 0;
+        if (type == short.class) return (short) 0;
+        if (type == int.class) return 0;
+        if (type == long.class) return 0L;
+        if (type == float.class) return 0f;
+        if (type == double.class) return 0d;
+        if (type == char.class) return '\0';
+        throw new AssertionError(type);
+    }
 }
