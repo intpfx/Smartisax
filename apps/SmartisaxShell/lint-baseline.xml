@@ -158,12 +158,12 @@
     <issue
         id="DiscouragedPrivateApi"
         message="Reflective access to getWindowManagerService, which is not part of the public SDK and therefore likely to change in future Android releases"
-        errorLine1="            Method serviceMethod = globalClass.getDeclaredMethod(&quot;getWindowManagerService&quot;);"
-        errorLine2="                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        errorLine1="            val serviceMethod = globalClass.getDeclaredMethod(&quot;getWindowManagerService&quot;)"
+        errorLine2="                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/com/smartisax/browser/SmartisaxOneStepController.java"
-            line="135"
-            column="36"/>
+            file="src/com/smartisax/browser/SmartisaxOneStepController.kt"
+            line="55"
+            column="33"/>
     </issue>
 
     <issue
@@ -235,12 +235,12 @@
     <issue
         id="PrivateApi"
         message="Accessing internal APIs via reflection is not supported and may not work on all devices or in the future"
-        errorLine1="            Class&lt;?> globalClass = Class.forName(&quot;android.view.WindowManagerGlobal&quot;);"
-        errorLine2="                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        errorLine1="            val globalClass = Class.forName(&quot;android.view.WindowManagerGlobal&quot;)"
+        errorLine2="                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/com/smartisax/browser/SmartisaxOneStepController.java"
-            line="134"
-            column="36"/>
+            file="src/com/smartisax/browser/SmartisaxOneStepController.kt"
+            line="54"
+            column="31"/>
     </issue>
 
     <issue

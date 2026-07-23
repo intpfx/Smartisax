@@ -13,7 +13,6 @@ FROZEN = {
     "ShellBridge.kt": "b95a18ec3dcf9799bf3160bf1ed6c85c6a950e11ccad17db733415d19ad0cee1",
     "DevicePortalService.java": "7fd2bcc982e408759d97119b079521e2986d6fef32bbf81e66356d8dfaa863a3",
     "SmartisaxAgentRuntime.java": "9cb61ab450ddf463d856d376f85cd51712066ab98a459a185a67d205d48e208f",
-    "SmartisaxOneStepController.java": "a5d1df9e1d5595543c398dd90bd81e4dd8ea5b3c18a296b0237b923b64ea17a7",
     "SmartisaxProjectionCapture.java": "cd9111d2cbbe92504925dbd195bfa1eb39a866d1b42bb1311d11b6fc8f40417e",
     "SmartisaxTouchMarker.java": "7aacc6fea710fb5b9fe763cecbb3868d817dfb91d97d503246a696bf06e4af1e",
     "SmartisaxWebRtcRuntime.java": "0d5e03251d8f8d5af4971845ffcf75af9836ff33aaa027c908c11528df9b6daf",
@@ -62,11 +61,23 @@ class SmartisaxInputControllerMigrationTest(unittest.TestCase):
         self.assertTrue(kotlin.is_file())
         for name, expected in FROZEN.items():
             self.assertEqual(expected, hashlib.sha256((SOURCE / name).read_bytes()).hexdigest(), name)
-        for caller in ("DevicePortalService.java", "SmartisaxAgentRuntime.java", "SmartisaxOneStepController.java"):
+        for caller in ("DevicePortalService.java", "SmartisaxAgentRuntime.java"):
             text = (SOURCE / caller).read_text("utf-8")
             self.assertIn("SmartisaxInputController.handle(", text)
             self.assertNotIn("InputControllerGateway", text)
             self.assertNotIn("AlternateInputController", text)
+        one_step = (SOURCE / "SmartisaxOneStepController.kt").read_text("utf-8")
+        self.assertIn(
+            'Class.forName("com.smartisax.browser.SmartisaxInputController")',
+            one_step,
+        )
+        self.assertIn(
+            'getDeclaredMethod("handle", JSONObject::class.java)',
+            one_step,
+        )
+        self.assertNotIn("SmartisaxInputController.handle(", one_step)
+        self.assertNotIn("InputControllerGateway", one_step)
+        self.assertNotIn("AlternateInputController", one_step)
 
     def test_task2_source_contract_freezes_actions_state_json_timing_and_errors(self):
         source = (SOURCE / "SmartisaxInputController.kt").read_text("utf-8")
@@ -237,9 +248,9 @@ class SmartisaxInputControllerMigrationTest(unittest.TestCase):
         messages = "\n".join(controller_issues)
         self.assertIn("Reflective access to getInstance", messages)
         self.assertIn("Reflective access to injectInputEvent", messages)
-        self.assertEqual(9, len(list(SOURCE.rglob("*.java"))))
-        self.assertEqual(24, len(list(SOURCE.rglob("*.kt"))))
-        self.assertEqual(6969, sum(len(path.read_text("utf-8").splitlines()) for path in SOURCE.rglob("*.java")))
+        self.assertEqual(8, len(list(SOURCE.rglob("*.java"))))
+        self.assertEqual(25, len(list(SOURCE.rglob("*.kt"))))
+        self.assertEqual(6706, sum(len(path.read_text("utf-8").splitlines()) for path in SOURCE.rglob("*.java")))
 
 
 if __name__ == "__main__":

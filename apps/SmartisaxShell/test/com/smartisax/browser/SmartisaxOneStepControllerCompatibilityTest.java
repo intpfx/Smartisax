@@ -456,5 +456,656 @@ public final class SmartisaxOneStepControllerCompatibilityTest {
         }
     }
 
-    // Task 2 appends exactly ten @Test methods and their private reflection fixture here.
+    @Test
+    public void seamStateValuesPreserveMatrixAndOrder() throws Exception {
+        RuntimeScript script = new RuntimeScript().state(1, 1, 0).state(0, 2, 0);
+        Object runtime = script.proxy();
+        JSONObject left = invokeCompanionJson(
+                "stateJsonWithRuntime",
+                new Class<?>[] {Context.class, runtimeType()},
+                null, runtime);
+        JSONObject right = invokeCompanionJson(
+                "stateJsonWithRuntime",
+                new Class<?>[] {Context.class, runtimeType()},
+                null, runtime);
+        assertEquals(Arrays.asList(
+                "enabled", "sideBarMode", "sideBarZoomType",
+                "sidebarSwitchStatus", "visible", "side"), keys(left));
+        assertTrue(left.getBoolean("enabled"));
+        assertEquals("left", left.getString("side"));
+        assertFalse(right.getBoolean("enabled"));
+        assertEquals("right", right.getString("side"));
+    }
+
+    @Test
+    public void seamSystemStateIncludesAndOmitsForeground() throws Exception {
+        RuntimeScript emptyScript = new RuntimeScript().state(-1, -1, -1);
+        JSONObject empty = invokeCompanionJson(
+                "systemStateJsonWithRuntime",
+                new Class<?>[] {Context.class, runtimeType()},
+                null, emptyScript.proxy());
+        assertEquals(Arrays.asList("oneStep"), keys(empty));
+
+        RuntimeScript foregroundScript = new RuntimeScript().state(1, 2, 0);
+        foregroundScript.foreground = new JSONObject()
+                .put("package", "com.android.settings")
+                .put("class", "com.android.settings.Settings")
+                .put("isSmartisaxShell", false)
+                .put("isSettings", true);
+        JSONObject present = invokeCompanionJson(
+                "systemStateJsonWithRuntime",
+                new Class<?>[] {Context.class, runtimeType()},
+                null, foregroundScript.proxy());
+        assertEquals(Arrays.asList("oneStep", "foreground"), keys(present));
+        assertEquals("com.android.settings",
+                present.getJSONObject("foreground").getString("package"));
+    }
+
+    @Test
+    public void seamWaitPollsUntilSatisfiedWithExactTiming() throws Exception {
+        RuntimeScript script = new RuntimeScript()
+                .state(1, 0, 0)
+                .state(1, 0, 0)
+                .state(1, 2, 0)
+                .time(100L).time(100L).time(220L).time(340L);
+        JSONObject result = invokeCompanionJson(
+                "waitForOperation",
+                new Class<?>[] {Context.class, String.class, long.class, runtimeType()},
+                null, "enter", 500L, script.proxy());
+        assertEquals(2, result.getInt("polls"));
+        assertEquals(240L, result.getLong("waitedMs"));
+        assertTrue(result.getBoolean("satisfied"));
+        assertEquals(Arrays.asList(120L, 120L), script.sleeps);
+    }
+
+    @Test
+    public void seamHandleStopsAfterProgrammaticSuccess() throws Exception {
+        RuntimeScript script = new RuntimeScript()
+                .state(1, 0, 0)
+                .state(1, 2, 0)
+                .state(1, 2, 0)
+                .time(100L).time(100L);
+        JSONObject result = invokeCompanionJson(
+                "handleWithRuntime",
+                new Class<?>[] {
+                    Context.class, String.class, JSONObject.class, runtimeType()
+                },
+                null, "enter", new JSONObject().put("width", 1080).put("height", 2340),
+                script.proxy());
+        assertEquals(Arrays.asList(
+                "operation", "before", "programmatic", "afterProgrammatic",
+                "after", "satisfied", "backend"), keys(result));
+        assertEquals(Arrays.asList("enter"), script.requests);
+        assertTrue(script.inputs.isEmpty());
+        assertTrue(script.sleeps.isEmpty());
+        assertTrue(result.getBoolean("satisfied"));
+
+        BinderParcelScript success = new BinderParcelScript();
+        JSONObject successfulRequest = invokeCompanionJson(
+                "requestProgrammaticWithRuntime",
+                new Class<?>[] {String.class, binderParcelRuntimeType()},
+                "enter", success.proxy());
+        assertEquals(Arrays.asList(
+                "mode", "reason", "transactCode", "ok", "method"),
+                keys(successfulRequest));
+        assertTrue(successfulRequest.getBoolean("ok"));
+        assertEquals(
+                "IWindowManager.transact(2001)", successfulRequest.getString("method"));
+        assertEquals(Arrays.asList(
+                "service",
+                "obtain:data",
+                "obtain:reply",
+                "token:data:android.view.IWindowManager",
+                "int:data:2",
+                "int:data:0",
+                "transact:2001:0:data:reply",
+                "readException:reply",
+                "recycle:reply",
+                "recycle:data"), success.events);
+
+        BinderParcelScript falseResult = new BinderParcelScript();
+        falseResult.transactResult = false;
+        JSONObject falseRequest = invokeCompanionJson(
+                "requestProgrammaticWithRuntime",
+                new Class<?>[] {String.class, binderParcelRuntimeType()},
+                "enter", falseResult.proxy());
+        assertEquals(Arrays.asList(
+                "mode", "reason", "transactCode", "ok", "method"),
+                keys(falseRequest));
+        assertFalse(falseRequest.getBoolean("ok"));
+        assertEquals(
+                "IWindowManager.transact(2001)", falseRequest.getString("method"));
+        assertEquals(success.events, falseResult.events);
+
+        BinderParcelScript throwing = new BinderParcelScript();
+        throwing.readFailure = new IllegalStateException("reply_failed");
+        JSONObject failedRequest = invokeCompanionJson(
+                "requestProgrammaticWithRuntime",
+                new Class<?>[] {String.class, binderParcelRuntimeType()},
+                "exit", throwing.proxy());
+        assertEquals(Arrays.asList(
+                "mode", "reason", "transactCode", "ok", "error"),
+                keys(failedRequest));
+        assertEquals(-1, failedRequest.getInt("mode"));
+        assertFalse(failedRequest.getBoolean("ok"));
+        assertEquals("IllegalStateException:reply_failed", failedRequest.getString("error"));
+        assertEquals(Arrays.asList(
+                "service",
+                "obtain:data",
+                "obtain:reply",
+                "token:data:android.view.IWindowManager",
+                "int:data:-1",
+                "int:data:0",
+                "transact:2001:0:data:reply",
+                "readException:reply",
+                "recycle:reply",
+                "recycle:data"), throwing.events);
+    }
+
+    @Test
+    public void seamHandleRetriesBeforeRecovery() throws Exception {
+        RuntimeScript script = new RuntimeScript()
+                .state(1, 0, 0)
+                .state(1, 0, 0)
+                .state(1, 2, 0)
+                .state(1, 2, 0)
+                .time(0L).time(2800L).time(2800L)
+                .time(2800L).time(2800L);
+        JSONObject result = invokeCompanionJson(
+                "handleWithRuntime",
+                new Class<?>[] {
+                    Context.class, String.class, JSONObject.class, runtimeType()
+                },
+                null, "enter", new JSONObject().put("width", 1080).put("height", 2340),
+                script.proxy());
+        assertEquals(Arrays.asList("enter", "enter"), script.requests);
+        assertEquals(Arrays.asList(
+                "operation", "before", "programmatic", "afterProgrammatic",
+                "programmaticRetry", "afterRetry", "after", "satisfied", "backend"),
+                keys(result));
+        assertEquals(2800L, result.getJSONObject("afterProgrammatic").getLong("waitedMs"));
+        assertEquals(0L, result.getJSONObject("afterRetry").getLong("waitedMs"));
+        assertTrue(result.has("programmaticRetry"));
+        assertTrue(result.has("afterRetry"));
+        assertFalse(result.has("visibilityRecovery"));
+        assertFalse(result.has("fallback"));
+        assertFalse(result.has("afterFallback"));
+        assertFalse(result.has("failureReason"));
+        assertTrue(result.getBoolean("satisfied"));
+        assertEquals("smartisan-one-step-window-manager", result.getString("backend"));
+    }
+
+    @Test
+    public void seamRecoveryRunsHomeExitEnterInOrder() throws Exception {
+        RuntimeScript script = new RuntimeScript()
+                .state(1, 0, 0)
+                .state(1, 0, 0)
+                .state(1, 0, 0)
+                .state(1, 0, 0)
+                .state(1, 2, 0)
+                .state(1, 0, 0)
+                .state(1, 0, 0)
+                .state(1, 2, 0)
+                .state(1, 2, 0)
+                .time(0L).time(2800L).time(2800L)
+                .time(3000L).time(4800L).time(4800L)
+                .time(5000L).time(5999L).time(6120L)
+                .time(7000L).time(9999L).time(10120L);
+        JSONObject result = invokeCompanionJson(
+                "handleWithRuntime",
+                new Class<?>[] {
+                    Context.class, String.class, JSONObject.class, runtimeType()
+                },
+                null, "enter", new JSONObject().put("width", 1080).put("height", 2340),
+                script.proxy());
+        assertEquals(Arrays.asList(
+                "operation", "before", "programmatic", "afterProgrammatic",
+                "programmaticRetry", "afterRetry", "visibilityRecovery",
+                "after", "satisfied", "backend"), keys(result));
+        JSONObject recovery = result.getJSONObject("visibilityRecovery");
+        assertEquals(Arrays.asList(
+                "strategy", "home", "afterHome", "exit",
+                "afterExit", "enter", "afterEnter"), keys(recovery));
+        assertEquals("one_step_visibility_recovery_home_exit_enter",
+                recovery.getString("strategy"));
+        assertEquals(1, recovery.getJSONObject("afterExit").getInt("polls"));
+        assertEquals(1120L, recovery.getJSONObject("afterExit").getLong("waitedMs"));
+        assertEquals(1, recovery.getJSONObject("afterEnter").getInt("polls"));
+        assertEquals(3120L, recovery.getJSONObject("afterEnter").getLong("waitedMs"));
+        assertEquals(Arrays.asList(650L, 120L, 120L), script.sleeps);
+        assertEquals(Arrays.asList("enter", "enter", "exit", "enter"), script.requests);
+        assertEquals(Arrays.asList(
+                "request:enter", "request:enter", "input:key:HOME", "sleep:650",
+                "request:exit", "sleep:120", "request:enter", "sleep:120"),
+                script.events);
+        assertEquals(1, script.inputs.size());
+        assertEquals("key", script.inputs.get(0).getString("type"));
+        assertEquals("HOME", script.inputs.get(0).getString("key"));
+        assertFalse(script.inputs.get(0).getBoolean("marker"));
+        assertFalse(result.has("fallback"));
+        assertFalse(result.has("afterFallback"));
+        assertFalse(result.has("failureReason"));
+        assertTrue(result.getBoolean("satisfied"));
+        assertEquals("smartisan-one-step-window-manager", result.getString("backend"));
+    }
+
+    @Test
+    public void seamEnterFallbackUsesClampedRightEdgeSwipe() throws Exception {
+        RuntimeScript script = new RuntimeScript()
+                .state(1, 0, 0)
+                .state(1, 0, 0)
+                .state(1, 0, 0)
+                .state(1, 0, 0)
+                .state(1, 0, 0)
+                .state(1, 0, 0)
+                .state(1, 0, 0)
+                .state(1, 0, 0)
+                .state(1, 0, 0)
+                .time(0L).time(2800L).time(2800L)
+                .time(3000L).time(4800L).time(4800L)
+                .time(5000L).time(5000L)
+                .time(6000L).time(9000L).time(9000L)
+                .time(10000L).time(11399L).time(11400L).time(11400L);
+        JSONObject result = invokeCompanionJson(
+                "handleWithRuntime",
+                new Class<?>[] {
+                    Context.class, String.class, JSONObject.class, runtimeType()
+                },
+                null, "enter", new JSONObject().put("width", 0).put("height", -4),
+                script.proxy());
+        assertEquals(Arrays.asList(
+                "operation", "before", "programmatic", "afterProgrammatic",
+                "programmaticRetry", "afterRetry", "visibilityRecovery",
+                "fallback", "afterFallback", "after", "satisfied",
+                "failureReason", "backend"), keys(result));
+        assertEquals("right_edge_swipe",
+                result.getJSONObject("fallback").getString("fallback"));
+        assertEquals(2, script.inputs.size());
+        assertEquals("HOME", script.inputs.get(0).getString("key"));
+        JSONObject body = script.inputs.get(1);
+        assertEquals(Arrays.asList(
+                "type", "x1", "y1", "x2", "y2", "duration", "marker"), keys(body));
+        assertEquals("swipe", body.getString("type"));
+        assertEquals(0, body.getInt("x1"));
+        assertEquals(0, body.getInt("y1"));
+        assertEquals(0, body.getInt("x2"));
+        assertEquals(0, body.getInt("y2"));
+        assertEquals(360, body.getInt("duration"));
+        assertFalse(body.getBoolean("marker"));
+        JSONObject afterFallback = result.getJSONObject("afterFallback");
+        assertEquals(1, afterFallback.getInt("polls"));
+        assertEquals(1400L, afterFallback.getLong("waitedMs"));
+        assertFalse(afterFallback.getBoolean("satisfied"));
+        assertFalse(result.getBoolean("satisfied"));
+        assertEquals("one_step_enter_not_visible", result.getString("failureReason"));
+        assertEquals("smartisan-one-step-window-manager", result.getString("backend"));
+        assertEquals(Arrays.asList("enter", "enter", "exit", "enter"), script.requests);
+        assertEquals(Arrays.asList(650L, 120L), script.sleeps);
+    }
+
+    @Test
+    public void seamExitFallbackUsesBackKey() throws Exception {
+        RuntimeScript script = new RuntimeScript()
+                .state(1, 2, 0)
+                .state(1, 2, 0)
+                .state(1, 2, 0)
+                .state(1, 2, 0)
+                .state(1, 2, 0)
+                .time(0L).time(2800L).time(2800L)
+                .time(3000L).time(4800L).time(4800L)
+                .time(5000L).time(6400L).time(6400L);
+        JSONObject result = invokeCompanionJson(
+                "handleWithRuntime",
+                new Class<?>[] {
+                    Context.class, String.class, JSONObject.class, runtimeType()
+                },
+                null, "exit", null, script.proxy());
+        assertEquals(Arrays.asList(
+                "operation", "before", "programmatic", "afterProgrammatic",
+                "programmaticRetry", "afterRetry", "fallback",
+                "afterFallback", "after", "satisfied", "failureReason", "backend"),
+                keys(result));
+        assertEquals("back_key", result.getJSONObject("fallback").getString("fallback"));
+        assertEquals(1, script.inputs.size());
+        JSONObject body = script.inputs.get(0);
+        assertEquals(Arrays.asList("type", "key", "marker"), keys(body));
+        assertEquals("key", body.getString("type"));
+        assertEquals("BACK", body.getString("key"));
+        assertFalse(body.getBoolean("marker"));
+        assertEquals(1400L, result.getJSONObject("afterFallback").getLong("waitedMs"));
+        assertEquals(0, result.getJSONObject("afterFallback").getInt("polls"));
+        assertFalse(result.getBoolean("satisfied"));
+        assertEquals("one_step_exit_still_visible", result.getString("failureReason"));
+        assertFalse(result.has("visibilityRecovery"));
+        assertEquals("smartisan-one-step-window-manager", result.getString("backend"));
+    }
+
+    @Test
+    public void seamSafeInputNormalizesAndTruncatesException() throws Throwable {
+        RuntimeScript script = new RuntimeScript();
+        script.inputFailure = new IllegalArgumentException(repeat("x", 125));
+        JSONObject result = invokeCompanionJson(
+                "safeInput",
+                new Class<?>[] {JSONObject.class, runtimeType()},
+                new JSONObject().put("type", "key"), script.proxy());
+        assertEquals(Arrays.asList("ok", "error"), keys(result));
+        assertFalse(result.getBoolean("ok"));
+        assertEquals(
+                "IllegalArgumentException:" + repeat("x", 120),
+                result.getString("error"));
+
+        for (Throwable cause : Arrays.asList(
+                new IOException("io"),
+                new JSONException("json"),
+                new IllegalStateException("runtime"),
+                new AssertionError("fatal"))) {
+            Throwable thrown = invokeInputFailure(new InvocationTargetException(cause));
+            assertTrue(thrown == cause);
+            assertEquals(cause.getMessage(), thrown.getMessage());
+            assertEquals(cause.getCause(), thrown.getCause());
+        }
+
+        Exception checked = new Exception("checked");
+        Throwable unknown = invokeInputFailure(new InvocationTargetException(checked));
+        assertTrue(unknown instanceof IOException);
+        assertEquals("input_controller_invoke_failed", unknown.getMessage());
+        assertTrue(unknown.getCause() == checked);
+
+        NoSuchMethodException reflective = new NoSuchMethodException("missing");
+        Throwable reflection = invokeInputFailure(reflective);
+        assertTrue(reflection instanceof IOException);
+        assertEquals("input_controller_reflection_failed", reflection.getMessage());
+        assertTrue(reflection.getCause() == reflective);
+
+        RuntimeScript fatalScript = new RuntimeScript();
+        AssertionError fatal = new AssertionError("safe_input_must_not_catch_error");
+        fatalScript.inputFailure = fatal;
+        Throwable escaped = invokeCompanionFailure(
+                "safeInput",
+                new Class<?>[] {JSONObject.class, runtimeType()},
+                new JSONObject().put("type", "key"), fatalScript.proxy());
+        assertTrue(escaped == fatal);
+    }
+
+    @Test
+    public void seamForegroundBuildsExactFlags() throws Exception {
+        JSONObject shell = invokeCompanionJson(
+                "foregroundFromTop",
+                new Class<?>[] {ComponentName.class},
+                new ComponentName(
+                        "com.smartisax.browser",
+                        "com.smartisax.browser.ShellActivity"));
+        assertEquals(Arrays.asList(
+                "package", "class", "isSmartisaxShell", "isSettings"), keys(shell));
+        assertTrue(shell.getBoolean("isSmartisaxShell"));
+        assertFalse(shell.getBoolean("isSettings"));
+
+        JSONObject settings = invokeCompanionJson(
+                "foregroundFromTop",
+                new Class<?>[] {ComponentName.class},
+                new ComponentName(
+                        "com.android.settings",
+                        "com.android.settings.Settings"));
+        assertFalse(settings.getBoolean("isSmartisaxShell"));
+        assertTrue(settings.getBoolean("isSettings"));
+        assertEquals(0, invokeCompanionJson(
+                "foregroundFromTop",
+                new Class<?>[] {ComponentName.class},
+                new Object[] {null}).length());
+    }
+
+    private static final class RuntimeScript {
+        final Queue<int[]> states = new ArrayDeque<>();
+        final Queue<Long> times = new ArrayDeque<>();
+        final List<Long> sleeps = new ArrayList<>();
+        final List<String> requests = new ArrayList<>();
+        final List<JSONObject> inputs = new ArrayList<>();
+        final List<String> events = new ArrayList<>();
+        JSONObject foreground = new JSONObject();
+        Throwable inputFailure;
+        private int[] activeState;
+        private int activeStateIndex = 3;
+        private long lastTime;
+
+        RuntimeScript state(int enabled, int zoomType, int switchStatus) {
+            states.add(new int[] {enabled, zoomType, switchStatus});
+            return this;
+        }
+
+        RuntimeScript time(long value) {
+            times.add(value);
+            return this;
+        }
+
+        Object proxy() throws Exception {
+            Class<?> type = runtimeType();
+            return Proxy.newProxyInstance(
+                    type.getClassLoader(),
+                    new Class<?>[] {type},
+                    (proxy, method, args) -> {
+                        switch (method.getName()) {
+                            case "globalInt":
+                                return nextGlobal((String) args[1], (Integer) args[2]);
+                            case "request":
+                                requests.add((String) args[0]);
+                                events.add("request:" + args[0]);
+                                return new JSONObject()
+                                        .put("mode", "exit".equals(args[0]) ? -1 : 2)
+                                        .put("reason", 0)
+                                        .put("transactCode", 2001)
+                                        .put("ok", true);
+                            case "input":
+                                if (inputFailure != null) throw inputFailure;
+                                JSONObject input = new JSONObject(((JSONObject) args[0]).toString());
+                                inputs.add(input);
+                                events.add("input:" + input.getString("type") + ":" +
+                                        input.optString("key", ""));
+                                return new JSONObject().put("ok", true);
+                            case "now":
+                                if (times.isEmpty()) {
+                                    throw new AssertionError("missing scripted time");
+                                }
+                                lastTime = times.remove();
+                                return lastTime;
+                            case "sleep":
+                                sleeps.add((Long) args[0]);
+                                events.add("sleep:" + args[0]);
+                                return null;
+                            case "foreground":
+                                return new JSONObject(foreground.toString());
+                            case "toString":
+                                return "RuntimeScript";
+                            case "hashCode":
+                                return System.identityHashCode(proxy);
+                            case "equals":
+                                return proxy == args[0];
+                            default:
+                                throw new AssertionError("unexpected runtime method " + method);
+                        }
+                    });
+        }
+
+        private int nextGlobal(String key, int fallback) {
+            if (activeStateIndex >= 3) {
+                activeState = states.poll();
+                activeStateIndex = 0;
+            }
+            if (activeState == null) {
+                throw new AssertionError("missing scripted state for " + key);
+            }
+            String expected = Arrays.asList(
+                    "side_bar_mode", "side_bar_zoom_type", "sidebar_switch_status"
+            ).get(activeStateIndex);
+            assertEquals(expected, key);
+            return activeState[activeStateIndex++];
+        }
+    }
+
+    private static final class BinderParcelScript {
+        final List<String> events = new ArrayList<>();
+        final Object data = new Object();
+        final Object reply = new Object();
+        final android.os.IBinder binder = (android.os.IBinder) Proxy.newProxyInstance(
+                SmartisaxOneStepControllerCompatibilityTest.class.getClassLoader(),
+                new Class<?>[] {android.os.IBinder.class},
+                (proxy, method, args) -> {
+                    if ("toString".equals(method.getName())) return "BinderScript";
+                    if ("hashCode".equals(method.getName())) {
+                        return System.identityHashCode(proxy);
+                    }
+                    if ("equals".equals(method.getName())) return proxy == args[0];
+                    throw new AssertionError("unexpected binder method " + method);
+                });
+        final android.os.IInterface service = () -> binder;
+        boolean transactResult = true;
+        RuntimeException readFailure;
+        private int parcels;
+
+        Object proxy() throws Exception {
+            Class<?> type = binderParcelRuntimeType();
+            return Proxy.newProxyInstance(
+                    type.getClassLoader(),
+                    new Class<?>[] {type},
+                    (proxy, method, args) -> {
+                        switch (method.getName()) {
+                            case "windowManagerService":
+                                events.add("service");
+                                return service;
+                            case "obtainParcel":
+                                if (parcels++ == 0) {
+                                    events.add("obtain:data");
+                                    return data;
+                                }
+                                events.add("obtain:reply");
+                                return reply;
+                            case "writeInterfaceToken":
+                                assertTrue(args[0] == data);
+                                events.add("token:data:" + args[1]);
+                                return null;
+                            case "writeInt":
+                                assertTrue(args[0] == data);
+                                events.add("int:data:" + args[1]);
+                                return null;
+                            case "transact":
+                                assertTrue(args[0] == binder);
+                                assertTrue(args[3] == reply);
+                                events.add("transact:" + args[1] + ":" + args[4] +
+                                        ":data:reply");
+                                return transactResult;
+                            case "readException":
+                                assertTrue(args[0] == reply);
+                                events.add("readException:reply");
+                                if (readFailure != null) throw readFailure;
+                                return null;
+                            case "recycle":
+                                events.add("recycle:" + (args[0] == reply ? "reply" : "data"));
+                                return null;
+                            case "toString":
+                                return "BinderParcelScript";
+                            case "hashCode":
+                                return System.identityHashCode(proxy);
+                            case "equals":
+                                return proxy == args[0];
+                            default:
+                                throw new AssertionError(
+                                        "unexpected binder/parcel method " + method);
+                        }
+                    });
+        }
+    }
+
+    private static final class InputInvokerScript {
+        private final Throwable failure;
+
+        InputInvokerScript(Throwable failure) {
+            this.failure = failure;
+        }
+
+        Object proxy() throws Exception {
+            Class<?> type = inputInvokerType();
+            return Proxy.newProxyInstance(
+                    type.getClassLoader(),
+                    new Class<?>[] {type},
+                    (proxy, method, args) -> {
+                        if ("invoke".equals(method.getName())) throw failure;
+                        if ("toString".equals(method.getName())) return "InputInvokerScript";
+                        if ("hashCode".equals(method.getName())) {
+                            return System.identityHashCode(proxy);
+                        }
+                        if ("equals".equals(method.getName())) return proxy == args[0];
+                        throw new AssertionError("unexpected input invoker method " + method);
+                    });
+        }
+    }
+
+    private static Class<?> runtimeType() throws Exception {
+        return Class.forName(RUNTIME_BINARY);
+    }
+
+    private static Class<?> binderParcelRuntimeType() throws Exception {
+        return Class.forName(
+                "com.smartisax.browser.SmartisaxOneStepController$BinderParcelRuntime");
+    }
+
+    private static Class<?> inputInvokerType() throws Exception {
+        return Class.forName(
+                "com.smartisax.browser.SmartisaxOneStepController$InputInvoker");
+    }
+
+    private static JSONObject invokeCompanionJson(
+            String name, Class<?>[] parameters, Object... args) throws Exception {
+        try {
+            return (JSONObject) invokeCompanionRaw(name, parameters, args);
+        } catch (Exception error) {
+            throw error;
+        } catch (Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new AssertionError(error);
+        }
+    }
+
+    private static Object invokeCompanionRaw(
+            String name, Class<?>[] parameters, Object... args) throws Throwable {
+        Class<?> companionType = Class.forName(COMPANION_BINARY);
+        Field companionField = SmartisaxOneStepController.class.getDeclaredField("Companion");
+        companionField.setAccessible(true);
+        Object companion = companionField.get(null);
+        Method method = companionType.getDeclaredMethod(name, parameters);
+        method.setAccessible(true);
+        try {
+            return method.invoke(companion, args);
+        } catch (InvocationTargetException error) {
+            throw error.getCause();
+        }
+    }
+
+    private static Throwable invokeInputFailure(Throwable invokerFailure) throws Exception {
+        try {
+            invokeCompanionRaw(
+                    "invokeInput",
+                    new Class<?>[] {JSONObject.class, inputInvokerType()},
+                    new JSONObject().put("type", "key"),
+                    new InputInvokerScript(invokerFailure).proxy());
+        } catch (Throwable thrown) {
+            return thrown;
+        }
+        throw new AssertionError("invokeInput unexpectedly returned");
+    }
+
+    private static Throwable invokeCompanionFailure(
+            String name, Class<?>[] parameters, Object... args) throws Exception {
+        try {
+            invokeCompanionRaw(name, parameters, args);
+        } catch (Throwable thrown) {
+            return thrown;
+        }
+        throw new AssertionError(name + " unexpectedly returned");
+    }
+
+    private static String repeat(String value, int count) {
+        StringBuilder result = new StringBuilder(value.length() * count);
+        for (int index = 0; index < count; index++) result.append(value);
+        return result.toString();
+    }
 }
