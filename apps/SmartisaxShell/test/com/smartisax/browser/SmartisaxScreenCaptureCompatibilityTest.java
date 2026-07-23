@@ -77,14 +77,14 @@ public class SmartisaxScreenCaptureCompatibilityTest {
             assertFalse(Modifier.isStatic(field.getModifiers()));
             assertTrue(Modifier.isFinal(field.getModifiers()));
         }
-        assertObservationMethod("jpegDataUrl", String.class);
-        assertObservationMethod("fingerprint", String.class);
-        assertObservationMethod("canCompareVisual", boolean.class, observation);
-        assertObservationMethod("visualDistance", double.class, observation);
-        assertObservationMethod("visualChangedCells", int.class, observation);
-        assertObservationMethod("visualCellCount", int.class);
-        assertObservationMethod("materiallyDifferent", boolean.class, observation);
-        assertObservationMethod("summaryJson", JSONObject.class);
+        assertObservationMethod("jpegDataUrl", String.class, new Class<?>[] {});
+        assertObservationMethod("fingerprint", String.class, new Class<?>[] {});
+        assertObservationMethod("canCompareVisual", boolean.class, new Class<?>[] {observation});
+        assertObservationMethod("visualDistance", double.class, new Class<?>[] {observation});
+        assertObservationMethod("visualChangedCells", int.class, new Class<?>[] {observation});
+        assertObservationMethod("visualCellCount", int.class, new Class<?>[] {});
+        assertObservationMethod("materiallyDifferent", boolean.class, new Class<?>[] {observation});
+        assertObservationMethod("summaryJson", JSONObject.class, new Class<?>[] {}, JSONException.class);
         Set<String> methodNames = new HashSet<>();
         for (Method method : observation.getDeclaredMethods()) {
             methodNames.add(method.getName());
@@ -253,6 +253,38 @@ public class SmartisaxScreenCaptureCompatibilityTest {
         for (int index = 0; index < signature.length; index++) {
             assertEquals(index, signature[index] & 0xff);
         }
+
+        Bitmap colors = Bitmap.createBitmap(12, 12, Bitmap.Config.ARGB_8888);
+        colors.eraseColor(Color.rgb(255, 0, 0));
+        byte[] redSignature = (byte[]) invokeHidden(
+                "visualSignature", new Class<?>[] {Bitmap.class}, colors);
+        assertEquals(76, redSignature[0] & 0xff);
+        colors.eraseColor(Color.rgb(0, 255, 0));
+        byte[] greenSignature = (byte[]) invokeHidden(
+                "visualSignature", new Class<?>[] {Bitmap.class}, colors);
+        assertEquals(150, greenSignature[0] & 0xff);
+        colors.eraseColor(Color.rgb(0, 0, 255));
+        byte[] blueSignature = (byte[]) invokeHidden(
+                "visualSignature", new Class<?>[] {Bitmap.class}, colors);
+        assertEquals(28, blueSignature[0] & 0xff);
+
+        Bitmap coordinateMap = Bitmap.createBitmap(25, 19, Bitmap.Config.ARGB_8888);
+        for (int y = 0; y < coordinateMap.getHeight(); y++) {
+            for (int x = 0; x < coordinateMap.getWidth(); x++) {
+                coordinateMap.setPixel(x, y, Color.rgb(x * 10, y * 10, 0));
+            }
+        }
+        byte[] coordinateSignature = (byte[]) invokeHidden(
+                "visualSignature", new Class<?>[] {Bitmap.class}, coordinateMap);
+        int[] expectedXs = {1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23};
+        int[] expectedYs = {1, 2, 4, 5, 7, 8, 10, 11, 13, 14, 16, 17};
+        for (int row = 0; row < expectedYs.length; row++) {
+            for (int column = 0; column < expectedXs.length; column++) {
+                int expected = ((expectedXs[column] * 10) * 30
+                        + (expectedYs[row] * 10) * 59) / 100;
+                assertEquals(expected, coordinateSignature[row * 12 + column] & 0xff);
+            }
+        }
     }
 
     @Test
@@ -348,10 +380,13 @@ public class SmartisaxScreenCaptureCompatibilityTest {
     }
 
     private static void assertObservationMethod(
-            String name, Class<?> returnType, Class<?>... parameterTypes) throws Exception {
+            String name, Class<?> returnType, Class<?>[] parameterTypes,
+            Class<?>... exceptionTypes) throws Exception {
         Method method = SmartisaxScreenCapture.AgentObservation.class
                 .getDeclaredMethod(name, parameterTypes);
         assertEquals(returnType, method.getReturnType());
+        assertFalse(Modifier.isStatic(method.getModifiers()));
+        assertArrayEquals(exceptionTypes, method.getExceptionTypes());
     }
 
     private static Object invokeHidden(

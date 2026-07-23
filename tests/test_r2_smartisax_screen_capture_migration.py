@@ -105,6 +105,19 @@ class SmartisaxScreenCaptureMigrationTest(unittest.TestCase):
         ):
             self.assertIn(f"void {name}(", test)
 
+        required_coverage = (
+            "assertEquals(76, redSignature[0] & 0xff);",
+            "assertEquals(150, greenSignature[0] & 0xff);",
+            "assertEquals(28, blueSignature[0] & 0xff);",
+            "int[] expectedXs = {1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23};",
+            "int[] expectedYs = {1, 2, 4, 5, 7, 8, 10, 11, 13, 14, 16, 17};",
+            "assertFalse(Modifier.isStatic(method.getModifiers()));",
+            "assertArrayEquals(exceptionTypes, method.getExceptionTypes());",
+            "assertObservationMethod(\"summaryJson\", JSONObject.class, new Class<?>[] {}, JSONException.class);",
+        )
+        missing = [token for token in required_coverage if token not in test]
+        self.assertEqual([], missing, "screen_capture_characterization_coverage_missing")
+
         owner = TARGET_JAVA.read_text("utf-8")
         five = '"screenshot", Rect.class, int.class, int.class, boolean.class, int.class'
         four = '"screenshot", Rect.class, int.class, int.class, int.class'

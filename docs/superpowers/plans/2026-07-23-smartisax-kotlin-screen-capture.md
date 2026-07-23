@@ -123,6 +123,8 @@ ${HOME}/.codex/plugins/cache/openai-curated-remote/superpowers/6.1.1/skills/suba
 
 This is the approved characterization exception. Create the complete file below before running it; do not manufacture RED and do not add a production seam in Task 1.
 
+Review-driven Task 1 repair keeps the total at exactly 12 methods while making the existing visual-signature method prove `30/59/11` with pure red/green/blue values `76/150/28` and an explicit 25x19 coordinate-encoded center-sampling map. The ABI helper must reject static observation methods and compare every declared exception array exactly; in particular, `summaryJson()` declares only `JSONException`. The Task 2 Kotlin fixture retains `@Throws(JSONException::class)` on `summaryJson()` so this Java contract remains link-compatible.
+
 ```java
 package com.smartisax.browser;
 
@@ -203,14 +205,14 @@ public class SmartisaxScreenCaptureCompatibilityTest {
             assertFalse(Modifier.isStatic(field.getModifiers()));
             assertTrue(Modifier.isFinal(field.getModifiers()));
         }
-        assertObservationMethod("jpegDataUrl", String.class);
-        assertObservationMethod("fingerprint", String.class);
-        assertObservationMethod("canCompareVisual", boolean.class, observation);
-        assertObservationMethod("visualDistance", double.class, observation);
-        assertObservationMethod("visualChangedCells", int.class, observation);
-        assertObservationMethod("visualCellCount", int.class);
-        assertObservationMethod("materiallyDifferent", boolean.class, observation);
-        assertObservationMethod("summaryJson", JSONObject.class);
+        assertObservationMethod("jpegDataUrl", String.class, new Class<?>[] {});
+        assertObservationMethod("fingerprint", String.class, new Class<?>[] {});
+        assertObservationMethod("canCompareVisual", boolean.class, new Class<?>[] {observation});
+        assertObservationMethod("visualDistance", double.class, new Class<?>[] {observation});
+        assertObservationMethod("visualChangedCells", int.class, new Class<?>[] {observation});
+        assertObservationMethod("visualCellCount", int.class, new Class<?>[] {});
+        assertObservationMethod("materiallyDifferent", boolean.class, new Class<?>[] {observation});
+        assertObservationMethod("summaryJson", JSONObject.class, new Class<?>[] {}, JSONException.class);
         Set<String> methodNames = new HashSet<>();
         for (Method method : observation.getDeclaredMethods()) {
             methodNames.add(method.getName());
@@ -379,6 +381,38 @@ public class SmartisaxScreenCaptureCompatibilityTest {
         for (int index = 0; index < signature.length; index++) {
             assertEquals(index, signature[index] & 0xff);
         }
+
+        Bitmap colors = Bitmap.createBitmap(12, 12, Bitmap.Config.ARGB_8888);
+        colors.eraseColor(Color.rgb(255, 0, 0));
+        byte[] redSignature = (byte[]) invokeHidden(
+                "visualSignature", new Class<?>[] {Bitmap.class}, colors);
+        assertEquals(76, redSignature[0] & 0xff);
+        colors.eraseColor(Color.rgb(0, 255, 0));
+        byte[] greenSignature = (byte[]) invokeHidden(
+                "visualSignature", new Class<?>[] {Bitmap.class}, colors);
+        assertEquals(150, greenSignature[0] & 0xff);
+        colors.eraseColor(Color.rgb(0, 0, 255));
+        byte[] blueSignature = (byte[]) invokeHidden(
+                "visualSignature", new Class<?>[] {Bitmap.class}, colors);
+        assertEquals(28, blueSignature[0] & 0xff);
+
+        Bitmap coordinateMap = Bitmap.createBitmap(25, 19, Bitmap.Config.ARGB_8888);
+        for (int y = 0; y < coordinateMap.getHeight(); y++) {
+            for (int x = 0; x < coordinateMap.getWidth(); x++) {
+                coordinateMap.setPixel(x, y, Color.rgb(x * 10, y * 10, 0));
+            }
+        }
+        byte[] coordinateSignature = (byte[]) invokeHidden(
+                "visualSignature", new Class<?>[] {Bitmap.class}, coordinateMap);
+        int[] expectedXs = {1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23};
+        int[] expectedYs = {1, 2, 4, 5, 7, 8, 10, 11, 13, 14, 16, 17};
+        for (int row = 0; row < expectedYs.length; row++) {
+            for (int column = 0; column < expectedXs.length; column++) {
+                int expected = ((expectedXs[column] * 10) * 30
+                        + (expectedYs[row] * 10) * 59) / 100;
+                assertEquals(expected, coordinateSignature[row * 12 + column] & 0xff);
+            }
+        }
     }
 
     @Test
@@ -474,10 +508,13 @@ public class SmartisaxScreenCaptureCompatibilityTest {
     }
 
     private static void assertObservationMethod(
-            String name, Class<?> returnType, Class<?>... parameterTypes) throws Exception {
+            String name, Class<?> returnType, Class<?>[] parameterTypes,
+            Class<?>... exceptionTypes) throws Exception {
         Method method = SmartisaxScreenCapture.AgentObservation.class
                 .getDeclaredMethod(name, parameterTypes);
         assertEquals(returnType, method.getReturnType());
+        assertFalse(Modifier.isStatic(method.getModifiers()));
+        assertArrayEquals(exceptionTypes, method.getExceptionTypes());
     }
 
     private static Object invokeHidden(
@@ -669,6 +706,19 @@ class SmartisaxScreenCaptureMigrationTest(unittest.TestCase):
         ):
             self.assertIn(f"void {name}(", test)
 
+        required_coverage = (
+            "assertEquals(76, redSignature[0] & 0xff);",
+            "assertEquals(150, greenSignature[0] & 0xff);",
+            "assertEquals(28, blueSignature[0] & 0xff);",
+            "int[] expectedXs = {1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23};",
+            "int[] expectedYs = {1, 2, 4, 5, 7, 8, 10, 11, 13, 14, 16, 17};",
+            "assertFalse(Modifier.isStatic(method.getModifiers()));",
+            "assertArrayEquals(exceptionTypes, method.getExceptionTypes());",
+            "assertObservationMethod(\"summaryJson\", JSONObject.class, new Class<?>[] {}, JSONException.class);",
+        )
+        missing = [token for token in required_coverage if token not in test]
+        self.assertEqual([], missing, "screen_capture_characterization_coverage_missing")
+
         owner = TARGET_JAVA.read_text("utf-8")
         five = '"screenshot", Rect.class, int.class, int.class, boolean.class, int.class'
         four = '"screenshot", Rect.class, int.class, int.class, int.class'
@@ -737,6 +787,34 @@ grep -q "BUILD SUCCESSFUL" .superpowers/sdd/screen-capture-task-1-characterizati
 ```
 
 Expected: Python 3/3 and Java compatibility 12/12 pass on the untouched Java owner. If the fixture does not compile or an assertion contradicts the reviewed source, repair the test before continuing and describe that as fixture repair, never RED.
+
+For a review-driven Task 1 characterization repair, first add the `required_coverage` checker tokens and retain the resulting failed Python audit as a real RED. Then add the complete approved fixture/plan synchronization and run this single fail-closed, sequential joint evidence block; it must never claim an older JVM-only log proves a Python first run.
+
+```bash
+set -euo pipefail
+export JAVA_HOME=/opt/homebrew/opt/openjdk@21
+export ANDROID_SDK_ROOT="$PWD/third_party/android-sdk"
+{
+  python3 -m unittest tests.test_r2_smartisax_screen_capture_migration -v
+  ./gradlew --offline --no-daemon :apps:SmartisaxShell:testDebugUnitTest \
+    --tests com.smartisax.browser.SmartisaxScreenCaptureCompatibilityTest
+} 2>&1 | tee .superpowers/sdd/screen-capture-task-1-review-repair.log
+grep -q "Ran 3 tests" .superpowers/sdd/screen-capture-task-1-review-repair.log
+grep -q "OK" .superpowers/sdd/screen-capture-task-1-review-repair.log
+grep -q "BUILD SUCCESSFUL" .superpowers/sdd/screen-capture-task-1-review-repair.log
+python3 - <<'PY'
+import pathlib
+import xml.etree.ElementTree as ET
+
+files = sorted(pathlib.Path(
+    "apps/SmartisaxShell/build/test-results/testDebugUnitTest"
+).glob("*SmartisaxScreenCaptureCompatibilityTest*.xml"))
+assert len(files) == 1, len(files)
+root = ET.parse(files[0]).getroot()
+assert int(root.attrib["tests"]) == 12
+assert int(root.attrib["failures"]) + int(root.attrib["errors"]) == 0
+PY
+```
 
 - [ ] **Step 5: Run the Task 1 full gate and preserve the lint snapshot**
 
