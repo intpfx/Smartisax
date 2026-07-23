@@ -161,22 +161,35 @@ public final class SmartisaxOneStepControllerCompatibilityTest {
         putGlobals(1, 1, 0);
         JSONObject left = SmartisaxOneStepController.stateJson(CONTEXT);
         assertTrue(left.getBoolean("enabled"));
+        assertEquals(1, left.getInt("sideBarMode"));
+        assertEquals(1, left.getInt("sideBarZoomType"));
+        assertEquals(0, left.getInt("sidebarSwitchStatus"));
         assertTrue(left.getBoolean("visible"));
         assertEquals("left", left.getString("side"));
 
         putGlobals(0, 2, 0);
         JSONObject right = SmartisaxOneStepController.stateJson(CONTEXT);
         assertFalse(right.getBoolean("enabled"));
+        assertEquals(0, right.getInt("sideBarMode"));
+        assertEquals(2, right.getInt("sideBarZoomType"));
+        assertEquals(0, right.getInt("sidebarSwitchStatus"));
         assertTrue(right.getBoolean("visible"));
         assertEquals("right", right.getString("side"));
 
         putGlobals(0, 0, 1);
         JSONObject switched = SmartisaxOneStepController.stateJson(CONTEXT);
+        assertEquals(0, switched.getInt("sideBarMode"));
+        assertEquals(0, switched.getInt("sideBarZoomType"));
+        assertEquals(1, switched.getInt("sidebarSwitchStatus"));
         assertTrue(switched.getBoolean("visible"));
         assertEquals("none", switched.getString("side"));
 
         putGlobals(1, 0, 0);
-        assertFalse(SmartisaxOneStepController.stateJson(CONTEXT).getBoolean("visible"));
+        JSONObject disabled = SmartisaxOneStepController.stateJson(CONTEXT);
+        assertEquals(1, disabled.getInt("sideBarMode"));
+        assertEquals(0, disabled.getInt("sideBarZoomType"));
+        assertEquals(0, disabled.getInt("sidebarSwitchStatus"));
+        assertFalse(disabled.getBoolean("visible"));
     }
 
     @Test
@@ -308,6 +321,43 @@ public final class SmartisaxOneStepControllerCompatibilityTest {
 
     @Test
     public void handleSatisfiedEnterAndExitKeepOrderedEnvelope() throws Exception {
+        JSONObject hiddenExit = SmartisaxOneStepController.handle(null, "exit", null);
+        assertEquals(Arrays.asList(
+                "operation", "before", "programmatic", "afterProgrammatic",
+                "after", "satisfied", "backend"), keys(hiddenExit));
+        assertEquals("exit", hiddenExit.getString("operation"));
+        assertFalse(hiddenExit.getJSONObject("before").getBoolean("visible"));
+        assertEquals("none", hiddenExit.getJSONObject("before").getString("side"));
+        assertEquals(0, hiddenExit.getJSONObject("afterProgrammatic").getInt("polls"));
+        assertTrue(hiddenExit.getJSONObject("afterProgrammatic").getBoolean("satisfied"));
+        assertTrue(hiddenExit.getBoolean("satisfied"));
+        assertEquals(
+                "smartisan-one-step-window-manager", hiddenExit.getString("backend"));
+        assertFalse(hiddenExit.has("programmaticRetry"));
+        assertFalse(hiddenExit.has("visibilityRecovery"));
+        assertFalse(hiddenExit.has("fallback"));
+
+        putGlobals(1, 2, 0);
+        JSONObject nullOperation =
+                SmartisaxOneStepController.handle(CONTEXT, null, null);
+        assertEquals(Arrays.asList(
+                "before", "programmatic", "afterProgrammatic",
+                "after", "satisfied", "backend"), keys(nullOperation));
+        assertFalse(nullOperation.has("operation"));
+        assertTrue(nullOperation.getJSONObject("before").getBoolean("visible"));
+        assertEquals("right", nullOperation.getJSONObject("before").getString("side"));
+        assertEquals(2, nullOperation.getJSONObject("programmatic").getInt("mode"));
+        assertEquals(0, nullOperation.getJSONObject("afterProgrammatic").getInt("polls"));
+        assertTrue(nullOperation.getJSONObject("afterProgrammatic").getBoolean("satisfied"));
+        assertTrue(nullOperation.getJSONObject("after").getBoolean("visible"));
+        assertEquals("right", nullOperation.getJSONObject("after").getString("side"));
+        assertTrue(nullOperation.getBoolean("satisfied"));
+        assertEquals(
+                "smartisan-one-step-window-manager", nullOperation.getString("backend"));
+        assertFalse(nullOperation.has("programmaticRetry"));
+        assertFalse(nullOperation.has("visibilityRecovery"));
+        assertFalse(nullOperation.has("fallback"));
+
         putGlobals(1, 2, 0);
         JSONObject enter = SmartisaxOneStepController.handle(
                 CONTEXT, "enter", new JSONObject().put("width", 1080).put("height", 2340));

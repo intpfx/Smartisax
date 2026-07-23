@@ -12,6 +12,7 @@ TARGET_JAVA = SRC / "SmartisaxOneStepController.java"
 TARGET_KOTLIN = SRC / "SmartisaxOneStepController.kt"
 COMPAT = TEST_SRC / "SmartisaxOneStepControllerCompatibilityTest.java"
 BASELINE = ROOT / "apps/SmartisaxShell/lint-baseline.xml"
+PLAN = ROOT / "docs/superpowers/plans/2026-07-23-smartisax-kotlin-one-step.md"
 TARGET_SHA = "a5d1df9e1d5595543c398dd90bd81e4dd8ea5b3c18a296b0237b923b64ea17a7"
 FROZEN = {
     SRC / "SmartisaxAgentRuntime.java": "9cb61ab450ddf463d856d376f85cd51712066ab98a459a185a67d205d48e208f",
@@ -51,9 +52,28 @@ class SmartisaxOneStepControllerMigrationTest(unittest.TestCase):
         self.assertFalse(TARGET_KOTLIN.exists())
         self.assertEqual(TARGET_SHA, sha256(TARGET_JAVA))
         self.assertEqual(263, len(TARGET_JAVA.read_text("utf-8").splitlines()))
-        methods = set(re.findall(r"@Test\s+public void\s+(\w+)\s*\(", COMPAT.read_text("utf-8")))
+        compatibility = COMPAT.read_text("utf-8")
+        methods = set(re.findall(r"@Test\s+public void\s+(\w+)\s*\(", compatibility))
         self.assertEqual(LEGACY_TEST_NAMES, methods)
         self.assertEqual(12, len(methods))
+        for token in (
+            'assertEquals(1, left.getInt("sideBarMode"));',
+            'assertEquals(1, left.getInt("sideBarZoomType"));',
+            'assertEquals(0, left.getInt("sidebarSwitchStatus"));',
+            'assertEquals(0, right.getInt("sideBarMode"));',
+            'assertEquals(2, right.getInt("sideBarZoomType"));',
+            'assertEquals(0, right.getInt("sidebarSwitchStatus"));',
+            'assertEquals(0, switched.getInt("sideBarMode"));',
+            'assertEquals(0, switched.getInt("sideBarZoomType"));',
+            'assertEquals(1, switched.getInt("sidebarSwitchStatus"));',
+            'assertEquals(1, disabled.getInt("sideBarMode"));',
+            'assertEquals(0, disabled.getInt("sideBarZoomType"));',
+            'assertEquals(0, disabled.getInt("sidebarSwitchStatus"));',
+            'SmartisaxOneStepController.handle(null, "exit", null)',
+            "SmartisaxOneStepController.handle(CONTEXT, null, null)",
+            'assertFalse(nullOperation.has("operation"));',
+        ):
+            self.assertIn(token, compatibility)
         self.assertEqual(9, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.java"))))
         self.assertEqual(6969, sum(
             len(path.read_text("utf-8").splitlines())
@@ -81,6 +101,18 @@ class SmartisaxOneStepControllerMigrationTest(unittest.TestCase):
             'one_step = (SRC / "SmartisaxOneStepController.java").read_text(encoding="utf-8")',
             offline,
         )
+        plan = PLAN.read_text("utf-8")
+        for token in (
+            "boolean transactResult = true;",
+            "return transactResult;",
+            "falseResult.transactResult = false;",
+            'assertTrue(successfulRequest.getBoolean("ok"));',
+            'assertFalse(falseRequest.getBoolean("ok"));',
+            'assertEquals("IWindowManager.transact(2001)", falseRequest.getString("method"));',
+            "assertEquals(success.events, falseResult.events);",
+            '"fun handle(context: Context?, operation: String?, display: JSONObject?): JSONObject",',
+        ):
+            self.assertIn(token, plan)
 
     def test_legacy_lint_lineage_is_exact(self):
         issues = ET.parse(BASELINE).getroot().findall("issue")
