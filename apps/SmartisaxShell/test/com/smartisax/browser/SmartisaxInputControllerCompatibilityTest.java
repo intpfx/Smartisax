@@ -246,7 +246,7 @@ public final class SmartisaxInputControllerCompatibilityTest {
     @Test
     public void staticJavaHandleAbiAndPrivateConstructionStayCompatible() throws Exception {
         Class<?> type = SmartisaxInputController.class;
-        assertFalse(Modifier.isPublic(type.getModifiers()));
+        assertTrue(Modifier.isPublic(type.getModifiers()));
         assertTrue(Modifier.isFinal(type.getModifiers()));
         Constructor<?> constructor = type.getDeclaredConstructor();
         assertTrue(Modifier.isPrivate(constructor.getModifiers()));

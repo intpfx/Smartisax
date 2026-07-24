@@ -12,7 +12,7 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
-private class SmartisaxInputController private constructor() {
+internal class SmartisaxInputController private constructor() {
     companion object {
         private val TOUCH_LOCK = Any()
         private val INJECT_LOCK = Any()

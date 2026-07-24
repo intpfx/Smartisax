@@ -23,6 +23,9 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -31,6 +34,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -51,6 +56,39 @@ import org.webrtc.SessionDescription;
 public final class SmartisaxWebRtcRuntimeCompatibilityTest {
     private static final Context CONTEXT = ApplicationProvider.getApplicationContext();
     private static final String OWNER = "com.smartisax.browser.SmartisaxWebRtcRuntime";
+
+    private enum PortalCallerStage {
+        LEGACY_JAVA,
+        KOTLIN_OWNER
+    }
+
+    private static final List<String> PORTAL_RUNTIME_CALLS = Arrays.asList(
+            "statusJson:()Lorg/json/JSONObject;",
+            "configJson:()Lorg/json/JSONObject;",
+            "configJson:()Lorg/json/JSONObject;",
+            "answer:(Landroid/content/Context;"
+                    + "Lcom/smartisax/browser/SmartisaxWebRtcRuntime$FrameProvider;"
+                    + "Lcom/smartisax/browser/SmartisaxWebRtcRuntime$InputHandler;"
+                    + "Lorg/json/JSONObject;)Lorg/json/JSONObject;",
+            "statusJson:()Lorg/json/JSONObject;",
+            "configJson:()Lorg/json/JSONObject;",
+            "updateConfig:(Lorg/json/JSONObject;)Lorg/json/JSONObject;",
+            "captureProbeJson:(Landroid/content/Context;"
+                    + "Landroid/graphics/Point;)Lorg/json/JSONObject;",
+            "closeSessions:(Lorg/json/JSONObject;)Lorg/json/JSONObject;");
+
+    private static final List<String> PORTAL_RUNTIME_SOURCE_REFERENCES = Arrays.asList(
+            "statusJson",
+            "configJson",
+            "configJson",
+            "answer",
+            "FrameProvider",
+            "InputHandler",
+            "statusJson",
+            "configJson",
+            "updateConfig",
+            "captureProbeJson",
+            "closeSessions");
 
     @Before
     public void resetRuntimeState() throws Exception {
@@ -160,7 +198,13 @@ public final class SmartisaxWebRtcRuntimeCompatibilityTest {
                 + javap("com.smartisax.browser.SmartisaxTouchMarker$MarkerView$3$1")
                 + javap("com.smartisax.browser.SmartisaxTouchMarker$MarkerView$4");
         String input = javap("com.smartisax.browser.SmartisaxInputController$Companion");
-        assertEquals(9, countLines(portal, "invokestatic", "SmartisaxWebRtcRuntime."));
+        PortalCallerStage portalStage =
+                classExists("com.smartisax.browser.DevicePortalService$Companion")
+                        ? PortalCallerStage.KOTLIN_OWNER
+                        : PortalCallerStage.LEGACY_JAVA;
+        assertPortalRuntimeCallerAbi(portal, devicePortalSource(), portalStage);
+        assertPortalRuntimeCallerOracleRejectsInvalidShapes();
+
         assertEquals(2, countLines(touch, "invokestatic", "SmartisaxWebRtcRuntime."));
         int legacyInput = countLines(input, "invokestatic", "SmartisaxWebRtcRuntime.");
         int kotlinInput = countLines(
@@ -172,7 +216,6 @@ public final class SmartisaxWebRtcRuntimeCompatibilityTest {
                 (legacyInput == 2 && kotlinInput == 0)
                         || (legacyInput == 0 && kotlinInput == 2));
         assertEquals(kotlinInput, countLines(input, "getstatic", "SmartisaxWebRtcRuntime.Companion"));
-        assertFalse(portal.contains("SmartisaxWebRtcRuntime$Companion"));
         assertFalse(touch.contains("SmartisaxWebRtcRuntime$Companion"));
         assertFalse(portal.contains("SmartisaxWebRtcRuntimeKt"));
         assertFalse(touch.contains("SmartisaxWebRtcRuntimeKt"));
@@ -1026,6 +1069,252 @@ public final class SmartisaxWebRtcRuntimeCompatibilityTest {
                     }
                     return null;
                 });
+    }
+
+    private static void assertPortalRuntimeCallerAbi(
+            String bytecode, String source, PortalCallerStage stage) {
+        List<String> sourceReferences = new ArrayList<>();
+        Matcher sourceMatcher = Pattern.compile(
+                "SmartisaxWebRtcRuntime(?:\\.Companion)?\\.([A-Za-z][A-Za-z0-9_]*)")
+                .matcher(source);
+        StringBuffer sourceWithoutRuntime = new StringBuffer();
+        while (sourceMatcher.find()) {
+            sourceReferences.add(sourceMatcher.group(1));
+            sourceMatcher.appendReplacement(sourceWithoutRuntime, "");
+        }
+        sourceMatcher.appendTail(sourceWithoutRuntime);
+        assertEquals(PORTAL_RUNTIME_SOURCE_REFERENCES, sourceReferences);
+        assertFalse(sourceWithoutRuntime.toString().contains("SmartisaxWebRtcRuntime"));
+        for (String forbidden : Arrays.asList(
+                "invokeLegacyStatic",
+                "INVISIBLE_REFERENCE",
+                "INVISIBLE_MEMBER",
+                "ERROR_SUPPRESSION",
+                "java.lang.invoke",
+                "MethodHandles",
+                "MethodHandle")) {
+            assertFalse(forbidden, source.contains(forbidden));
+        }
+
+        List<String> outerCalls = runtimeMethodCalls(
+                bytecode,
+                "invokestatic",
+                "com/smartisax/browser/SmartisaxWebRtcRuntime.");
+        List<String> companionCalls = runtimeMethodCalls(
+                bytecode,
+                "invokevirtual",
+                "com/smartisax/browser/SmartisaxWebRtcRuntime$Companion.");
+        List<String> dispatch = runtimeDispatch(bytecode);
+        if (stage == PortalCallerStage.LEGACY_JAVA) {
+            assertEquals(PORTAL_RUNTIME_CALLS, outerCalls);
+            assertTrue(companionCalls.isEmpty());
+            List<String> expected = new ArrayList<>();
+            for (String signature : PORTAL_RUNTIME_CALLS) {
+                expected.add("outer:" + signature);
+            }
+            assertEquals(expected, dispatch);
+            assertFalse(bytecode.contains("SmartisaxWebRtcRuntime$Companion"));
+        } else {
+            assertTrue(outerCalls.isEmpty());
+            assertEquals(PORTAL_RUNTIME_CALLS, companionCalls);
+            List<String> expected = new ArrayList<>();
+            for (String signature : PORTAL_RUNTIME_CALLS) {
+                expected.add("getstatic:Companion");
+                expected.add("companion:" + signature);
+            }
+            assertEquals(expected, dispatch);
+            assertEquals(
+                    9,
+                    countLines(
+                            bytecode,
+                            "getstatic",
+                            "SmartisaxWebRtcRuntime.Companion:"
+                                    + "Lcom/smartisax/browser/"
+                                    + "SmartisaxWebRtcRuntime$Companion;"));
+        }
+        for (String forbidden : Arrays.asList(
+                "SmartisaxWebRtcRuntime.INSTANCE",
+                "SmartisaxWebRtcRuntimeKt",
+                "SmartisaxWebRtcRuntime::",
+                "invokedynamic")) {
+            assertFalse(forbidden, "invokedynamic".equals(forbidden) ? Pattern.compile("(?m)^.*invokedynamic.*Runtime.*$").matcher(bytecode).find() : bytecode.contains(forbidden));
+        }
+    }
+
+    private static List<String> runtimeMethodCalls(
+            String bytecode, String opcode, String ownerPrefix) {
+        List<String> calls = new ArrayList<>();
+        String marker = "// Method " + ownerPrefix;
+        for (String line : bytecode.split("\\R")) {
+            int index = line.indexOf(marker);
+            if (line.contains(opcode) && index >= 0) {
+                calls.add(line.substring(index + marker.length()).trim());
+            }
+        }
+        return calls;
+    }
+
+    private static List<String> runtimeDispatch(String bytecode) {
+        List<String> dispatch = new ArrayList<>();
+        for (String line : bytecode.split("\\R")) {
+            if (!line.contains("SmartisaxWebRtcRuntime")) continue;
+            if (line.contains("invokestatic")
+                    && line.contains(
+                            "// Method com/smartisax/browser/SmartisaxWebRtcRuntime.")) {
+                dispatch.add("outer:" + line.substring(
+                        line.indexOf(
+                                "// Method com/smartisax/browser/SmartisaxWebRtcRuntime.")
+                                + "// Method com/smartisax/browser/"
+                                        .concat("SmartisaxWebRtcRuntime.").length()).trim());
+            } else if (line.contains("getstatic")
+                    && line.contains("SmartisaxWebRtcRuntime.Companion:"
+                            + "Lcom/smartisax/browser/"
+                            + "SmartisaxWebRtcRuntime$Companion;")) {
+                dispatch.add("getstatic:Companion");
+            } else if (line.contains("invokevirtual")
+                    && line.contains(
+                            "// Method com/smartisax/browser/"
+                                    + "SmartisaxWebRtcRuntime$Companion.")) {
+                String marker =
+                        "// Method com/smartisax/browser/"
+                                + "SmartisaxWebRtcRuntime$Companion.";
+                dispatch.add(
+                        "companion:"
+                                + line.substring(line.indexOf(marker) + marker.length()).trim());
+            }
+        }
+        return dispatch;
+    }
+
+    private static String devicePortalSource() throws Exception {
+        Path current = Paths.get(System.getProperty("user.dir")).toAbsolutePath();
+        for (int depth = 0; depth < 6 && current != null; depth += 1) {
+            for (String relative : Arrays.asList(
+                    "apps/SmartisaxShell/src/com/smartisax/browser/"
+                            + "DevicePortalService.kt",
+                    "apps/SmartisaxShell/src/com/smartisax/browser/"
+                            + "DevicePortalService.java",
+                    "src/com/smartisax/browser/DevicePortalService.kt",
+                    "src/com/smartisax/browser/DevicePortalService.java")) {
+                Path candidate = current.resolve(relative);
+                if (Files.isRegularFile(candidate)) {
+                    return new String(Files.readAllBytes(candidate), StandardCharsets.UTF_8);
+                }
+            }
+            current = current.getParent();
+        }
+        throw new AssertionError("DevicePortalService source not found");
+    }
+
+    private static void assertPortalRuntimeCallerOracleRejectsInvalidShapes() {
+        String source = syntheticPortalSource();
+        String legacy = syntheticPortalBytecode(PortalCallerStage.LEGACY_JAVA);
+        String kotlin = syntheticPortalBytecode(PortalCallerStage.KOTLIN_OWNER);
+        assertPortalRuntimeCallerAbi(legacy, source, PortalCallerStage.LEGACY_JAVA);
+        assertPortalRuntimeCallerAbi(kotlin, source, PortalCallerStage.KOTLIN_OWNER);
+        assertThrows(
+                AssertionError.class,
+                () -> assertPortalRuntimeCallerAbi(
+                        legacy, source, PortalCallerStage.KOTLIN_OWNER));
+        assertThrows(
+                AssertionError.class,
+                () -> assertPortalRuntimeCallerAbi(
+                        kotlin, source, PortalCallerStage.LEGACY_JAVA));
+
+        String firstLegacyLine = legacy.substring(0, legacy.indexOf('\n') + 1);
+        assertThrows(
+                AssertionError.class,
+                () -> assertPortalRuntimeCallerAbi(
+                        legacy.substring(firstLegacyLine.length()),
+                        source,
+                        PortalCallerStage.LEGACY_JAVA));
+        assertThrows(
+                AssertionError.class,
+                () -> assertPortalRuntimeCallerAbi(
+                        legacy + firstLegacyLine, source, PortalCallerStage.LEGACY_JAVA));
+        String firstKotlinPair =
+                kotlin.substring(0, kotlin.indexOf('\n', kotlin.indexOf('\n') + 1) + 1);
+        assertThrows(
+                AssertionError.class,
+                () -> assertPortalRuntimeCallerAbi(
+                        legacy + firstKotlinPair,
+                        source,
+                        PortalCallerStage.LEGACY_JAVA));
+        assertThrows(
+                AssertionError.class,
+                () -> assertPortalRuntimeCallerAbi(
+                        legacy.replaceFirst(
+                                "\\QstatusJson:()Lorg/json/JSONObject;\\E",
+                                "statusJson:()Ljava/lang/String;"),
+                        source,
+                        PortalCallerStage.LEGACY_JAVA));
+        String reordered = legacy.replaceFirst(
+                "\\QstatusJson:()Lorg/json/JSONObject;\\E",
+                "swap:()V").replaceFirst(
+                        "\\QconfigJson:()Lorg/json/JSONObject;\\E",
+                        "statusJson:()Lorg/json/JSONObject;").replaceFirst(
+                                "\\Qswap:()V\\E",
+                                "configJson:()Lorg/json/JSONObject;");
+        assertThrows(
+                AssertionError.class,
+                () -> assertPortalRuntimeCallerAbi(
+                        reordered, source, PortalCallerStage.LEGACY_JAVA));
+        for (String forbiddenBytecode : Arrays.asList(
+                "getstatic // Field "
+                        + "com/smartisax/browser/SmartisaxWebRtcRuntime.INSTANCE:"
+                        + "Lcom/smartisax/browser/SmartisaxWebRtcRuntime;",
+                "invokedynamic #1 // call Runtime dynamically")) {
+            assertThrows(
+                    AssertionError.class,
+                    () -> assertPortalRuntimeCallerAbi(
+                            legacy + forbiddenBytecode + "\n",
+                            source,
+                            PortalCallerStage.LEGACY_JAVA));
+        }
+        for (String forbiddenSource : Arrays.asList(
+                "invokeLegacyStatic",
+                "Class.forName(\"com.smartisax.browser.SmartisaxWebRtcRuntime\")",
+                "java.lang.invoke.MethodHandles.lookup()")) {
+            assertThrows(
+                    AssertionError.class,
+                    () -> assertPortalRuntimeCallerAbi(
+                            legacy,
+                            source + forbiddenSource,
+                            PortalCallerStage.LEGACY_JAVA));
+        }
+    }
+
+    private static String syntheticPortalSource() {
+        StringBuilder source = new StringBuilder();
+        for (String reference : PORTAL_RUNTIME_SOURCE_REFERENCES) {
+            source.append("SmartisaxWebRtcRuntime.")
+                    .append(reference)
+                    .append(";\n");
+        }
+        return source.toString();
+    }
+
+    private static String syntheticPortalBytecode(PortalCallerStage stage) {
+        StringBuilder bytecode = new StringBuilder();
+        for (String signature : PORTAL_RUNTIME_CALLS) {
+            if (stage == PortalCallerStage.LEGACY_JAVA) {
+                bytecode.append("0: invokestatic // Method ")
+                        .append("com/smartisax/browser/SmartisaxWebRtcRuntime.")
+                        .append(signature)
+                        .append('\n');
+            } else {
+                bytecode.append("0: getstatic // Field ")
+                        .append("com/smartisax/browser/SmartisaxWebRtcRuntime.Companion:")
+                        .append("Lcom/smartisax/browser/")
+                        .append("SmartisaxWebRtcRuntime$Companion;\n");
+                bytecode.append("1: invokevirtual // Method ")
+                        .append("com/smartisax/browser/")
+                        .append("SmartisaxWebRtcRuntime$Companion.")
+                        .append(signature)
+                        .append('\n');
+            }
+        }
+        return bytecode.toString();
     }
 
     private static void assertStaticAbi(

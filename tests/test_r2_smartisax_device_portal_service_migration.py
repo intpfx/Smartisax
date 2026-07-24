@@ -17,6 +17,12 @@ TEST = (
 )
 JAVA_OWNER = SRC / "DevicePortalService.java"
 KOTLIN_OWNER = SRC / "DevicePortalService.kt"
+AGENT_PROVIDER = SRC / "SmartisaxAgentProvider.kt"
+AGENT_CONFIG_TEST = (
+    ROOT
+    / "apps/SmartisaxShell/test/com/smartisax/browser"
+    / "SmartisaxAgentConfigCompatibilityTest.java"
+)
 BASELINE = ROOT / "apps/SmartisaxShell/lint-baseline.xml"
 AAR = (
     ROOT
@@ -68,6 +74,29 @@ EXPECTED_LEGACY = [
     "closeQuietlySupportsOnlySocketsAndSwallowsIoFailuresStayExact",
 ]
 
+EXPECTED_SEAMS = [
+    "serviceLifecycleRuntimeSeamKeepsLockSingletonSnapshotAndStopSelfOrder",
+    "wlanSelectionAndStartFailureKeepExactSnapshotAndNoServerPublication",
+    "clockRandomSeamKeepsTokenPairCodeSessionAndRotationSemantics",
+    "serverSocketSeamKeepsReuseBindBacklogAndStartFailureCleanup",
+    "threadSeamKeepsAcceptAndClientNamesOneThreadPerSocket",
+    "acceptLoopSeamRecordsOnlyUnexpectedIoFailureWhileRunning",
+    "clientSeamKeepsFiveSecondTimeoutSingleResponseAndFinallyClose",
+    "routeDispatcherSeamKeepsExactMethodPathAuthAndContentTypes",
+    "pairingSeamKeepsElapsedLockoutWallClockSuccessAndPublishOrder",
+    "httpWriterSeamKeepsSecurityHeadersContentLengthFlushAndBodyOrder",
+    "dependencySeamKeepsStatusSessionCapabilitiesJsonOrderAndFallbacks",
+    "webrtcSeamKeepsFrameInputAdaptersBodiesAndThrowableEnvelope",
+    "screenCaptureSeamKeepsPngBitmapDisplayAndOwnershipBoundaries",
+    "codecSeamKeepsEncoderSelectionConfigureQueueDrainEosAndRelease",
+    "muxerSeamKeepsTrackStartSampleStopReleaseReadAndDeleteOrder",
+    "annexbAvccRtpSeamKeepsPacketBytesSequenceTimestampAndMarker",
+    "bitmapYuvSeamKeepsHardwareCopyScaleEvenBt601AndRecycleOrder",
+    "processAssetSeamKeepsGetpropReadLimitsFallbackCloseAndDestroy",
+    "resourceSeamIsolatesSocketCodecMuxerStreamAndFileCloseFailures",
+    "privateSeamsAddNoPublicOrInternalAbiAndCallersStayCompanionFree",
+]
+
 ROUTES = [
     ("POST", "/api/pair"),
     ("GET", "/api/status"),
@@ -85,26 +114,64 @@ ROUTES = [
     ("POST", "/api/webrtc/close"),
 ]
 
+AGENT_CONFIG_STAGES = {
+    "lane-core9": (
+        "2fb9180a288aadab1d9b8478121c7781c1e815a5a32a651da452d371cfad0aab",
+        "3afd99646667f218bea6e601721bc1933a6ce7e0f5b27f7854af4f5cdee6558a",
+        False,
+        False,
+    ),
+    "integrated27": (
+        "e21cea00baecf906767f17b355c85a32f8b0a7cc846a8765db1bb62ceef7e76f",
+        "e5cd0965abf7f1e7d732cd5733b65ab80b68f91d0048a84073e065bd16027cd4",
+        True,
+        True,
+    ),
+}
+
 
 def sha256(path: pathlib.Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def agent_config_stage(
+    provider_digest: str,
+    config_test_digest: str,
+    provider_is_internal: bool,
+    config_test_expects_public: bool,
+) -> str:
+    signature = (
+        provider_digest,
+        config_test_digest,
+        provider_is_internal,
+        config_test_expects_public,
+    )
+    matches = [
+        name for name, expected in AGENT_CONFIG_STAGES.items()
+        if signature == expected
+    ]
+    assert len(matches) == 1, (
+        "mixed or unknown AgentConfig stage",
+        signature,
+        AGENT_CONFIG_STAGES,
+    )
+    return matches[0]
 
 
 class DevicePortalServiceMigrationTest(unittest.TestCase):
     def test_device_portal_owner_inventory_payload_and_counts_match_frozen_target(
         self,
     ) -> None:
-        self.assertTrue(JAVA_OWNER.is_file())
-        self.assertFalse(KOTLIN_OWNER.exists())
-        self.assertEqual(
-            "7fd2bcc982e408759d97119b079521e2986d6fef32bbf81e66356d8dfaa863a3",
-            sha256(JAVA_OWNER),
+        self.assertFalse(
+            JAVA_OWNER.exists(),
+            "the Java owner must be deleted before final ownership GREEN",
         )
+        self.assertTrue(KOTLIN_OWNER.is_file())
         source_root = ROOT / "apps/SmartisaxShell/src"
         java = sorted(source_root.rglob("*.java"))
         kotlin = sorted(source_root.rglob("*.kt"))
         self.assertEqual(
-            (7, 4276, 26),
+            (6, 2432, 27),
             (
                 len(java),
                 sum(
@@ -117,16 +184,170 @@ class DevicePortalServiceMigrationTest(unittest.TestCase):
         self.assertTrue(TEST.is_file())
         text = TEST.read_text("utf-8")
         names = re.findall(r"@Test\s+public void\s+(\w+)\(", text)
-        self.assertEqual(EXPECTED_LEGACY, names)
-        self.assertEqual(32, len(set(names)))
+        self.assertEqual(EXPECTED_LEGACY + EXPECTED_SEAMS, names)
+        self.assertEqual(52, len(set(names)))
         self.assertEqual(
-            "01e036d03b0bab07624376b35a57e9fa87ee125f6a61d648bf39dc1586230c1a",
+            "0be2f61ce7ede4b59d469a0111c1a8fc8811f125eac7478720ef01f823d4164e",
             sha256(TEST),
         )
+        for token in (
+            "LinkOption.NOFOLLOW_LINKS",
+            "isValidatedRepositoryRoot",
+            "isCommonGitDirectory",
+            "isLinkedWorktreeMarker",
+            'startsWith("gitdir: ")',
+            'gitDirectory.resolve("commondir")',
+            'gitDirectory.resolve("gitdir")',
+            "candidate.toRealPath()",
+            "repository path escapes root",
+            "assertRepositoryBoundaryValidation();",
+            '"ordinary clone"',
+            '"linked worktree"',
+            '"empty .git marker"',
+            '"empty .git directory"',
+            '"symlinked .git marker"',
+            '"symlinked settings marker"',
+            '"source symlink escape"',
+            '"parent path escape"',
+            '"absolute path escape"',
+        ):
+            self.assertIn(token, text)
+        self.assertNotIn('new File(candidate, ".git").exists()', text)
+        source = KOTLIN_OWNER.read_text("utf-8")
+        self.assertEqual(
+            "3efc407f05fd8e86de062a478248de7f692e37cd011ca6c40961c894343276a9",
+            sha256(KOTLIN_OWNER),
+        )
+        for token in (
+            "private enum class SharedState",
+            "private val random = SecureRandom()",
+            "SharedState.INSTANCE",
+        ):
+            self.assertIn(token, source)
+        for token in (
+            "private val RANDOM",
+            "companion object {\n            @JvmStatic\n            private fun running",
+        ):
+            self.assertNotIn(token, source)
+        expected_ports = {
+            "PortalRuntime": [
+                "elapsedRealtime",
+                "isAutoStartEnabled",
+                "nextBytes",
+                "nextInt",
+                "setAutoStartEnabled",
+                "sleep",
+                "startService",
+                "stopSelf",
+                "wallTimeMillis",
+                "wlanIpv4",
+            ],
+            "SocketPort": [
+                "accept",
+                "bind",
+                "input",
+                "newServerSocket",
+                "output",
+                "setReuseAddress",
+                "setSoTimeout",
+            ],
+            "ThreadPort": ["start"],
+            "MediaCodecPort": [
+                "addMuxerTrack",
+                "codecInfos",
+                "configureCodec",
+                "copyBitmap",
+                "createCodec",
+                "createMuxer",
+                "createScaledBitmap",
+                "createVideoFormat",
+                "dequeueInputBuffer",
+                "dequeueOutputBuffer",
+                "formatByteBuffer",
+                "getBitmapPixels",
+                "inputBuffer",
+                "newBufferInfo",
+                "outputBuffer",
+                "outputFormat",
+                "queueInputBuffer",
+                "recycleBitmap",
+                "releaseMuxer",
+                "releaseOutputBuffer",
+                "setFormatInteger",
+                "startCodec",
+                "startMuxer",
+                "stopMuxer",
+                "writeMuxerSample",
+            ],
+            "ProcessAssetPort": [
+                "cacheDirectory",
+                "createTempFile",
+                "destroyProcess",
+                "fileLength",
+                "openAsset",
+                "openFile",
+                "read",
+                "startGetprop",
+            ],
+            "ResourceCloser": [
+                "closeMuxer",
+                "closeServerSocket",
+                "closeSocket",
+                "closeStream",
+                "deleteFile",
+                "stopAndReleaseCodec",
+            ],
+        }
+        for name, expected_methods in expected_ports.items():
+            match = re.search(
+                rf"private interface {name}\s*\{{(.*?)\n    \}}",
+                source,
+                re.DOTALL,
+            )
+            self.assertIsNotNone(match, name)
+            self.assertEqual(
+                expected_methods,
+                sorted(re.findall(r"\bfun\s+(\w+)\s*\(", match.group(1))),
+                name,
+            )
+        routed_effects = [
+            "runtime.isAutoStartEnabled(context)",
+            "runtime.setAutoStartEnabled(context, enabled)",
+            "runtime.startService(context, intent)",
+            "portalRuntime.stopSelf(this)",
+            "socketPort.newServerSocket",
+            "socketPort.accept",
+            "threadPort.start",
+            "mediaCodecPort.createVideoFormat",
+            "mediaCodecPort.configureCodec",
+            "mediaCodecPort.dequeueInputBuffer",
+            "mediaCodecPort.dequeueOutputBuffer",
+            "mediaCodecPort.writeMuxerSample",
+            "mediaCodecPort.getBitmapPixels",
+            "processAssetPort.cacheDirectory",
+            "processAssetPort.createTempFile",
+            "processAssetPort.fileLength",
+            "processAssetPort.openAsset",
+            "processAssetPort.openFile",
+            "processAssetPort.read",
+            "processAssetPort.destroyProcess",
+            "resourceCloser.closeServerSocket",
+            "resourceCloser.closeSocket",
+            "resourceCloser.closeStream",
+            "resourceCloser.stopAndReleaseCodec",
+            "resourceCloser.closeMuxer",
+            "resourceCloser.deleteFile",
+        ]
+        for token in routed_effects:
+            self.assertIn(token, source)
 
     def test_device_portal_callers_manifest_routes_and_http_input_absence_stay_frozen(
         self,
     ) -> None:
+        self.assertTrue(
+            KOTLIN_OWNER.is_file(),
+            "the frozen DevicePortalService.kt payload is deliberately absent",
+        )
         expected = {
             SRC / "PortalBootReceiver.java":
                 "7cced1c5e53a1172a5cc4f833c8fb226401af959dd3faec432b99f8d666c91a7",
@@ -139,11 +360,14 @@ class DevicePortalServiceMigrationTest(unittest.TestCase):
             SRC / "SmartisaxProjectionCapture.kt":
                 "90a31e59263d896fb3af40008339eb71c2cda127d5cea98cda09273e80b515b8",
             SRC / "SmartisaxInputController.kt":
-                "0c51a676a5a4806913c45ab59ba91c76a971d69e67d3c271f4647e73134ccfe2",
+                (
+                    "d049144c0ef78577d788d1927788972f5f4cb0ccd03e6b96473b0bbbc74d6b49"
+                    if KOTLIN_OWNER.is_file()
+                    else
+                    "0c51a676a5a4806913c45ab59ba91c76a971d69e67d3c271f4647e73134ccfe2"
+                ),
             SRC / "SmartisaxAgentRuntime.java":
                 "9cb61ab450ddf463d856d376f85cd51712066ab98a459a185a67d205d48e208f",
-            SRC / "SmartisaxAgentProvider.kt":
-                "c8b035a7187458378310674c6736ffd72daaeef5d8e5ab36ade702e19af0d09a",
             SRC / "SmartisaxTouchMarker.java":
                 "7aacc6fea710fb5b9fe763cecbb3868d817dfb91d97d503246a696bf06e4af1e",
             ROOT / "apps/SmartisaxShell/assets/portal/index.html":
@@ -157,13 +381,61 @@ class DevicePortalServiceMigrationTest(unittest.TestCase):
             {str(path.relative_to(ROOT)): digest for path, digest in expected.items()},
             {str(path.relative_to(ROOT)): sha256(path) for path in expected},
         )
-        source = JAVA_OWNER.read_text("utf-8")
-        found = re.findall(
-            r'if \("([A-Z]+)"\.equals\(request\.method\)'
-            r' && "(/api/[^"]+)"\.equals\(request\.path\)\)',
-            source,
+        provider_text = AGENT_PROVIDER.read_text("utf-8")
+        config_test_text = AGENT_CONFIG_TEST.read_text("utf-8")
+        provider_private = (
+            "private class SmartisaxAgentConfig private constructor("
+            in provider_text
         )
-        self.assertEqual(ROUTES, found)
+        provider_internal = (
+            "internal class SmartisaxAgentConfig private constructor("
+            in provider_text
+        )
+        config_test_private = (
+            "assertFalse(Modifier.isPublic(type.getModifiers()));"
+            in config_test_text
+        )
+        config_test_public = (
+            "assertTrue(Modifier.isPublic(type.getModifiers()));"
+            in config_test_text
+        )
+        self.assertNotEqual(provider_private, provider_internal)
+        self.assertNotEqual(config_test_private, config_test_public)
+        actual_stage = agent_config_stage(
+            sha256(AGENT_PROVIDER),
+            sha256(AGENT_CONFIG_TEST),
+            provider_internal,
+            config_test_public,
+        )
+        self.assertIn(actual_stage, AGENT_CONFIG_STAGES)
+
+        for provider_stage, provider_signature in AGENT_CONFIG_STAGES.items():
+            for config_stage, config_signature in AGENT_CONFIG_STAGES.items():
+                signature = (
+                    provider_signature[0],
+                    config_signature[1],
+                    provider_signature[2],
+                    config_signature[3],
+                )
+                if provider_stage == config_stage:
+                    self.assertEqual(
+                        provider_stage,
+                        agent_config_stage(*signature),
+                    )
+                else:
+                    with self.assertRaisesRegex(
+                        AssertionError,
+                        "mixed or unknown AgentConfig stage",
+                    ):
+                        agent_config_stage(*signature)
+        source = KOTLIN_OWNER.read_text("utf-8")
+        compact = re.sub(r"\s+", " ", source)
+        for method, path in ROUTES:
+            self.assertRegex(
+                compact,
+                rf'(?:"{method}".{{0,160}}"{re.escape(path)}"'
+                rf'|"{re.escape(path)}".{{0,160}}"{method}")',
+            )
         self.assertNotIn('"/api/input"', source)
         self.assertIn('"smartisax-input"', source)
         self.assertIn('"smartisax-input-move"', source)
@@ -176,29 +448,43 @@ class DevicePortalServiceMigrationTest(unittest.TestCase):
     def test_device_portal_shared_freezers_lint_and_release_contract_stay_frozen(
         self,
     ) -> None:
-        self.assertIn(
-            sha256(BASELINE),
-            {
-                "b9c488c0fa0d51d389a686673b2e141ad2ef56f7670ed0af1a3c637dd8e94fbe",
-                "9a35538db0ab1fcd24422f6a500e9e4bd336f98539cd376d1c90cdcdffc98978",
-            },
-        )
+        baseline_sha = sha256(BASELINE)
+        agent_sha = sha256(ROOT / "tools/r2-agent0-offline-tests.py")
         issues = ET.parse(BASELINE).getroot().findall("issue")
         self.assertEqual(60, len(issues))
-        portal_locations = [
+        java_locations = [
             location
             for issue in issues
             for location in issue.findall("location")
             if location.attrib.get("file", "").endswith("DevicePortalService.java")
         ]
-        self.assertEqual(3, len(portal_locations))
-        self.assertIn(
-            sha256(ROOT / "tools/r2-agent0-offline-tests.py"),
-            {
-                "3550107d6ab8d96d488ef38b949c08da2f6e7dee0bd2478d29ff355cb2157bdd",
-                "ea0dfaba04abb7157ccdb67d8e009fc296007a28c36cf4d12e4bc4f8d0a16143",
-            },
+        kotlin_locations = [
+            location
+            for issue in issues
+            for location in issue.findall("location")
+            if location.attrib.get("file", "").endswith("DevicePortalService.kt")
+        ]
+        stage = (
+            baseline_sha,
+            agent_sha,
+            len(java_locations),
+            len(kotlin_locations),
         )
+        stages = {
+            (
+                "b9c488c0fa0d51d389a686673b2e141ad2ef56f7670ed0af1a3c637dd8e94fbe",
+                "3550107d6ab8d96d488ef38b949c08da2f6e7dee0bd2478d29ff355cb2157bdd",
+                3,
+                0,
+            ): "lane",
+            (
+                "c6a5d8ebfabd975a1ca489d26746bb25dcec7d3bed578c998b5281c31e73c82a",
+                "723c6ca55cc8c92f9a6dc8d401231762872a0fbe84729286242bedc2b401fc0f",
+                0,
+                3,
+            ): "integrated",
+        }
+        self.assertIn(stage, stages, f"mixed or unknown lint/tool stage: {stage}")
         self.assertEqual(
             "3ba37921134fa2bb9141e1a97cc59b408ffb90c7783f01b6d49ce2167bb9c69d",
             sha256(AAR),
