@@ -2,6 +2,8 @@ package com.smartisax.browser
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.graphics.Point
+import android.os.SystemClock
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -20,7 +22,7 @@ import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
 
-private class SmartisaxAgentConfig private constructor(
+internal class SmartisaxAgentConfig private constructor(
     @JvmField val providerPreference: String,
     @JvmField val mimoApiKey: String?,
     @JvmField val deepSeekApiKey: String?,
@@ -454,7 +456,7 @@ private class SmartisaxAgentProviders private constructor() {
                 val content = JSONArray()
                 content.put(JSONObject().put("type", "text").put("text", stepPrompt(request, true)))
                 content.put(JSONObject().put("type", "image_url").put("image_url",
-                    JSONObject().put("url", request.observation.jpegDataUrl())))
+                    JSONObject().put("url", request.observation!!.jpegDataUrl())))
                 messages.put(JSONObject().put("role", "user").put("content", content))
                 body.put("messages", messages)
                 return actionFromChatResponse(postJson(
@@ -653,7 +655,7 @@ private class SmartisaxAgentProviders private constructor() {
     }
 }
 
-private class SmartisaxScreenCapture private constructor() {
+internal class SmartisaxScreenCapture private constructor() {
     private fun interface ClassResolver {
         @Throws(ReflectiveOperationException::class)
         fun resolve(className: String): Class<*>
@@ -1175,6 +1177,1312 @@ private class SmartisaxScreenCapture private constructor() {
                 }
             }
             return signature
+        }
+    }
+}
+
+internal class SmartisaxAgentRuntime private constructor(
+    context: Context,
+    private val runtime: Runtime,
+) {
+    private interface Worker {
+        fun start()
+        fun isAlive(): Boolean
+        fun interrupt()
+    }
+
+    private interface Runtime {
+        fun applicationContext(context: Context): Context
+        fun currentTimeMillis(): Long
+        fun elapsedRealtime(): Long
+        fun sleep(ms: Long)
+        fun newWorker(block: () -> Unit, name: String): Worker
+        fun loadConfig(context: Context): SmartisaxAgentConfig
+        @Throws(IOException::class)
+        fun createProvider(id: String?): SmartisaxAgentProvider
+        @Throws(IOException::class)
+        fun capture(context: Context): SmartisaxScreenCapture.AgentObservation
+        @Throws(JSONException::class)
+        fun display(context: Context): JSONObject
+        @Throws(JSONException::class)
+        fun oneStepState(context: Context): JSONObject
+        @Throws(JSONException::class)
+        fun accessibilityTree(context: Context): JSONObject
+        @Throws(IOException::class, JSONException::class)
+        fun input(body: JSONObject): JSONObject
+        @Throws(IOException::class, JSONException::class)
+        fun oneStep(context: Context, operation: String, display: JSONObject): JSONObject
+        fun clickNode(context: Context, nodeId: String): JSONObject
+        fun displaySize(context: Context): Point
+        fun accessibilitySummary(context: Context): JSONObject
+        fun accessibilityTargetSummary(context: Context): JSONObject
+    }
+
+    private class ThreadWorker(
+        private val thread: Thread,
+    ) : Worker {
+        override fun start() = thread.start()
+        override fun isAlive(): Boolean = thread.isAlive
+        override fun interrupt() = thread.interrupt()
+    }
+
+    private object AndroidRuntime : Runtime {
+        override fun applicationContext(context: Context): Context =
+            context.applicationContext
+
+        override fun currentTimeMillis(): Long = System.currentTimeMillis()
+        override fun elapsedRealtime(): Long = SystemClock.elapsedRealtime()
+        override fun sleep(ms: Long) = Thread.sleep(ms)
+        override fun newWorker(block: () -> Unit, name: String): Worker =
+            ThreadWorker(Thread(block, name))
+
+        override fun loadConfig(context: Context): SmartisaxAgentConfig =
+            SmartisaxAgentConfig.load(context)
+
+        override fun createProvider(id: String?): SmartisaxAgentProvider =
+            SmartisaxAgentProviders.create(id)
+
+        override fun capture(context: Context): SmartisaxScreenCapture.AgentObservation =
+            SmartisaxScreenCapture.captureForAgent(context)
+
+        override fun display(context: Context): JSONObject =
+            SmartisaxScreenCapture.displayJson(context)
+
+        override fun oneStepState(context: Context): JSONObject =
+            invokePrivateStatic(
+                "com.smartisax.browser.SmartisaxOneStepController",
+                "systemStateJson",
+                arrayOf(Context::class.java),
+                arrayOf(context),
+            )
+
+        override fun accessibilityTree(context: Context): JSONObject =
+            SmartisaxAccessibilityService.treeJson(context)
+
+        override fun input(body: JSONObject): JSONObject =
+            invokePrivateStatic(
+                "com.smartisax.browser.SmartisaxInputController",
+                "handle",
+                arrayOf(JSONObject::class.java),
+                arrayOf(body),
+            )
+
+        override fun oneStep(
+            context: Context,
+            operation: String,
+            display: JSONObject,
+        ): JSONObject =
+            invokePrivateStatic(
+                "com.smartisax.browser.SmartisaxOneStepController",
+                "handle",
+                arrayOf(
+                    Context::class.java,
+                    String::class.java,
+                    JSONObject::class.java,
+                ),
+                arrayOf(context, operation, display),
+            )
+
+        override fun clickNode(context: Context, nodeId: String): JSONObject =
+            SmartisaxAccessibilityService.clickNode(context, nodeId)
+
+        override fun displaySize(context: Context): Point =
+            SmartisaxScreenCapture.realDisplaySize(context)
+
+        override fun accessibilitySummary(context: Context): JSONObject =
+            SmartisaxAccessibilityService.summaryJson(context)
+
+        override fun accessibilityTargetSummary(context: Context): JSONObject =
+            SmartisaxAccessibilityService.targetSummaryJson(context)
+
+        private fun invokePrivateStatic(
+            owner: String,
+            name: String,
+            parameterTypes: Array<Class<*>>,
+            arguments: Array<Any?>,
+        ): JSONObject {
+            try {
+                val type = Class.forName(owner)
+                val method = type.getDeclaredMethod(name, *parameterTypes)
+                method.isAccessible = true
+                return method.invoke(null, *arguments) as JSONObject
+            } catch (error: java.lang.reflect.InvocationTargetException) {
+                when (val cause = error.cause) {
+                    is IOException -> throw cause
+                    is JSONException -> throw cause
+                    is RuntimeException -> throw cause
+                    is Error -> throw cause
+                    else -> throw IOException("agent_runtime_reflection_invoke_failed", cause)
+                }
+            } catch (error: ReflectiveOperationException) {
+                throw IOException("agent_runtime_reflection_failed", error)
+            }
+        }
+    }
+
+    private val context = runtime.applicationContext(context)
+    private val lock = Any()
+    private var worker: Worker? = null
+    private var stopRequested = false
+    private var state = "idle"
+    private var goal = ""
+    private var providerId = ""
+    private var lastError = ""
+    private var step = 0
+    private var startedAtMs = 0L
+    private var updatedAtMs = 0L
+    private val transcript = JSONArray()
+
+    fun start(requestedGoal: String?): JSONObject {
+        var cleanGoal = trimLegacy(requestedGoal.orEmpty())
+        synchronized(lock) {
+            if (worker?.isAlive() == true) {
+                return statusWithErrorLocked("agent_already_running")
+            }
+            if (cleanGoal.isEmpty()) {
+                return statusWithErrorLocked("missing_goal")
+            }
+            if (cleanGoal.length > 600) {
+                cleanGoal = cleanGoal.substring(0, 600)
+            }
+            val config = runtime.loadConfig(context)
+            val selected = config.selectedProviderId()
+            if (selected.isEmpty()) {
+                return statusWithErrorLocked("missing_model_api_key")
+            }
+            if (selected == SmartisaxAgentConfig.PROVIDER_MIMO && !config.hasMimoKey()) {
+                return statusWithErrorLocked("missing_mimo_api_key")
+            }
+            if (selected == SmartisaxAgentConfig.PROVIDER_DEEPSEEK && !config.hasDeepSeekKey()) {
+                return statusWithErrorLocked("missing_deepseek_api_key")
+            }
+            stopRequested = false
+            state = "running"
+            goal = cleanGoal
+            providerId = selected
+            lastError = ""
+            step = 0
+            startedAtMs = runtime.currentTimeMillis()
+            updatedAtMs = startedAtMs
+            clearTranscriptLocked()
+            val runGoal = cleanGoal
+            worker = runtime.newWorker(
+                { runLoop(runGoal, config) },
+                "SmartisaxAgentRuntime",
+            )
+            worker!!.start()
+            return statusJsonLocked()
+        }
+    }
+
+    fun stop(): JSONObject {
+        synchronized(lock) {
+            stopRequested = true
+            if (state == "running") {
+                state = "stopping"
+            }
+            worker?.interrupt()
+            updatedAtMs = runtime.currentTimeMillis()
+            return statusJsonLocked()
+        }
+    }
+
+    fun statusJson(): JSONObject {
+        synchronized(lock) {
+            return statusJsonLocked()
+        }
+    }
+
+    private fun runLoop(runGoal: String, config: SmartisaxAgentConfig) {
+        var previousResult = ""
+        var previousTap: SmartisaxAgentAction? = null
+        var previousKey: SmartisaxAgentAction? = null
+        var previousNode: SmartisaxAgentAction? = null
+        var previousTapHadVisualCheck = false
+        var previousTapChanged = true
+        var previousKeyHadVisualCheck = false
+        var previousKeyChanged = true
+        var previousNodeHadVisualCheck = false
+        var previousNodeChanged = true
+        var uiActionAttempted = false
+        var lastUiActionVerifiedChange = false
+        var previousObservedScreenChanged = false
+        var reobserveSkips = 0
+        try {
+            val provider = runtime.createProvider(config.selectedProviderId())
+            for (index in 1..MAX_STEPS) {
+                if (isStopRequested()) {
+                    finishState("stopped", "stop_requested")
+                    return
+                }
+                updateStep(index, provider.id())
+                val observation =
+                    if (provider.needsVision()) runtime.capture(context) else null
+                val display = runtime.display(context)
+                val systemState = runtime.oneStepState(context)
+                val accessibilityTree = runtime.accessibilityTree(context)
+                val request = StepRequest(
+                    runGoal,
+                    index,
+                    provider.id(),
+                    config,
+                    observation,
+                    display,
+                    systemState,
+                    accessibilityTree,
+                    transcriptSnapshot(),
+                    previousResult,
+                )
+                recordStep(
+                    index,
+                    provider.id(),
+                    observation,
+                    null,
+                    0L,
+                    "planning",
+                    planningResult(display, systemState, accessibilityTree),
+                )
+                val planStart = runtime.elapsedRealtime()
+                val action: SmartisaxAgentAction
+                var planMs: Long
+                try {
+                    action = provider.plan(request)
+                    planMs = maxOf(0L, runtime.elapsedRealtime() - planStart)
+                } catch (error: Exception) {
+                    planMs = maxOf(0L, runtime.elapsedRealtime() - planStart)
+                    val failure = providerFailureResult(error, config, planMs)
+                    previousResult = failure.toString()
+                    recordStep(
+                        index,
+                        provider.id(),
+                        observation,
+                        null,
+                        planMs,
+                        "paused_provider_error",
+                        failure,
+                    )
+                    finishState(
+                        "paused",
+                        failure.optString("reason", "provider_request_failed"),
+                    )
+                    return
+                }
+                if (action.isLowConfidence()) {
+                    recordStep(
+                        index,
+                        provider.id(),
+                        observation,
+                        action,
+                        planMs,
+                        "paused_low_confidence",
+                        null,
+                    )
+                    finishState("paused", "low_confidence")
+                    return
+                }
+                val freshnessCheck = preActionFreshnessGuard(provider, observation, action)
+                if (freshnessCheck.shouldReobserve) {
+                    previousResult = freshnessCheck.result!!.toString()
+                    reobserveSkips++
+                    val status =
+                        if (reobserveSkips > MAX_REOBSERVE_SKIPS) {
+                            "paused_screen_changed_before_action"
+                        } else {
+                            "skipped_reobserve_screen_changed"
+                        }
+                    recordStep(
+                        index,
+                        provider.id(),
+                        observation,
+                        action,
+                        planMs,
+                        status,
+                        freshnessCheck.result,
+                    )
+                    if (reobserveSkips > MAX_REOBSERVE_SKIPS) {
+                        finishState(
+                            "paused",
+                            "screen_changed_before_action_reobserve_limit",
+                        )
+                        return
+                    }
+                    sleepInterruptibly(REOBSERVE_SETTLE_DELAY_MS)
+                    continue
+                }
+                val guard = coordinateGuard(action, display)
+                if (guard != null) {
+                    if (
+                        shouldReobserveCoordinateGuard(
+                            provider,
+                            previousObservedScreenChanged,
+                            reobserveSkips,
+                        )
+                    ) {
+                        val reobserveResult = coordinateReobserveResult(guard)
+                        previousResult = reobserveResult.toString()
+                        reobserveSkips++
+                        recordStep(
+                            index,
+                            provider.id(),
+                            observation,
+                            action,
+                            planMs,
+                            "skipped_coordinate_guard_reobserve",
+                            reobserveResult,
+                        )
+                        sleepInterruptibly(REOBSERVE_SETTLE_DELAY_MS)
+                        continue
+                    }
+                    recordStep(
+                        index,
+                        provider.id(),
+                        observation,
+                        action,
+                        planMs,
+                        "paused_coordinate_guard",
+                        guard,
+                    )
+                    finishState("paused", guard.optString("reason", "coordinate_guard"))
+                    return
+                }
+                val result = executeAction(action, display)
+                if (action.type == "finish") {
+                    val finishGate = finishGate(
+                        runGoal,
+                        action,
+                        uiActionAttempted,
+                        lastUiActionVerifiedChange,
+                        systemState,
+                        accessibilityTree,
+                    )
+                    result.put("finishGate", finishGate)
+                    if (!finishGate.optBoolean("accepted", false)) {
+                        recordStep(
+                            index,
+                            provider.id(),
+                            observation,
+                            action,
+                            planMs,
+                            "paused_finish_unverified",
+                            result,
+                        )
+                        finishState(
+                            "paused",
+                            finishGate.optString(
+                                "reason",
+                                "finish_requires_verified_screen_change",
+                            ),
+                        )
+                        return
+                    }
+                    previousResult = result.toString()
+                    recordStep(
+                        index,
+                        provider.id(),
+                        observation,
+                        action,
+                        planMs,
+                        "executed",
+                        result,
+                    )
+                    finishState(
+                        "complete",
+                        if (action.message.isNotEmpty()) action.message else "finished",
+                    )
+                    return
+                }
+                if (action.type == "ask_user") {
+                    previousResult = result.toString()
+                    recordStep(
+                        index,
+                        provider.id(),
+                        observation,
+                        action,
+                        planMs,
+                        "executed",
+                        result,
+                    )
+                    finishState("paused", action.message)
+                    return
+                }
+                val actionFailure = actionFailure(action, result)
+                if (actionFailure != null) {
+                    previousResult = result.toString()
+                    recordStep(
+                        index,
+                        provider.id(),
+                        observation,
+                        action,
+                        planMs,
+                        "paused_action_not_satisfied",
+                        result,
+                    )
+                    finishState(
+                        "paused",
+                        actionFailure.optString("reason", "action_not_satisfied"),
+                    )
+                    return
+                }
+                val postActionCheck =
+                    observeAfterAction(provider, observation, action, result)
+                if (postActionCheck.uiAction) {
+                    uiActionAttempted = true
+                    lastUiActionVerifiedChange =
+                        postActionCheck.comparable && postActionCheck.screenChanged
+                }
+                if (postActionCheck.comparable) {
+                    previousObservedScreenChanged = postActionCheck.screenChanged
+                }
+                val repeatedTapNoChange =
+                    action.type == "tap" &&
+                        previousTap != null &&
+                        sameTap(action, previousTap) &&
+                        previousTapHadVisualCheck &&
+                        !previousTapChanged &&
+                        postActionCheck.comparable &&
+                        !postActionCheck.screenChanged
+                val repeatedKeyNoChange =
+                    action.type == "key" &&
+                        previousKey != null &&
+                        sameKey(action, previousKey) &&
+                        previousKeyHadVisualCheck &&
+                        !previousKeyChanged &&
+                        postActionCheck.comparable &&
+                        !postActionCheck.screenChanged
+                val repeatedNodeNoChange =
+                    action.type == "click_node" &&
+                        previousNode != null &&
+                        sameNode(action, previousNode) &&
+                        previousNodeHadVisualCheck &&
+                        !previousNodeChanged &&
+                        postActionCheck.comparable &&
+                        !postActionCheck.screenChanged
+                if (action.type == "tap") {
+                    previousTap = action
+                    previousTapHadVisualCheck = postActionCheck.comparable
+                    previousTapChanged = postActionCheck.screenChanged
+                }
+                if (action.type == "key") {
+                    previousKey = action
+                    previousKeyHadVisualCheck = postActionCheck.comparable
+                    previousKeyChanged = postActionCheck.screenChanged
+                }
+                if (action.type == "click_node") {
+                    previousNode = action
+                    previousNodeHadVisualCheck = postActionCheck.comparable
+                    previousNodeChanged = postActionCheck.screenChanged
+                }
+                reobserveSkips = 0
+                previousResult = result.toString()
+                val status =
+                    when {
+                        repeatedTapNoChange -> "paused_repeated_tap_no_screen_change"
+                        repeatedKeyNoChange -> "paused_repeated_key_no_screen_change"
+                        repeatedNodeNoChange -> "paused_repeated_node_no_screen_change"
+                        else -> "executed"
+                    }
+                recordStep(
+                    index,
+                    provider.id(),
+                    observation,
+                    action,
+                    planMs,
+                    status,
+                    result,
+                )
+                if (repeatedTapNoChange) {
+                    finishState("paused", "repeated_tap_no_screen_change")
+                    return
+                }
+                if (repeatedKeyNoChange) {
+                    finishState("paused", "repeated_key_no_screen_change")
+                    return
+                }
+                if (repeatedNodeNoChange) {
+                    finishState("paused", "repeated_node_no_screen_change")
+                    return
+                }
+                sleepInterruptibly(250L)
+            }
+            finishState("paused", "max_steps_reached")
+        } catch (_: InterruptedException) {
+            finishState("stopped", "interrupted")
+        } catch (error: Exception) {
+            finishState("error", config.redact(error.toString()))
+        } catch (error: Throwable) {
+            finishState("error", config.redact(error.toString()))
+        }
+    }
+
+    @Throws(JSONException::class)
+    private fun planningResult(
+        display: JSONObject,
+        systemState: JSONObject,
+        accessibilityTree: JSONObject,
+    ): JSONObject {
+        val result = JSONObject()
+        result.put("type", "provider_planning")
+        result.put("message", "Provider request started.")
+        result.put("display", display)
+        result.put("oneStep", systemState.optJSONObject("oneStep"))
+        val accessibility = JSONObject()
+        accessibility.put("hasRoot", accessibilityTree.optBoolean("hasRoot", false))
+        accessibility.put("rootCount", accessibilityTree.optInt("rootCount", 0))
+        accessibility.put("windowCount", accessibilityTree.optInt("windowCount", 0))
+        accessibility.put("nodeCount", accessibilityTree.optInt("nodeCount", 0))
+        accessibility.put("truncated", accessibilityTree.optBoolean("truncated", false))
+        result.put("accessibility", accessibility)
+        return result
+    }
+
+    @Throws(JSONException::class)
+    private fun providerFailureResult(
+        error: Exception?,
+        config: SmartisaxAgentConfig,
+        planMs: Long,
+    ): JSONObject {
+        val redacted = config.redact(error?.toString().orEmpty())
+        val reason = providerFailureReason(redacted)
+        val result = JSONObject()
+        result.put("type", "provider_error")
+        result.put(
+            "guard",
+            if (reason.startsWith("provider_network") || reason.endsWith("_timeout")) {
+                "provider_network_guard"
+            } else {
+                "provider_error_guard"
+            },
+        )
+        result.put("reason", reason)
+        result.put("planMs", planMs)
+        result.put("message", "Provider did not return a safe action; paused.")
+        result.put("error", redacted)
+        return result
+    }
+
+    @Suppress("DEPRECATION", "DEPRECATION_ERROR")
+    private fun providerFailureReason(error: String?): String {
+        val value = error.orEmpty().toLowerCase()
+        if (
+            value.contains("provider_network_dns_unavailable") ||
+            value.contains("unknownhost") ||
+            value.contains("unknown host") ||
+            value.contains("no address associated")
+        ) {
+            return "provider_network_dns_unavailable"
+        }
+        if (
+            value.contains("provider_network_unavailable") ||
+            value.contains("network is unreachable") ||
+            value.contains("failed to connect") ||
+            value.contains("connectexception")
+        ) {
+            return "provider_network_unavailable"
+        }
+        if (
+            value.contains("provider_request_timeout") ||
+            value.contains("sockettimeoutexception") ||
+            value.contains("timed out") ||
+            value.contains("timeout")
+        ) {
+            return "provider_request_timeout"
+        }
+        if (
+            value.contains("missing_mimo_api_key") ||
+            value.contains("missing_deepseek_api_key")
+        ) {
+            return "provider_missing_api_key"
+        }
+        return "provider_request_failed"
+    }
+
+    @Throws(IOException::class, JSONException::class, InterruptedException::class)
+    private fun preActionFreshnessGuard(
+        provider: SmartisaxAgentProvider,
+        plannedObservation: SmartisaxScreenCapture.AgentObservation?,
+        action: SmartisaxAgentAction,
+    ): PreActionCheck {
+        if (
+            !provider.needsVision() ||
+            plannedObservation == null ||
+            !requiresFreshVision(action.type)
+        ) {
+            return PreActionCheck.none()
+        }
+        sleepInterruptibly(PRE_ACTION_OBSERVE_DELAY_MS)
+        val freshObservation = runtime.capture(context)
+        val check = screenDiffJson(plannedObservation, freshObservation)
+        if (!check.optBoolean("screenChanged", false)) {
+            return PreActionCheck.none()
+        }
+        val result = JSONObject()
+        result.put("type", "runtime_guard")
+        result.put("guard", "screen_freshness_guard")
+        result.put("reason", "screen_changed_before_action")
+        result.put("actionSkipped", true)
+        result.put(
+            "message",
+            "Screen changed materially after planning; skipped stale action and will reobserve.",
+        )
+        result.put("preActionCheck", check)
+        result.put("freshObservation", freshObservation.summaryJson())
+        return PreActionCheck(true, result)
+    }
+
+    private fun requiresFreshVision(actionType: String): Boolean =
+        isUiAction(actionType) || actionType == "finish"
+
+    private fun shouldReobserveCoordinateGuard(
+        provider: SmartisaxAgentProvider,
+        previousObservedScreenChanged: Boolean,
+        reobserveSkips: Int,
+    ): Boolean =
+        provider.needsVision() &&
+            previousObservedScreenChanged &&
+            reobserveSkips < MAX_REOBSERVE_SKIPS
+
+    @Throws(JSONException::class)
+    private fun coordinateReobserveResult(guard: JSONObject): JSONObject {
+        val result = JSONObject()
+        result.put("type", "runtime_guard")
+        result.put("guard", "coordinate_edge_guard")
+        result.put("reason", "coordinate_guard_after_screen_change_reobserve")
+        result.put("actionSkipped", true)
+        result.put("screenChangedAfterPreviousAction", true)
+        result.put("coordinateGuard", guard)
+        result.put(
+            "message",
+            "Previous action materially changed the screen; reobserve before trusting this edge coordinate.",
+        )
+        return result
+    }
+
+    @Throws(JSONException::class)
+    private fun coordinateGuard(
+        action: SmartisaxAgentAction,
+        display: JSONObject,
+    ): JSONObject? {
+        if (action.type != "tap") {
+            return null
+        }
+        if (action.y in MIN_SAFE_TAP_Y..MAX_SAFE_TAP_Y) {
+            return null
+        }
+        val guard = JSONObject()
+        guard.put("type", "runtime_guard")
+        guard.put("guard", "coordinate_edge_guard")
+        guard.put("reason", "tap_coordinate_in_screen_edge_band")
+        guard.put("minSafeY", MIN_SAFE_TAP_Y)
+        guard.put("maxSafeY", MAX_SAFE_TAP_Y)
+        guard.put("normalizedX", action.x)
+        guard.put("normalizedY", action.y)
+        guard.put("mappedX", mapX(action.x, display))
+        guard.put("mappedY", mapY(action.y, display))
+        guard.put(
+            "message",
+            "Tap coordinate is too close to the top or bottom edge; paused for a new plan.",
+        )
+        return guard
+    }
+
+    @Throws(JSONException::class)
+    private fun finishGate(
+        runGoal: String,
+        action: SmartisaxAgentAction,
+        uiActionAttempted: Boolean,
+        lastUiActionVerifiedChange: Boolean,
+        systemState: JSONObject,
+        accessibilityTree: JSONObject,
+    ): JSONObject {
+        val gate = JSONObject()
+        gate.put("requiresPostActionObservation", uiActionAttempted)
+        gate.put("lastUiActionVerifiedScreenChange", lastUiActionVerifiedChange)
+        val target =
+            finishTargetVerification(runGoal, action, systemState, accessibilityTree)
+        gate.put("targetVerification", target)
+        val targetVerified = target.optBoolean("accepted", false)
+        val accepted =
+            !uiActionAttempted || lastUiActionVerifiedChange || targetVerified
+        gate.put("accepted", accepted)
+        if (!accepted) {
+            gate.put("reason", "finish_requires_verified_screen_change")
+        } else if (targetVerified) {
+            gate.put("reason", "finish_target_verified")
+        }
+        return gate
+    }
+
+    @Throws(JSONException::class)
+    private fun finishTargetVerification(
+        runGoal: String?,
+        action: SmartisaxAgentAction?,
+        systemState: JSONObject?,
+        accessibilityTree: JSONObject?,
+    ): JSONObject {
+        val target = JSONObject()
+        val intentText =
+            (runGoal.orEmpty() + " " + (action?.message ?: "")).lowercase(Locale.US)
+        if (!mentionsSettings(intentText)) {
+            target.put("enabled", false)
+            target.put("accepted", false)
+            target.put("reason", "no_known_finish_target")
+            return target
+        }
+        target.put("enabled", true)
+        target.put("target", "settings_app")
+        val foreground = systemState?.optJSONObject("foreground")
+        val foregroundPackage = foreground?.optString("package", "").orEmpty()
+        val foregroundClass = foreground?.optString("class", "").orEmpty()
+        val foregroundSettings = foregroundPackage == "com.android.settings"
+        val windowSettings = accessibilityHasSettingsWindow(accessibilityTree)
+        val packageNodeSettings =
+            accessibilityHasSettingsPackageNode(accessibilityTree)
+        target.put("foregroundPackage", foregroundPackage)
+        target.put("foregroundClass", foregroundClass)
+        target.put("foregroundPackageMatched", foregroundSettings)
+        target.put("accessibilityWindowMatched", windowSettings)
+        target.put("accessibilityPackageNodeMatched", packageNodeSettings)
+        val accepted =
+            foregroundSettings || windowSettings || packageNodeSettings
+        target.put("accepted", accepted)
+        target.put(
+            "reason",
+            if (accepted) "settings_target_visible" else "settings_target_not_visible",
+        )
+        return target
+    }
+
+    private fun mentionsSettings(value: String?): Boolean =
+        value != null &&
+            (
+                value.contains("settings") ||
+                    value.contains("com.android.settings") ||
+                    value.contains("设置")
+            )
+
+    private fun accessibilityHasSettingsWindow(
+        accessibilityTree: JSONObject?,
+    ): Boolean {
+        val windows = accessibilityTree?.optJSONArray("windows") ?: return false
+        for (index in 0 until windows.length()) {
+            val window = windows.optJSONObject(index) ?: continue
+            val title = window.optString("title", "").lowercase(Locale.US)
+            val type = window.optString("type", "")
+            if (type == "APPLICATION" && mentionsSettings(title)) {
+                return true
+            }
+        }
+        return false
+    }
+
+    private fun accessibilityHasSettingsPackageNode(
+        accessibilityTree: JSONObject?,
+    ): Boolean {
+        val nodes = accessibilityTree?.optJSONArray("nodes") ?: return false
+        for (index in 0 until nodes.length()) {
+            val node = nodes.optJSONObject(index) ?: continue
+            if (node.optString("package", "") == "com.android.settings") {
+                return true
+            }
+        }
+        return false
+    }
+
+    @Throws(JSONException::class)
+    private fun actionFailure(
+        action: SmartisaxAgentAction,
+        result: JSONObject,
+    ): JSONObject? {
+        if (action.type != "one_step") {
+            if (action.type != "click_node") {
+                return null
+            }
+            val accessibility = result.optJSONObject("accessibility")
+            if (accessibility?.optBoolean("ok", false) == true) {
+                return null
+            }
+            val guard = JSONObject()
+            guard.put("type", "runtime_guard")
+            guard.put("guard", "accessibility_action_guard")
+            guard.put(
+                "reason",
+                accessibility?.optString("reason", "accessibility_click_failed")
+                    ?: "accessibility_missing_result",
+            )
+            guard.put("message", "Accessibility click did not complete; paused.")
+            result.put("actionFailure", guard)
+            return guard
+        }
+        val oneStep = result.optJSONObject("oneStep")
+        if (oneStep?.optBoolean("satisfied", false) == true) {
+            return null
+        }
+        val guard = JSONObject()
+        guard.put("type", "runtime_guard")
+        guard.put("guard", "one_step_state_guard")
+        guard.put(
+            "reason",
+            oneStep?.optString("failureReason", "one_step_not_satisfied")
+                ?: "one_step_missing_result",
+        )
+        guard.put("message", "One Step action did not reach the requested visible state; paused.")
+        result.put("actionFailure", guard)
+        return guard
+    }
+
+    @Throws(IOException::class, JSONException::class, InterruptedException::class)
+    private fun observeAfterAction(
+        provider: SmartisaxAgentProvider,
+        before: SmartisaxScreenCapture.AgentObservation?,
+        action: SmartisaxAgentAction,
+        result: JSONObject,
+    ): PostActionCheck {
+        if (!isObservedAction(action.type)) {
+            return PostActionCheck.none()
+        }
+        val uiAction = isUiAction(action.type)
+        sleepInterruptibly(POST_ACTION_OBSERVE_DELAY_MS)
+        val check = JSONObject()
+        check.put("delayMs", POST_ACTION_OBSERVE_DELAY_MS)
+        check.put("visionProvider", provider.needsVision())
+        if (!provider.needsVision()) {
+            check.put("comparable", false)
+            check.put("screenChanged", JSONObject.NULL)
+            check.put("reason", "post_action_vision_not_available")
+            result.put("postActionCheck", check)
+            return PostActionCheck(uiAction, false, false)
+        }
+        val after = runtime.capture(context)
+        val diff = screenDiffJson(before, after)
+        check.put("comparable", diff.optBoolean("comparable", false))
+        for (
+            key in listOf(
+                "screenChanged",
+                "visualDistance",
+                "changedCells",
+                "cellCount",
+                "exactFingerprintChanged",
+                "beforeFingerprint",
+                "afterFingerprint",
+            )
+        ) {
+            if (diff.has(key)) {
+                check.put(key, diff.opt(key))
+            }
+        }
+        val comparable = check.optBoolean("comparable", false)
+        val changed = check.optBoolean("screenChanged", false)
+        result.put("postObservation", after.summaryJson())
+        result.put("postActionCheck", check)
+        return PostActionCheck(uiAction, comparable, changed)
+    }
+
+    @Throws(JSONException::class)
+    private fun screenDiffJson(
+        before: SmartisaxScreenCapture.AgentObservation?,
+        after: SmartisaxScreenCapture.AgentObservation?,
+    ): JSONObject {
+        val diff = JSONObject()
+        val comparable = before != null && after != null && before.canCompareVisual(after)
+        diff.put("comparable", comparable)
+        if (!comparable) {
+            diff.put("screenChanged", JSONObject.NULL)
+            diff.put("reason", "visual_signature_not_comparable")
+            return diff
+        }
+        val visualDistance = before.visualDistance(after)
+        val changedCells = before.visualChangedCells(after)
+        val screenChanged = before.materiallyDifferent(after)
+        val beforeFingerprint = before.fingerprint()
+        val afterFingerprint = after.fingerprint()
+        diff.put("screenChanged", screenChanged)
+        diff.put("visualDistance", roundToTenth(visualDistance))
+        diff.put("changedCells", changedCells)
+        diff.put("cellCount", before.visualCellCount())
+        diff.put(
+            "exactFingerprintChanged",
+            beforeFingerprint.isNotEmpty() &&
+                afterFingerprint.isNotEmpty() &&
+                beforeFingerprint != afterFingerprint,
+        )
+        if (beforeFingerprint.isNotEmpty()) {
+            diff.put("beforeFingerprint", shortFingerprint(beforeFingerprint))
+        }
+        if (afterFingerprint.isNotEmpty()) {
+            diff.put("afterFingerprint", shortFingerprint(afterFingerprint))
+        }
+        return diff
+    }
+
+    private fun roundToTenth(value: Double): Double =
+        Math.round(value * 10.0) / 10.0
+
+    private fun sameTap(
+        current: SmartisaxAgentAction,
+        previous: SmartisaxAgentAction,
+    ): Boolean =
+        kotlin.math.abs(current.x - previous.x) <= SAME_TAP_TOLERANCE &&
+            kotlin.math.abs(current.y - previous.y) <= SAME_TAP_TOLERANCE
+
+    private fun sameKey(
+        current: SmartisaxAgentAction,
+        previous: SmartisaxAgentAction,
+    ): Boolean = current.key == previous.key
+
+    private fun sameNode(
+        current: SmartisaxAgentAction,
+        previous: SmartisaxAgentAction,
+    ): Boolean = current.nodeId == previous.nodeId
+
+    private fun isUiAction(type: String): Boolean =
+        type == "tap" ||
+            type == "swipe" ||
+            type == "key" ||
+            type == "one_step" ||
+            type == "click_node"
+
+    private fun isObservedAction(type: String): Boolean =
+        isUiAction(type) || type == "wait"
+
+    private fun shortFingerprint(value: String?): String? =
+        if (value == null || value.length <= 16) value else value.substring(0, 16)
+
+    @Throws(IOException::class, JSONException::class, InterruptedException::class)
+    private fun executeAction(
+        action: SmartisaxAgentAction,
+        display: JSONObject,
+    ): JSONObject {
+        val result = JSONObject()
+        result.put("type", action.type)
+        when (action.type) {
+            "tap" -> {
+                val input = JSONObject()
+                input.put("type", "tap")
+                input.put("x", mapX(action.x, display))
+                input.put("y", mapY(action.y, display))
+                input.put("marker", false)
+                result.put("input", runtime.input(input))
+            }
+            "swipe" -> {
+                val input = JSONObject()
+                input.put("type", "swipe")
+                input.put("x1", mapX(action.x1, display))
+                input.put("y1", mapY(action.y1, display))
+                input.put("x2", mapX(action.x2, display))
+                input.put("y2", mapY(action.y2, display))
+                input.put("duration", action.durationMs)
+                input.put("marker", false)
+                result.put("input", runtime.input(input))
+            }
+            "key" -> {
+                val input = JSONObject()
+                input.put("type", "key")
+                input.put("key", action.key)
+                input.put("marker", false)
+                result.put("input", runtime.input(input))
+            }
+            "wait" -> {
+                sleepInterruptibly(action.durationMs.toLong())
+                result.put("waitedMs", action.durationMs)
+            }
+            "one_step" -> {
+                result.put(
+                    "oneStep",
+                    runtime.oneStep(context, action.operation, display),
+                )
+            }
+            "click_node" -> {
+                result.put(
+                    "accessibility",
+                    runtime.clickNode(context, action.nodeId),
+                )
+            }
+            "finish", "ask_user" -> result.put("message", action.message)
+            else -> throw IOException("unsupported_runtime_action_${action.type}")
+        }
+        return result
+    }
+
+    private fun mapX(normalized: Int, display: JSONObject): Int =
+        mapCoordinate(normalized, display.optInt("width", 1080))
+
+    private fun mapY(normalized: Int, display: JSONObject): Int =
+        mapCoordinate(normalized, display.optInt("height", 2340))
+
+    private fun mapCoordinate(normalized: Int, size: Int): Int {
+        val maximum = maxOf(0, size - 1)
+        val mapped = Math.round((normalized / 10000.0f) * maximum)
+        return maxOf(0, minOf(maximum, mapped))
+    }
+
+    private fun updateStep(nextStep: Int, nextProviderId: String) {
+        synchronized(lock) {
+            step = nextStep
+            providerId = nextProviderId
+            state = "running"
+            updatedAtMs = runtime.currentTimeMillis()
+        }
+    }
+
+    @Throws(JSONException::class)
+    private fun recordStep(
+        index: Int,
+        provider: String,
+        observation: SmartisaxScreenCapture.AgentObservation?,
+        action: SmartisaxAgentAction?,
+        planMs: Long,
+        status: String,
+        result: JSONObject?,
+    ) {
+        val entry = JSONObject()
+        entry.put("step", index)
+        entry.put("provider", provider)
+        entry.put("status", status)
+        entry.put("planMs", planMs)
+        if (action != null) {
+            entry.put("action", action.toJson())
+        }
+        if (observation != null) {
+            entry.put("observation", observation.summaryJson())
+        } else {
+            val size = runtime.displaySize(context)
+            entry.put(
+                "observation",
+                JSONObject()
+                    .put("vision", "not_sent")
+                    .put("displayWidth", size.x)
+                    .put("displayHeight", size.y),
+            )
+        }
+        if (result != null) {
+            entry.put("result", result)
+        }
+        entry.put("atMs", runtime.currentTimeMillis())
+        synchronized(lock) {
+            transcript.put(entry)
+            updatedAtMs = runtime.currentTimeMillis()
+        }
+    }
+
+    private fun transcriptSnapshot(): JSONArray {
+        synchronized(lock) {
+            return try {
+                JSONArray(transcript.toString())
+            } catch (_: JSONException) {
+                JSONArray()
+            }
+        }
+    }
+
+    private fun isStopRequested(): Boolean {
+        synchronized(lock) {
+            return stopRequested
+        }
+    }
+
+    private fun finishState(nextState: String, message: String?) {
+        synchronized(lock) {
+            state = nextState
+            lastError = message.orEmpty()
+            stopRequested = false
+            updatedAtMs = runtime.currentTimeMillis()
+        }
+    }
+
+    @Throws(InterruptedException::class)
+    private fun sleepInterruptibly(ms: Long) {
+        val end = runtime.elapsedRealtime() + maxOf(0L, ms)
+        while (runtime.elapsedRealtime() < end) {
+            if (isStopRequested()) {
+                throw InterruptedException("stop_requested")
+            }
+            runtime.sleep(minOf(100L, end - runtime.elapsedRealtime()))
+        }
+    }
+
+    private fun trimLegacy(value: String): String {
+        var start = 0
+        var end = value.length
+        while (start < end && value[start] <= ' ') {
+            start += 1
+        }
+        while (start < end && value[end - 1] <= ' ') {
+            end -= 1
+        }
+        return value.substring(start, end)
+    }
+
+    private fun statusWithErrorLocked(error: String): JSONObject {
+        lastError = error
+        updatedAtMs = runtime.currentTimeMillis()
+        return statusJsonLocked()
+    }
+
+    private fun statusJsonLocked(): JSONObject {
+        reconcileWorkerStateLocked()
+        val json = JSONObject()
+        try {
+            json.put("ok", lastError.isEmpty() || state != "error")
+            json.put("agentVersion", "v0.agent0.10-finish-target-verify")
+            json.put("state", state)
+            json.put("running", worker?.isAlive() == true)
+            json.put("stopRequested", stopRequested)
+            json.put("goal", goal)
+            json.put("provider", providerId)
+            json.put("step", step)
+            json.put("maxSteps", MAX_STEPS)
+            json.put("lastMessage", lastError)
+            json.put("startedAtMs", startedAtMs)
+            json.put("updatedAtMs", updatedAtMs)
+            json.put("systemState", runtime.oneStepState(context))
+            json.put("accessibility", runtime.accessibilitySummary(context))
+            json.put(
+                "accessibilityTargets",
+                runtime.accessibilityTargetSummary(context),
+            )
+            json.put(
+                "policy",
+                JSONObject()
+                    .put("runtime", "on-device-r2")
+                    .put("visionFirst", true)
+                    .put("uploadsScreenOnlyAfterManualStart", true)
+                    .put("storesScreenshots", false)
+                    .put("postActionObservation", true)
+                    .put(
+                        "screenChangeReobserve",
+                        JSONObject()
+                            .put("visualSignature", "12x12")
+                            .put(
+                                "preActionFreshnessDelayMs",
+                                PRE_ACTION_OBSERVE_DELAY_MS,
+                            )
+                            .put("settleDelayMs", REOBSERVE_SETTLE_DELAY_MS)
+                            .put("maxSkips", MAX_REOBSERVE_SKIPS),
+                    )
+                    .put(
+                        "finishRequiresVerifiedScreenChangeAfterUiAction",
+                        true,
+                    )
+                    .put(
+                        "finishTargetVerification",
+                        "known app-open goals can complete when foreground/accessibility confirms the target app",
+                    )
+                    .put(
+                        "oneStepAction",
+                        "programmatic IWindowManager transact with HOME/exit/enter visibility recovery and touch fallback",
+                    )
+                    .put(
+                        "accessibilityTree",
+                        "compact active and interactive-window nodes sent only during manual Agent runs",
+                    )
+                    .put(
+                        "providerRequestGuard",
+                        "planning transcript plus normalized network and timeout pauses",
+                    )
+                    .put(
+                        "coordinateEdgeGuard",
+                        JSONObject()
+                            .put("tapMinY", MIN_SAFE_TAP_Y)
+                            .put("tapMaxY", MAX_SAFE_TAP_Y),
+                    )
+                    .put(
+                        "allowedActions",
+                        JSONArray()
+                            .put("tap")
+                            .put("swipe")
+                            .put("key")
+                            .put("wait")
+                            .put("one_step")
+                            .put("click_node")
+                            .put("finish")
+                            .put("ask_user"),
+                    )
+                    .put(
+                        "forbidden",
+                        "shell,root,adb,fastboot,erase,delete,clear-data",
+                    ),
+            )
+            json.put("config", runtime.loadConfig(context).redactedJson())
+            json.put("transcript", JSONArray(transcript.toString()))
+        } catch (_: JSONException) {
+        }
+        return json
+    }
+
+    private fun reconcileWorkerStateLocked() {
+        if (
+            (state == "running" || state == "stopping") &&
+            worker != null &&
+            worker?.isAlive() == false
+        ) {
+            state = "error"
+            lastError = "agent_worker_not_alive"
+            stopRequested = false
+            updatedAtMs = runtime.currentTimeMillis()
+        }
+    }
+
+    private fun clearTranscriptLocked() {
+        while (transcript.length() > 0) {
+            transcript.remove(0)
+        }
+    }
+
+    private class PreActionCheck(
+        val shouldReobserve: Boolean,
+        val result: JSONObject?,
+    ) {
+        companion object {
+            fun none(): PreActionCheck = PreActionCheck(false, null)
+        }
+    }
+
+    private class PostActionCheck(
+        val uiAction: Boolean,
+        val comparable: Boolean,
+        val screenChanged: Boolean,
+    ) {
+        companion object {
+            fun none(): PostActionCheck = PostActionCheck(false, false, false)
+        }
+    }
+
+    internal class StepRequest internal constructor(
+        @JvmField val goal: String,
+        @JvmField val stepIndex: Int,
+        @JvmField val providerId: String,
+        @JvmField val config: SmartisaxAgentConfig,
+        @JvmField val observation: SmartisaxScreenCapture.AgentObservation?,
+        @JvmField val displayJson: JSONObject,
+        @JvmField val systemState: JSONObject,
+        @JvmField val accessibilityTree: JSONObject,
+        @JvmField val history: JSONArray,
+        @JvmField val lastResult: String,
+    )
+
+    companion object {
+        const val MAX_STEPS = 5
+        private const val MIN_SAFE_TAP_Y = 1000
+        private const val MAX_SAFE_TAP_Y = 9700
+        private const val SAME_TAP_TOLERANCE = 250
+        private const val MAX_REOBSERVE_SKIPS = 2
+        private const val PRE_ACTION_OBSERVE_DELAY_MS = 120L
+        private const val POST_ACTION_OBSERVE_DELAY_MS = 650L
+        private const val REOBSERVE_SETTLE_DELAY_MS = 300L
+        private val INSTANCE_LOCK = Any()
+        @android.annotation.SuppressLint("StaticFieldLeak")
+        private var instance: SmartisaxAgentRuntime? = null
+
+        @JvmStatic
+        fun get(context: Context): SmartisaxAgentRuntime {
+            synchronized(INSTANCE_LOCK) {
+                var current = instance
+                if (current == null) {
+                    current = SmartisaxAgentRuntime(context, AndroidRuntime)
+                    instance = current
+                }
+                return current
+            }
         }
     }
 }

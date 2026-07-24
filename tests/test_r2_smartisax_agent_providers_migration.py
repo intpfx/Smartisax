@@ -9,11 +9,9 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 SRC = ROOT / "apps/SmartisaxShell/src/com/smartisax/browser"
 JAVA = SRC / "SmartisaxAgentProviders.java"
 TARGET = SRC / "SmartisaxAgentProvider.kt"
-RUNTIME = SRC / "SmartisaxAgentRuntime.java"
 JVM_TEST = ROOT / "apps/SmartisaxShell/test/com/smartisax/browser/SmartisaxAgentProvidersCompatibilityTest.java"
 BASELINE = ROOT / "apps/SmartisaxShell/lint-baseline.xml"
 FROZEN = {
-    RUNTIME: "9cb61ab450ddf463d856d376f85cd51712066ab98a459a185a67d205d48e208f",
     SRC / "DevicePortalService.java": "7fd2bcc982e408759d97119b079521e2986d6fef32bbf81e66356d8dfaa863a3",
     SRC / "ShellBridge.kt": "b95a18ec3dcf9799bf3160bf1ed6c85c6a950e11ccad17db733415d19ad0cee1",
     SRC / "SmartisaxInputController.kt": "0c51a676a5a4806913c45ab59ba91c76a971d69e67d3c271f4647e73134ccfe2",
@@ -31,6 +29,7 @@ TEST_NAMES = (
 class SmartisaxAgentProvidersMigrationTest(unittest.TestCase):
     def test_task2_kotlin_owner_counts_and_neighbors_are_exact(self):
         self.assertFalse(JAVA.exists(), f"deleted Java owner still present: {JAVA}")
+        self.assertFalse((SRC / "SmartisaxAgentRuntime.java").exists())
         self.assertFalse((SRC / "SmartisaxAgentConfig.kt").exists())
         self.assertFalse((SRC / "SmartisaxAgentProviders.kt").exists())
         for path, expected in FROZEN.items():
@@ -38,7 +37,7 @@ class SmartisaxAgentProvidersMigrationTest(unittest.TestCase):
         source = TARGET.read_text("utf-8")
         self.assertEqual(1, source.count("private interface SmartisaxAgentProvider"))
         self.assertEqual(1, source.count("private class SmartisaxAgentAction"))
-        self.assertEqual(1, source.count("private class SmartisaxAgentConfig private constructor("))
+        self.assertEqual(1, source.count("internal class SmartisaxAgentConfig private constructor("))
         self.assertEqual(1, source.count("internal object SmartisaxAgentConfigFacade"))
         self.assertEqual(1, source.count("private class SmartisaxAgentProviders private constructor()"))
         base_provider = subprocess.check_output(
@@ -51,16 +50,28 @@ class SmartisaxAgentProvidersMigrationTest(unittest.TestCase):
             cwd=ROOT,
         ).decode("utf-8")
         self.assertEqual(29747, len(base_provider.encode("utf-8")))
-        self.assertTrue(source.startswith(base_provider))
+        legacy_source = source
+        for migrated, legacy in (
+            ("import android.graphics.Point\n", ""),
+            ("import android.os.SystemClock\n", ""),
+            ("internal class SmartisaxAgentConfig private constructor(",
+             "private class SmartisaxAgentConfig private constructor("),
+            ("request.observation!!.jpegDataUrl()", "request.observation.jpegDataUrl()"),
+            ("internal class SmartisaxScreenCapture private constructor()",
+             "private class SmartisaxScreenCapture private constructor()"),
+        ):
+            self.assertEqual(1, legacy_source.count(migrated), migrated)
+            legacy_source = legacy_source.replace(migrated, legacy, 1)
+        self.assertTrue(legacy_source.startswith(base_provider))
         providers = base_provider[
             base_provider.index("private class SmartisaxAgentProviders private constructor()") :
         ]
         self.assertEqual(1, providers.count("companion object"))
         self.assertRegex(source, r"@JvmStatic\s+@Throws\(IOException::class\)\s+fun create\(id: String\?\)")
-        self.assertEqual(7, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.java"))))
-        self.assertEqual(6125, sum(len(path.read_text("utf-8").splitlines()) for path in (ROOT / "apps/SmartisaxShell/src").rglob("*.java")))
+        self.assertEqual(6, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.java"))))
+        self.assertEqual(5133, sum(len(path.read_text("utf-8").splitlines()) for path in (ROOT / "apps/SmartisaxShell/src").rglob("*.java")))
         self.assertEqual(26, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.kt"))))
-        runtime = RUNTIME.read_text("utf-8")
+        runtime = source[source.index("internal class SmartisaxAgentRuntime private constructor("):]
         self.assertEqual(1, runtime.count("SmartisaxAgentProviders.create("))
 
     def test_task2_provider_contract_and_transport_tokens_are_exact(self):
@@ -120,11 +131,15 @@ class SmartisaxAgentProvidersMigrationTest(unittest.TestCase):
         for issue in root.findall("issue"):
             location = issue.find("location")
             if (issue.attrib.get("id") == "DefaultLocale" and location is not None
-                    and location.attrib.get("file", "").endswith("SmartisaxAgentProvider.kt")):
+                    and location.attrib.get("file", "").endswith("SmartisaxAgentProvider.kt")
+                    and issue.attrib.get("errorLine1")
+                    == '                    !request.goal.lowercase(Locale.getDefault()).contains("finish")'):
                 provider.append((issue, location))
         self.assertEqual(1, len(provider))
         issue, location = provider[0]
-        lines = target.splitlines()
+        legacy_target = target.replace("import android.graphics.Point\n", "", 1)
+        legacy_target = legacy_target.replace("import android.os.SystemClock\n", "", 1)
+        lines = legacy_target.splitlines()
         matches = [(number, line) for number, line in enumerate(lines, 1)
                    if 'request.goal.lowercase(Locale.getDefault()).contains("finish")' in line]
         self.assertEqual(1, len(matches))

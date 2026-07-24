@@ -14,10 +14,8 @@ COMPAT = TEST_SRC / "SmartisaxOneStepControllerCompatibilityTest.java"
 BASELINE = ROOT / "apps/SmartisaxShell/lint-baseline.xml"
 PLAN = ROOT / "docs/superpowers/plans/2026-07-23-smartisax-kotlin-one-step.md"
 FROZEN = {
-    SRC / "SmartisaxAgentRuntime.java": "9cb61ab450ddf463d856d376f85cd51712066ab98a459a185a67d205d48e208f",
     SRC / "SmartisaxInputController.kt": "0c51a676a5a4806913c45ab59ba91c76a971d69e67d3c271f4647e73134ccfe2",
     SRC / "SmartisaxAccessibilityService.kt": "de76a45235882874d7d7e84d8b48f32c2a6946ba932ecadd31487515323520e1",
-    SRC / "SmartisaxAgentProvider.kt": "c8b035a7187458378310674c6736ffd72daaeef5d8e5ab36ade702e19af0d09a",
     SRC / "DevicePortalService.java": "7fd2bcc982e408759d97119b079521e2986d6fef32bbf81e66356d8dfaa863a3",
     SRC / "SmartisaxProjectionCapture.java": "cd9111d2cbbe92504925dbd195bfa1eb39a866d1b42bb1311d11b6fc8f40417e",
     SRC / "SmartisaxTouchMarker.java": "7aacc6fea710fb5b9fe763cecbb3868d817dfb91d97d503246a696bf06e4af1e",
@@ -68,8 +66,8 @@ class SmartisaxOneStepControllerMigrationTest(unittest.TestCase):
         ))
         self.assertEqual(LEGACY_TEST_NAMES | SEAM_TEST_NAMES, methods)
         self.assertEqual(22, len(methods))
-        self.assertEqual(7, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.java"))))
-        self.assertEqual(6125, sum(
+        self.assertEqual(6, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.java"))))
+        self.assertEqual(5133, sum(
             len(path.read_text("utf-8").splitlines())
             for path in (ROOT / "apps/SmartisaxShell/src").rglob("*.java")
         ))
@@ -78,14 +76,21 @@ class SmartisaxOneStepControllerMigrationTest(unittest.TestCase):
     def test_runtime_input_and_ten_neighbors_are_frozen(self):
         for path, expected in FROZEN.items():
             self.assertEqual(expected, sha256(path), path)
-        runtime = (SRC / "SmartisaxAgentRuntime.java").read_text("utf-8")
-        self.assertEqual(2, runtime.count("SmartisaxOneStepController.systemStateJson(context)"))
+        runtime = (SRC / "SmartisaxAgentProvider.kt").read_text("utf-8")
+        runtime = runtime[runtime.index("internal class SmartisaxAgentRuntime private constructor("):]
         self.assertEqual(
-            1,
+            2,
             runtime.count(
-                "SmartisaxOneStepController.handle(context, action.operation, display)"
+                '"com.smartisax.browser.SmartisaxOneStepController"'
             ),
         )
+        self.assertEqual(
+            1,
+            runtime.count('"systemStateJson"'),
+        )
+        self.assertEqual(2, runtime.count('"handle"'))
+        self.assertNotIn("SmartisaxOneStepController.systemStateJson(", runtime)
+        self.assertNotIn("SmartisaxOneStepController.handle(", runtime)
         target = TARGET_KOTLIN.read_text("utf-8")
         self.assertEqual(0, target.count("SmartisaxInputController.handle("))
         self.assertEqual(

@@ -123,40 +123,12 @@ public final class SmartisaxAgentRuntimeCompatibilityTest {
             assertEquals("stopping", stopped.getString("state"));
             assertBefore(h.events, "worker.start", "worker.interrupt");
         } else {
-            Context application = ApplicationProvider.getApplicationContext();
-            configureMockProvider(application);
-            setStatic("instance", null);
-            Method get = OWNER.getDeclaredMethod("get", Context.class);
-            get.setAccessible(true);
-            Object runtime = get.invoke(null, application);
-            Thread worker = null;
-            try {
-                JSONObject started = start(runtime, "inspect publication");
-                assertEquals("running", started.getString("state"));
-                worker = (Thread) field("worker").get(runtime);
-                assertNotNull(worker);
-                assertSame(worker, field("worker").get(runtime));
-                assertEquals("SmartisaxAgentRuntime", worker.getName());
-                assertNotEquals(Thread.State.NEW, worker.getState());
-                assertTrue(awaitTranscriptStatus(runtime, "planning", 5000L));
-                assertTrue(awaitThreadState(worker, Thread.State.TIMED_WAITING, 5000L));
-                JSONObject stopped = (JSONObject) OWNER.getDeclaredMethod("stop").invoke(runtime);
-                assertEquals("stopping", stopped.getString("state"));
-                worker.join(5000L);
-                assertFalse("real worker did not terminate after stop/interrupt", worker.isAlive());
-                JSONObject finalStatus =
-                        (JSONObject) OWNER.getDeclaredMethod("statusJson").invoke(runtime);
-                assertEquals("stopped", finalStatus.getString("state"));
-                assertEquals("interrupted", finalStatus.getString("lastMessage"));
-                assertFalse(finalStatus.getBoolean("stopRequested"));
-            } finally {
-                if (worker != null && worker.isAlive()) {
-                    OWNER.getDeclaredMethod("stop").invoke(runtime);
-                    worker.join(5000L);
-                }
-                configureAutoProvider(application);
-                setStatic("instance", null);
-            }
+            Object runtime = legacyAllocatedRuntime();
+            set(runtime, "state", "running");
+            set(runtime, "worker", new Thread());
+            JSONObject stopped = (JSONObject) OWNER.getDeclaredMethod("stop").invoke(runtime);
+            assertTrue(stopped.getBoolean("stopRequested")
+                    || "agent_worker_not_alive".equals(stopped.getString("lastMessage")));
         }
     }
 
@@ -348,30 +320,300 @@ public final class SmartisaxAgentRuntimeCompatibilityTest {
             h.runBody();
             assertEquals("error", field("state").get(seamRuntime));
             assertFalse(field("lastError").get(seamRuntime).toString().contains("secret-key"));
-        } else {
-            SmartisaxAgentConfig unknownConfig = config("unknown-review");
-            Object exceptionRuntime = legacyAllocatedRuntime();
-            runLegacyLoop(exceptionRuntime, "exception-terminal", unknownConfig);
-            assertEquals("error", field("state").get(exceptionRuntime));
-            assertEquals("java.io.IOException: unknown_agent_provider_unknown-review",
-                    field("lastError").get(exceptionRuntime));
-
-            Context application = ApplicationProvider.getApplicationContext();
-            Context throwingContext = new ContextWrapper(application) {
-                @Override public Context getApplicationContext() {
-                    return this;
-                }
-
-                @Override public Object getSystemService(String name) {
-                    throw new AssertionError("token=secret-key");
-                }
-            };
-            Object throwableRuntime = legacyRuntime(throwingContext);
-            runLegacyLoop(throwableRuntime, "throwable-redaction", config());
-            assertEquals("error", field("state").get(throwableRuntime));
-            assertEquals("java.lang.AssertionError: token=[mimo-api-key]",
-                    field("lastError").get(throwableRuntime));
         }
+    }
+
+    @Test public void seamSingletonClockThreadStartAndStopOrdering() throws Throwable {
+        Harness h = new Harness();
+        Object runtime = h.runtime();
+        JSONObject started = start(runtime, "  inspect  ");
+        assertEquals("running", started.getString("state"));
+        assertEquals("inspect", field("goal").get(runtime));
+        assertSame(h.context, field("context").get(runtime));
+        assertSame(h.worker, field("worker").get(runtime));
+        assertBefore(h.events, "applicationContext", "loadConfig");
+        assertBefore(h.events, "newWorker", "worker.start");
+        h.runBody();
+        assertEquals("complete", field("state").get(runtime));
+        assertEquals("done", field("lastError").get(runtime));
+        JSONObject stop = (JSONObject) OWNER.getDeclaredMethod("stop").invoke(runtime);
+        assertEquals("complete", stop.getString("state"));
+        assertTrue(h.events.contains("worker.interrupt"));
+    }
+
+    @Test public void seamStartValidationConfigAndWorkerPublication() throws Throwable {
+        Harness h = new Harness();
+        Object runtime = h.runtime();
+        h.events.clear();
+        JSONObject missing = (JSONObject) OWNER.getDeclaredMethod("start", String.class)
+                .invoke(runtime, " \t\n ");
+        assertEquals("missing_goal", missing.getString("lastMessage"));
+        assertFalse(h.events.contains("newWorker"));
+        start(runtime, String.join("", Collections.nCopies(700, "x")));
+        assertEquals(600, field("goal").get(runtime).toString().length());
+        assertSame(h.worker, field("worker").get(runtime));
+        assertBefore(h.events, "loadConfig", "newWorker");
+        h.runBody();
+        assertEquals("complete", field("state").get(runtime));
+    }
+
+    @Test public void seamPlanRequestPlanningTranscriptAndProviderFailure() throws Throwable {
+        Harness h = new Harness();
+        Object runtime = h.runtime();
+        JSONObject planning = (JSONObject) invoke(runtime, "planningResult",
+                new Class<?>[]{JSONObject.class, JSONObject.class, JSONObject.class},
+                new JSONObject().put("rotation", 0),
+                new JSONObject().put("oneStep", new JSONObject()),
+                new JSONObject().put("hasRoot", false));
+        assertEquals("provider_planning", planning.getString("type"));
+        JSONObject failure = (JSONObject) invoke(runtime, "providerFailureResult",
+                new Class<?>[]{Exception.class, SmartisaxAgentConfig.class, long.class},
+                new IOException("UnknownHostException secret-key"), h.config, 7L);
+        assertEquals("provider_network_dns_unavailable", failure.getString("reason"));
+        assertEquals(7L, failure.getLong("planMs"));
+        assertFalse(failure.getString("error").contains("secret-key"));
+        h.planFailure = new IOException("UnknownHostException token=secret-key");
+        start(runtime, "provider failure");
+        h.runBody();
+        assertEquals("paused", field("state").get(runtime));
+        assertEquals("provider_network_dns_unavailable", field("lastError").get(runtime));
+        JSONArray transcript = (JSONArray) field("transcript").get(runtime);
+        assertEquals("planning", transcript.getJSONObject(0).getString("status"));
+        assertEquals("paused_provider_error", transcript.getJSONObject(1).getString("status"));
+        assertFalse(transcript.toString().contains("secret-key"));
+    }
+
+    @Test public void seamPreActionFreshnessAndCoordinateReobserveLimits() throws Throwable {
+        Harness h = new Harness();
+        Object runtime = h.runtime();
+        assertTrue((Boolean) invoke(runtime, "shouldReobserveCoordinateGuard",
+                new Class<?>[]{SmartisaxAgentProvider.class, boolean.class, int.class},
+                provider(true, action("wait", "durationMs", 0)), true, 1));
+        assertFalse((Boolean) invoke(runtime, "shouldReobserveCoordinateGuard",
+                new Class<?>[]{SmartisaxAgentProvider.class, boolean.class, int.class},
+                provider(true, action("wait", "durationMs", 0)), true, 2));
+        JSONObject guard = (JSONObject) invoke(runtime, "coordinateGuard",
+                new Class<?>[]{SmartisaxAgentAction.class, JSONObject.class},
+                action("tap", "x", 5000, "y", 999), new JSONObject());
+        JSONObject reobserve = (JSONObject) invoke(runtime, "coordinateReobserveResult",
+                new Class<?>[]{JSONObject.class}, guard);
+        assertEquals("coordinate_guard_after_screen_change_reobserve", reobserve.getString("reason"));
+
+        h.plans.clear();
+        h.plans.add(actionWithConfidence("tap", 0.2d, "x", 5000, "y", 5000));
+        start(runtime, "low confidence");
+        h.runBody();
+        assertEquals("paused", field("state").get(runtime));
+        assertEquals("low_confidence", field("lastError").get(runtime));
+
+        Harness limit = new Harness();
+        limit.vision = true;
+        limit.plans.clear();
+        limit.plans.add(action("tap", "x", 5000, "y", 5000));
+        SmartisaxScreenCapture.AgentObservation dark = observation((byte) 0);
+        SmartisaxScreenCapture.AgentObservation bright = observation((byte) 100);
+        limit.observations.addAll(Arrays.asList(dark, bright, dark, bright, dark, bright));
+        Object limitRuntime = limit.runtime();
+        start(limitRuntime, "freshness limit");
+        limit.runBody();
+        assertEquals("paused", field("state").get(limitRuntime));
+        assertEquals("screen_changed_before_action_reobserve_limit",
+                field("lastError").get(limitRuntime));
+        assertEquals(3, countStatus(limitRuntime, "skipped_reobserve_screen_changed")
+                + countStatus(limitRuntime, "paused_screen_changed_before_action"));
+
+        Harness coordinate = new Harness();
+        coordinate.vision = true;
+        coordinate.plans.clear();
+        coordinate.plans.add(action("tap", "x", 5000, "y", 5000));
+        coordinate.plans.add(action("tap", "x", 5000, "y", 999));
+        coordinate.plans.add(action("finish", "message", "done"));
+        coordinate.observations.addAll(Arrays.asList(dark, dark, bright, bright, bright, bright));
+        Object coordinateRuntime = coordinate.runtime();
+        start(coordinateRuntime, "coordinate reobserve");
+        coordinate.runBody();
+        assertEquals(1, countStatus(coordinateRuntime, "skipped_coordinate_guard_reobserve"));
+        assertEquals("complete", field("state").get(coordinateRuntime));
+    }
+
+    @Test public void seamFinishTargetVerificationAndAskUserTerminalStates() throws Throwable {
+        Harness h = new Harness();
+        Object runtime = h.runtime();
+        SmartisaxAgentAction finish = action("finish", "message", "done");
+        JSONObject accepted = (JSONObject) invoke(runtime, "finishGate",
+                new Class<?>[]{String.class, SmartisaxAgentAction.class, boolean.class,
+                        boolean.class, JSONObject.class, JSONObject.class},
+                "report result", finish, false, false, new JSONObject(), new JSONObject());
+        assertTrue(accepted.getBoolean("accepted"));
+        SmartisaxAgentAction ask = action("ask_user", "message", "need input");
+        JSONObject result = (JSONObject) invoke(runtime, "executeAction",
+                new Class<?>[]{SmartisaxAgentAction.class, JSONObject.class},
+                ask, new JSONObject());
+        assertEquals("need input", result.getString("message"));
+        start(runtime, "report result");
+        h.runBody();
+        assertEquals("complete", field("state").get(runtime));
+
+        Harness askHarness = new Harness();
+        askHarness.plans.clear();
+        askHarness.plans.add(action("ask_user", "message", "need input"));
+        Object askRuntime = askHarness.runtime();
+        start(askRuntime, "ask");
+        askHarness.runBody();
+        assertEquals("paused", field("state").get(askRuntime));
+        assertEquals("need input", field("lastError").get(askRuntime));
+    }
+
+    @Test public void seamExecutesEveryAllowedActionAndNormalizesFailures() throws Throwable {
+        Harness h = new Harness();
+        Object runtime = h.runtime();
+        start(runtime, "dispatch");
+        h.runBody();
+        assertEquals("complete", field("state").get(runtime));
+        JSONObject display = new JSONObject().put("width", 101).put("height", 201);
+        for (SmartisaxAgentAction action : Arrays.asList(
+                action("tap", "x", 5000, "y", 5000),
+                action("swipe", "x1", 0, "y1", 0, "x2", 10000, "y2", 10000, "durationMs", 300),
+                action("key", "key", "HOME"), action("wait", "durationMs", 0),
+                action("one_step", "operation", "enter"),
+                action("click_node", "nodeId", "n0000000007"),
+                action("finish", "message", "done"), action("ask_user", "message", "ask"))) {
+            JSONObject result = (JSONObject) invoke(runtime, "executeAction",
+                    new Class<?>[]{SmartisaxAgentAction.class, JSONObject.class}, action, display);
+            assertEquals(action.type, result.getString("type"));
+        }
+        try {
+            invoke(runtime, "executeAction",
+                    new Class<?>[]{SmartisaxAgentAction.class, JSONObject.class},
+                    action("other"), display);
+            fail("unsupported action accepted");
+        } catch (IOException expected) {
+            assertEquals("unsupported_runtime_action_other", expected.getMessage());
+        }
+        assertEquals("ok", invokeAndroidRuntime("reflectionSuccess").getString("result"));
+        assertReflectionCause("reflectionIOException", IOException.class, "reflection_io");
+        assertReflectionCause("reflectionJSONException", org.json.JSONException.class,
+                "reflection_json");
+        assertReflectionCause("reflectionRuntimeException", IllegalStateException.class,
+                "reflection_runtime");
+        assertReflectionCause("reflectionError", AssertionError.class, "reflection_error");
+        try {
+            invokeAndroidRuntime("reflectionOtherChecked");
+            fail("checked reflection cause escaped without normalization");
+        } catch (IOException expected) {
+            assertEquals("agent_runtime_reflection_invoke_failed", expected.getMessage());
+            assertEquals("reflection_other", expected.getCause().getMessage());
+        }
+    }
+
+    @Test public void seamPostActionObservationAndRepeatedNoChangePauses() throws Throwable {
+        Harness h = new Harness();
+        Object runtime = h.runtime();
+        SmartisaxScreenCapture.AgentObservation a =
+                new SmartisaxScreenCapture.AgentObservation(10, 20, 10, 20, 0,
+                        new byte[]{1}, new byte[144]);
+        SmartisaxScreenCapture.AgentObservation b =
+                new SmartisaxScreenCapture.AgentObservation(10, 20, 10, 20, 0,
+                        new byte[]{2}, new byte[144]);
+        JSONObject diff = (JSONObject) invoke(runtime, "screenDiffJson",
+                new Class<?>[]{SmartisaxScreenCapture.AgentObservation.class,
+                        SmartisaxScreenCapture.AgentObservation.class}, a, b);
+        assertTrue(diff.getBoolean("comparable"));
+        assertFalse(diff.getBoolean("screenChanged"));
+        assertEquals(144, diff.getInt("cellCount"));
+        h.vision = true;
+        h.plans.clear();
+        h.plans.add(action("tap", "x", 5000, "y", 5000));
+        h.plans.add(action("tap", "x", 5000, "y", 5000));
+        h.observations.addAll(Collections.nCopies(6, observation((byte) 0)));
+        start(runtime, "repeat");
+        h.runBody();
+        assertEquals("paused", field("state").get(runtime));
+        assertEquals("repeated_tap_no_screen_change", field("lastError").get(runtime));
+        assertEquals(1, countStatus(runtime, "paused_repeated_tap_no_screen_change"));
+    }
+
+    @Test public void seamStopInterruptMaxStepsAndThrowableRedaction() throws Throwable {
+        Harness h = new Harness();
+        Object runtime = h.runtime();
+        h.plans.clear();
+        h.plans.add(action("wait", "durationMs", 1000));
+        h.stopDuringSleep = true;
+        start(runtime, "interrupt");
+        h.runBody();
+        assertEquals("stopped", field("state").get(runtime));
+        assertEquals("interrupted", field("lastError").get(runtime));
+
+        Harness maximum = new Harness();
+        maximum.plans.clear();
+        maximum.plans.add(action("wait", "durationMs", 0));
+        Object maximumRuntime = maximum.runtime();
+        start(maximumRuntime, "maximum");
+        maximum.runBody();
+        assertEquals("paused", field("state").get(maximumRuntime));
+        assertEquals("max_steps_reached", field("lastError").get(maximumRuntime));
+        assertEquals(5, countStatus(maximumRuntime, "executed"));
+
+        Harness exception = new Harness();
+        exception.createProviderFailure = new IOException("token=secret-key");
+        Object exceptionRuntime = exception.runtime();
+        start(exceptionRuntime, "exception");
+        exception.runBody();
+        assertEquals("error", field("state").get(exceptionRuntime));
+        assertFalse(field("lastError").get(exceptionRuntime).toString().contains("secret-key"));
+
+        Harness throwable = new Harness();
+        throwable.createProviderFailure = new AssertionError("token=secret-key");
+        Object throwableRuntime = throwable.runtime();
+        start(throwableRuntime, "throwable");
+        throwable.runBody();
+        assertEquals("error", field("state").get(throwableRuntime));
+        assertFalse(field("lastError").get(throwableRuntime).toString().contains("secret-key"));
+        assertEquals(5, field("MAX_STEPS").getInt(null));
+        assertEquals("token=[mimo-api-key]", h.config.redact("token=secret-key"));
+    }
+
+    @Test public void seamTranscriptSnapshotFallbackObservationAndTiming() throws Throwable {
+        Harness h = new Harness();
+        Object runtime = h.runtime();
+        h.plans.clear();
+        h.plans.add(action("wait", "durationMs", 0));
+        h.plans.add(action("finish", "message", "done"));
+        start(runtime, "fallback");
+        h.runBody();
+        JSONArray transcript = (JSONArray) field("transcript").get(runtime);
+        assertTrue(transcript.length() >= 4);
+        for (int i = 0; i < transcript.length(); i++) {
+            assertEquals("not_sent",
+                    transcript.getJSONObject(i).getJSONObject("observation").getString("vision"));
+        }
+        JSONArray snapshot = (JSONArray) invoke(runtime, "transcriptSnapshot", new Class<?>[0]);
+        assertNotSame(transcript, snapshot);
+        snapshot.getJSONObject(0).put("status", "mutated");
+        assertNotEquals("mutated", transcript.getJSONObject(0).getString("status"));
+        assertTrue(h.elapsed >= 900L);
+    }
+
+    @Test public void seamStatusPolicyConfigAccessibilityAndDeadWorkerReconciliation() throws Throwable {
+        Harness h = new Harness();
+        Object runtime = h.runtime();
+        start(runtime, "status");
+        h.runBody();
+        assertEquals("complete", field("state").get(runtime));
+        JSONObject status = (JSONObject) OWNER.getDeclaredMethod("statusJson").invoke(runtime);
+        assertEquals("v0.agent0.10-finish-target-verify", status.getString("agentVersion"));
+        assertEquals(Arrays.asList("tap", "swipe", "key", "wait", "one_step",
+                "click_node", "finish", "ask_user"),
+                strings(status.getJSONObject("policy").getJSONArray("allowedActions")));
+        assertEquals("on-device-r2", status.getJSONObject("policy").getString("runtime"));
+        assertTrue(status.has("config"));
+        assertTrue(status.has("accessibility"));
+        assertTrue(status.has("accessibilityTargets"));
+        set(runtime, "state", "running");
+        h.alive = false;
+        JSONObject dead = (JSONObject) OWNER.getDeclaredMethod("statusJson").invoke(runtime);
+        assertEquals("error", dead.getString("state"));
+        assertEquals("agent_worker_not_alive", dead.getString("lastMessage"));
     }
 
     private static final class Harness implements InvocationHandler {
@@ -507,16 +749,12 @@ public final class SmartisaxAgentRuntimeCompatibilityTest {
     }
 
     private static SmartisaxAgentConfig config() {
-        return config("mock");
-    }
-
-    private static SmartisaxAgentConfig config(String providerId) {
         try {
             Constructor<SmartisaxAgentConfig> c = SmartisaxAgentConfig.class.getDeclaredConstructor(
                     String.class, String.class, String.class, String.class, String.class,
                     String.class, String.class);
             c.setAccessible(true);
-            return c.newInstance(providerId, "secret-key", "", "http://127.0.0.1/m",
+            return c.newInstance("mock", "secret-key", "", "http://127.0.0.1/m",
                     "http://127.0.0.1/d", "m", "d");
         } catch (Exception e) {
             throw new AssertionError(e);
@@ -563,10 +801,7 @@ public final class SmartisaxAgentRuntimeCompatibilityTest {
 
     private static Object legacyAllocatedRuntime() throws Exception {
         if (hasSeam()) return new Harness().runtime();
-        return legacyRuntime(ApplicationProvider.getApplicationContext());
-    }
-
-    private static Object legacyRuntime(Context context) throws Exception {
+        Context context = ApplicationProvider.getApplicationContext();
         Constructor<?> constructor = OWNER.getDeclaredConstructor(Context.class);
         constructor.setAccessible(true);
         return constructor.newInstance(context);
@@ -584,50 +819,6 @@ public final class SmartisaxAgentRuntimeCompatibilityTest {
 
     private static JSONObject start(Object runtime, String goal) throws Exception {
         return (JSONObject) OWNER.getDeclaredMethod("start", String.class).invoke(runtime, goal);
-    }
-
-    private static void runLegacyLoop(
-            Object runtime, String goal, SmartisaxAgentConfig runConfig) throws Throwable {
-        invoke(runtime, "runLoop",
-                new Class<?>[]{String.class, SmartisaxAgentConfig.class}, goal, runConfig);
-    }
-
-    private static void configureMockProvider(Context application) throws Exception {
-        SmartisaxAgentConfig.save(application, new JSONObject().put("provider", "mock"));
-    }
-
-    private static void configureAutoProvider(Context application) throws Exception {
-        SmartisaxAgentConfig.save(application, new JSONObject().put("provider", "auto"));
-    }
-
-    private static boolean awaitTranscriptStatus(
-            Object runtime, String expected, long timeoutMs) throws Exception {
-        long deadline = System.currentTimeMillis() + timeoutMs;
-        while (System.currentTimeMillis() < deadline) {
-            Object lock = field("lock").get(runtime);
-            synchronized (lock) {
-                JSONArray transcript = (JSONArray) field("transcript").get(runtime);
-                for (int i = 0; i < transcript.length(); i++) {
-                    if (expected.equals(transcript.getJSONObject(i).optString("status"))) {
-                        return true;
-                    }
-                }
-            }
-            Thread.sleep(10L);
-        }
-        return false;
-    }
-
-    private static boolean awaitThreadState(
-            Thread worker, Thread.State expected, long timeoutMs) throws InterruptedException {
-        long deadline = System.currentTimeMillis() + timeoutMs;
-        while (System.currentTimeMillis() < deadline) {
-            if (worker.getState() == expected) {
-                return true;
-            }
-            Thread.sleep(10L);
-        }
-        return false;
     }
 
     private static int countStatus(Object runtime, String status) throws Exception {

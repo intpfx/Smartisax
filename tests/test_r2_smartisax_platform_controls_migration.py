@@ -70,5 +70,5 @@ class SmartisaxPlatformControlsMigrationTest(unittest.TestCase):
         source = ROOT / "apps/SmartisaxShell/src/com/smartisax/browser"
         selected = module.exactly_one_source(source, "ShellBridge")
         self.assertEqual(selected.name, "ShellBridge.kt")
-        self.assertEqual(7, len(list(source.rglob("*.java"))))
+        self.assertEqual(6, len(list(source.rglob("*.java"))))
         self.assertEqual(26, len(list(source.rglob("*.kt"))))

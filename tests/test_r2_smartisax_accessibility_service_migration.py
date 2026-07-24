@@ -41,8 +41,6 @@ SEAM_TEST_NAMES = {
     "seamNodeWindowHashTrimAndErrorJsonStayExact",
 }
 FROZEN = {
-    SRC / "SmartisaxAgentRuntime.java":
-        "9cb61ab450ddf463d856d376f85cd51712066ab98a459a185a67d205d48e208f",
     ROOT / "apps/SmartisaxShell/AndroidManifest.xml":
         "652b6b7493038815829a2f18f7402b3f168cd3ef98f9b9603f194ceb8d90a22a",
     ROOT / "apps/SmartisaxShell/res/xml/smartisax_accessibility_service.xml":
@@ -50,7 +48,7 @@ FROZEN = {
     ROOT / "apps/SmartisaxShell/build.gradle.kts":
         "b3e4c2edd38ad923b3237fe13842a2fdd60b8f6165fd0f5e03712d36e8a28327",
     BASELINE:
-        "c0d1d0b4f6a00c09fa96f5e57561a67e2b3279e08286c11cff75817d77440942",
+        "b0559f6ca4153a400f94efc5b94d096072a56d23b89eb153476b6180ad0881fa",
 }
 
 
@@ -111,9 +109,9 @@ class SmartisaxAccessibilityServiceMigrationTest(unittest.TestCase):
 
     def test_final_counts_and_repository_totals_are_exact(self):
         production = ROOT / "apps/SmartisaxShell/src"
-        self.assertEqual(7, len(list(production.rglob("*.java"))))
+        self.assertEqual(6, len(list(production.rglob("*.java"))))
         self.assertEqual(
-            6125,
+            5133,
             sum(len(path.read_text("utf-8").splitlines())
                 for path in production.rglob("*.java")),
         )
@@ -129,12 +127,12 @@ class SmartisaxAccessibilityServiceMigrationTest(unittest.TestCase):
         self.assertTrue(TARGET_KOTLIN.is_file())
         for path, expected in FROZEN.items():
             self.assertEqual(expected, sha256(path), path)
-        runtime = (SRC / "SmartisaxAgentRuntime.java").read_text("utf-8")
+        runtime = (SRC / "SmartisaxAgentProvider.kt").read_text("utf-8")
         self.assertEqual(
             1, runtime.count("SmartisaxAccessibilityService.treeJson(context)")
         )
         self.assertEqual(
-            1, runtime.count("SmartisaxAccessibilityService.clickNode(context, action.nodeId)")
+            1, runtime.count("SmartisaxAccessibilityService.clickNode(context, nodeId)")
         )
         self.assertEqual(
             1, runtime.count("SmartisaxAccessibilityService.summaryJson(context)")

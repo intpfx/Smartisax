@@ -2179,21 +2179,37 @@ def validate_action(raw: str) -> dict:
 
 
 def main() -> None:
-    runtime = (SRC / "SmartisaxAgentRuntime.java").read_text(encoding="utf-8")
     provider_source = (SRC / "SmartisaxAgentProvider.kt").read_text(encoding="utf-8")
+    runtime = provider_source[
+        provider_source.index("internal class SmartisaxAgentRuntime private constructor("):
+    ]
     config = provider_source
     providers = provider_source
+    require(not (SRC / "SmartisaxAgentRuntime.java").exists(), "deleted Java Agent Runtime owner")
+    require(
+        provider_source.count("internal class SmartisaxAgentRuntime private constructor(") == 1,
+        "exactly one co-located internal SmartisaxAgentRuntime owner",
+    )
     require(not (SRC / "SmartisaxAgentConfig.kt").exists(), "deleted standalone Agent Config owner")
     require(not (SRC / "SmartisaxAgentProviders.java").exists(), "deleted Java Agent Providers owner")
     capture_path = exactly_one_source(SRC, "SmartisaxAgentProvider")
     require(capture_path.suffix == ".kt", "Kotlin SmartisaxAgentProvider container")
     capture = capture_path.read_text(encoding="utf-8")
     require(
-        capture.count("private class SmartisaxScreenCapture private constructor()") == 1,
-        "exactly one co-located private SmartisaxScreenCapture owner",
+        capture.count("internal class SmartisaxScreenCapture private constructor()") == 1,
+        "exactly one co-located internal SmartisaxScreenCapture owner",
     )
     require(not (SRC / "SmartisaxScreenCapture.java").exists(), "deleted Java ScreenCapture owner")
     require(not (SRC / "SmartisaxScreenCapture.kt").exists(), "no standalone Kotlin ScreenCapture owner")
+    java_sources = list((ROOT / "apps" / "SmartisaxShell" / "src").rglob("*.java"))
+    kotlin_sources = list((ROOT / "apps" / "SmartisaxShell" / "src").rglob("*.kt"))
+    require(len(java_sources) == 6, "exactly six Java production sources")
+    require(
+        sum(len(path.read_text(encoding="utf-8").splitlines()) for path in java_sources)
+        == 5133,
+        "exactly 5133 Java production lines",
+    )
+    require(len(kotlin_sources) == 26, "exactly 26 Kotlin production sources")
     one_step_path = exactly_one_source(SRC, "SmartisaxOneStepController")
     require(one_step_path.suffix == ".kt", "Kotlin SmartisaxOneStepController owner")
     one_step = one_step_path.read_text(encoding="utf-8")
@@ -2234,7 +2250,7 @@ def main() -> None:
     shell_html = (ROOT / "apps" / "SmartisaxShell" / "assets" / "shell" / "index.html").read_text(encoding="utf-8")
     shell_css = (ROOT / "apps" / "SmartisaxShell" / "assets" / "shell" / "shell.css").read_text(encoding="utf-8")
 
-    require("static final int MAX_STEPS = 5" in runtime, "max step cap")
+    require("const val MAX_STEPS = 5" in runtime, "max step cap")
     require("uploadsScreenOnlyAfterManualStart" in runtime, "manual screenshot policy marker")
     require("storesScreenshots" in runtime and "false" in runtime, "no screenshot persistence marker")
     require("POST_ACTION_OBSERVE_DELAY_MS" in runtime, "post-action observation delay")
@@ -2257,7 +2273,12 @@ def main() -> None:
     require("repeated_key_no_screen_change" in runtime, "repeated key no-change pause")
     require("repeated_node_no_screen_change" in runtime, "repeated node no-change pause")
     require("postActionCheck" in runtime, "post-action check status")
-    require('"one_step"' in runtime and "SmartisaxOneStepController.handle" in runtime, "one_step runtime action")
+    require(
+        '"one_step"' in runtime
+        and '"com.smartisax.browser.SmartisaxOneStepController"' in runtime
+        and '"handle"' in runtime,
+        "one_step runtime action",
+    )
     require('"click_node"' in runtime and "SmartisaxAccessibilityService.clickNode" in runtime, "click_node runtime action")
     require("accessibilityTree" in runtime and "accessibilityTree" in providers, "accessibility tree step prompt")
     require("android.accessibilityservice.AccessibilityService" in (ROOT / "apps" / "SmartisaxShell" / "AndroidManifest.xml").read_text(encoding="utf-8"), "accessibility service manifest")

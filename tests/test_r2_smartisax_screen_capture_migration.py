@@ -17,7 +17,6 @@ EXPECTED_LINT_LINE = "977"
 EXPECTED_LINT_COLUMN = "29"
 FROZEN = {
     SRC / "SmartisaxProjectionCapture.java": "cd9111d2cbbe92504925dbd195bfa1eb39a866d1b42bb1311d11b6fc8f40417e",
-    SRC / "SmartisaxAgentRuntime.java": "9cb61ab450ddf463d856d376f85cd51712066ab98a459a185a67d205d48e208f",
     SRC / "DevicePortalService.java": "7fd2bcc982e408759d97119b079521e2986d6fef32bbf81e66356d8dfaa863a3",
     SRC / "SmartisaxWebRtcRuntime.java": "0d5e03251d8f8d5af4971845ffcf75af9836ff33aaa027c908c11528df9b6daf",
     ROOT / "apps/SmartisaxShell/AndroidManifest.xml": "652b6b7493038815829a2f18f7402b3f168cd3ef98f9b9603f194ceb8d90a22a",
@@ -34,9 +33,9 @@ class SmartisaxScreenCaptureMigrationTest(unittest.TestCase):
         self.assertFalse(TARGET_JAVA.exists(), f"deleted Java owner still present: {TARGET_JAVA}")
         self.assertFalse(TARGET_KOTLIN.exists(), f"standalone Kotlin owner is forbidden: {TARGET_KOTLIN}")
         self.assertTrue(PROVIDER_KOTLIN.is_file(), f"co-located Kotlin container missing: {PROVIDER_KOTLIN}")
-        self.assertEqual(7, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.java"))))
+        self.assertEqual(6, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.java"))))
         self.assertEqual(
-            6125,
+            5133,
             sum(len(path.read_text("utf-8").splitlines())
                 for path in (ROOT / "apps/SmartisaxShell/src").rglob("*.java")),
         )
@@ -45,7 +44,8 @@ class SmartisaxScreenCaptureMigrationTest(unittest.TestCase):
             self.assertEqual(expected, sha256(path), path)
 
     def test_direct_call_graph_projection_split_and_no_reflection_caller_are_frozen(self):
-        runtime = (SRC / "SmartisaxAgentRuntime.java").read_text("utf-8")
+        runtime = PROVIDER_KOTLIN.read_text("utf-8")
+        runtime = runtime[runtime.index("internal class SmartisaxAgentRuntime private constructor("):]
         portal = (SRC / "DevicePortalService.java").read_text("utf-8")
         webrtc = (SRC / "SmartisaxWebRtcRuntime.java").read_text("utf-8")
         projection = (SRC / "SmartisaxProjectionCapture.java").read_text("utf-8")
@@ -138,17 +138,29 @@ class SmartisaxScreenCaptureMigrationTest(unittest.TestCase):
              "apps/SmartisaxShell/src/com/smartisax/browser/SmartisaxAgentProvider.kt"],
             cwd=ROOT,
         )
-        provider_bytes = PROVIDER_KOTLIN.read_bytes()
+        provider_source = PROVIDER_KOTLIN.read_text("utf-8")
         self.assertEqual(29747, len(base_provider))
         self.assertEqual(
             "0c08a0990080e42e77e4a904d1233d763479134e599cc7c2c06beb813a73193f",
             hashlib.sha256(base_provider).hexdigest(),
         )
-        self.assertTrue(provider_bytes.startswith(base_provider))
+        legacy_source = provider_source
+        for migrated, original in (
+            ("import android.graphics.Point\n", ""),
+            ("import android.os.SystemClock\n", ""),
+            ("internal class SmartisaxAgentConfig private constructor(",
+             "private class SmartisaxAgentConfig private constructor("),
+            ("request.observation!!.jpegDataUrl()", "request.observation.jpegDataUrl()"),
+            ("internal class SmartisaxScreenCapture private constructor()",
+             "private class SmartisaxScreenCapture private constructor()"),
+        ):
+            self.assertEqual(1, legacy_source.count(migrated), migrated)
+            legacy_source = legacy_source.replace(migrated, original, 1)
+        self.assertTrue(legacy_source.encode("utf-8").startswith(base_provider))
         self.assertEqual(
             1,
-            provider_bytes[len(base_provider):].decode("utf-8").count(
-                "private class SmartisaxScreenCapture private constructor()"
+            provider_source.count(
+                "internal class SmartisaxScreenCapture private constructor()"
             ),
         )
         five = '"screenshot", android.graphics.Rect::class.java, Int::class.javaPrimitiveType, ' \

@@ -30,11 +30,19 @@ LEGACY = (
     "statusPolicyOrderingAndDeadWorkerReconciliationStayExact",
     "interruptExceptionAndThrowableTerminalStatesStayExact",
 )
+SEAM = (
+    "seamSingletonClockThreadStartAndStopOrdering",
+    "seamStartValidationConfigAndWorkerPublication",
+    "seamPlanRequestPlanningTranscriptAndProviderFailure",
+    "seamPreActionFreshnessAndCoordinateReobserveLimits",
+    "seamFinishTargetVerificationAndAskUserTerminalStates",
+    "seamExecutesEveryAllowedActionAndNormalizesFailures",
+    "seamPostActionObservationAndRepeatedNoChangePauses",
+    "seamStopInterruptMaxStepsAndThrowableRedaction",
+    "seamTranscriptSnapshotFallbackObservationAndTiming",
+    "seamStatusPolicyConfigAccessibilityAndDeadWorkerReconciliation",
+)
 FROZEN = {
-    JAVA:
-        "9cb61ab450ddf463d856d376f85cd51712066ab98a459a185a67d205d48e208f",
-    TARGET:
-        "c8b035a7187458378310674c6736ffd72daaeef5d8e5ab36ade702e19af0d09a",
     SRC / "SmartisaxOneStepController.kt":
         "efee35b65d8723035bde5acb562da1da63f147c1de162aa5b7c1aa09879049e7",
     SRC / "SmartisaxAccessibilityService.kt":
@@ -67,6 +75,158 @@ JAVA_CLASSES = (
     / "apps/SmartisaxShell/build/intermediates/javac/debug"
     / "compileDebugJavaWithJavac/classes"
 )
+PUBLIC_MEMBERS = {
+    "com.smartisax.browser.SmartisaxAgentRuntime": {
+        (
+            "public static final com.smartisax.browser.SmartisaxAgentRuntime$Companion Companion;",
+            "Lcom/smartisax/browser/SmartisaxAgentRuntime$Companion;",
+        ),
+        ("public static final int MAX_STEPS;", "I"),
+        (
+            "public final org.json.JSONObject start(java.lang.String);",
+            "(Ljava/lang/String;)Lorg/json/JSONObject;",
+        ),
+        ("public final org.json.JSONObject stop();", "()Lorg/json/JSONObject;"),
+        ("public final org.json.JSONObject statusJson();", "()Lorg/json/JSONObject;"),
+        (
+            "public static final com.smartisax.browser.SmartisaxAgentRuntime get(android.content.Context);",
+            "(Landroid/content/Context;)Lcom/smartisax/browser/SmartisaxAgentRuntime;",
+        ),
+        (
+            "public static final java.lang.Object access$getINSTANCE_LOCK$cp();",
+            "()Ljava/lang/Object;",
+        ),
+        (
+            "public static final com.smartisax.browser.SmartisaxAgentRuntime access$getInstance$cp();",
+            "()Lcom/smartisax/browser/SmartisaxAgentRuntime;",
+        ),
+        (
+            "public com.smartisax.browser.SmartisaxAgentRuntime(android.content.Context, com.smartisax.browser.SmartisaxAgentRuntime$Runtime, kotlin.jvm.internal.DefaultConstructorMarker);",
+            "(Landroid/content/Context;Lcom/smartisax/browser/SmartisaxAgentRuntime$Runtime;Lkotlin/jvm/internal/DefaultConstructorMarker;)V",
+        ),
+        (
+            "public static final void access$setInstance$cp(com.smartisax.browser.SmartisaxAgentRuntime);",
+            "(Lcom/smartisax/browser/SmartisaxAgentRuntime;)V",
+        ),
+    },
+    "com.smartisax.browser.SmartisaxAgentRuntime$StepRequest": {
+        ("public final java.lang.String goal;", "Ljava/lang/String;"),
+        ("public final int stepIndex;", "I"),
+        ("public final java.lang.String providerId;", "Ljava/lang/String;"),
+        (
+            "public final com.smartisax.browser.SmartisaxAgentConfig config;",
+            "Lcom/smartisax/browser/SmartisaxAgentConfig;",
+        ),
+        (
+            "public final com.smartisax.browser.SmartisaxScreenCapture$AgentObservation observation;",
+            "Lcom/smartisax/browser/SmartisaxScreenCapture$AgentObservation;",
+        ),
+        ("public final org.json.JSONObject displayJson;", "Lorg/json/JSONObject;"),
+        ("public final org.json.JSONObject systemState;", "Lorg/json/JSONObject;"),
+        (
+            "public final org.json.JSONObject accessibilityTree;",
+            "Lorg/json/JSONObject;",
+        ),
+        ("public final org.json.JSONArray history;", "Lorg/json/JSONArray;"),
+        ("public final java.lang.String lastResult;", "Ljava/lang/String;"),
+        (
+            "public com.smartisax.browser.SmartisaxAgentRuntime$StepRequest(java.lang.String, int, java.lang.String, com.smartisax.browser.SmartisaxAgentConfig, com.smartisax.browser.SmartisaxScreenCapture$AgentObservation, org.json.JSONObject, org.json.JSONObject, org.json.JSONObject, org.json.JSONArray, java.lang.String);",
+            "(Ljava/lang/String;ILjava/lang/String;Lcom/smartisax/browser/SmartisaxAgentConfig;Lcom/smartisax/browser/SmartisaxScreenCapture$AgentObservation;Lorg/json/JSONObject;Lorg/json/JSONObject;Lorg/json/JSONObject;Lorg/json/JSONArray;Ljava/lang/String;)V",
+        ),
+    },
+    "com.smartisax.browser.SmartisaxAgentConfig": {
+        (
+            "public static final com.smartisax.browser.SmartisaxAgentConfig$Companion Companion;",
+            "Lcom/smartisax/browser/SmartisaxAgentConfig$Companion;",
+        ),
+        ("public final java.lang.String providerPreference;", "Ljava/lang/String;"),
+        ("public final java.lang.String mimoApiKey;", "Ljava/lang/String;"),
+        ("public final java.lang.String deepSeekApiKey;", "Ljava/lang/String;"),
+        ("public final java.lang.String mimoChatUrl;", "Ljava/lang/String;"),
+        ("public final java.lang.String deepSeekBaseUrl;", "Ljava/lang/String;"),
+        ("public final java.lang.String mimoModel;", "Ljava/lang/String;"),
+        ("public final java.lang.String deepSeekModel;", "Ljava/lang/String;"),
+        ("public static final java.lang.String PROVIDER_AUTO;", "Ljava/lang/String;"),
+        ("public static final java.lang.String PROVIDER_MIMO;", "Ljava/lang/String;"),
+        (
+            "public static final java.lang.String PROVIDER_DEEPSEEK;",
+            "Ljava/lang/String;",
+        ),
+        ("public static final java.lang.String PROVIDER_MOCK;", "Ljava/lang/String;"),
+        (
+            "public static final java.lang.String DEFAULT_MIMO_MODEL;",
+            "Ljava/lang/String;",
+        ),
+        (
+            "public static final java.lang.String DEFAULT_DEEPSEEK_MODEL;",
+            "Ljava/lang/String;",
+        ),
+        (
+            "public static final java.lang.String DEFAULT_MIMO_CHAT_URL;",
+            "Ljava/lang/String;",
+        ),
+        (
+            "public static final java.lang.String DEFAULT_DEEPSEEK_BASE_URL;",
+            "Ljava/lang/String;",
+        ),
+        ("public final java.lang.String selectedProviderId();", "()Ljava/lang/String;"),
+        ("public final boolean hasMimoKey();", "()Z"),
+        ("public final boolean hasDeepSeekKey();", "()Z"),
+        ("public final java.lang.String deepSeekChatUrl();", "()Ljava/lang/String;"),
+        (
+            "public final org.json.JSONObject redactedJson() throws org.json.JSONException;",
+            "()Lorg/json/JSONObject;",
+        ),
+        (
+            "public final java.lang.String redact(java.lang.String);",
+            "(Ljava/lang/String;)Ljava/lang/String;",
+        ),
+        (
+            "public static final com.smartisax.browser.SmartisaxAgentConfig load(android.content.Context);",
+            "(Landroid/content/Context;)Lcom/smartisax/browser/SmartisaxAgentConfig;",
+        ),
+        (
+            "public static final void save(android.content.Context, org.json.JSONObject);",
+            "(Landroid/content/Context;Lorg/json/JSONObject;)V",
+        ),
+        (
+            "public com.smartisax.browser.SmartisaxAgentConfig(java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String, kotlin.jvm.internal.DefaultConstructorMarker);",
+            "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V",
+        ),
+    },
+    "com.smartisax.browser.SmartisaxScreenCapture": {
+        (
+            "public static final com.smartisax.browser.SmartisaxScreenCapture$Companion Companion;",
+            "Lcom/smartisax/browser/SmartisaxScreenCapture$Companion;",
+        ),
+        ("public static final int AGENT_MAX_IMAGE_WIDTH;", "I"),
+        ("public static final int AGENT_JPEG_QUALITY;", "I"),
+        (
+            "public static final com.smartisax.browser.SmartisaxScreenCapture$AgentObservation captureForAgent(android.content.Context) throws java.io.IOException;",
+            "(Landroid/content/Context;)Lcom/smartisax/browser/SmartisaxScreenCapture$AgentObservation;",
+        ),
+        (
+            "public static final byte[] capturePng(android.content.Context) throws java.io.IOException;",
+            "(Landroid/content/Context;)[B",
+        ),
+        (
+            "public static final android.graphics.Bitmap captureBitmap(android.content.Context) throws java.io.IOException;",
+            "(Landroid/content/Context;)Landroid/graphics/Bitmap;",
+        ),
+        (
+            "public static final org.json.JSONObject displayJson(android.content.Context) throws org.json.JSONException;",
+            "(Landroid/content/Context;)Lorg/json/JSONObject;",
+        ),
+        (
+            "public static final android.graphics.Point realDisplaySize(android.content.Context);",
+            "(Landroid/content/Context;)Landroid/graphics/Point;",
+        ),
+        (
+            "public static final int displayRotation(android.content.Context);",
+            "(Landroid/content/Context;)I",
+        ),
+    },
+}
 
 
 def sha256(path):
@@ -95,81 +255,81 @@ def class_flags(name):
     return match.group(0), text
 
 
-def member_record(text, declaration):
-    matches = re.findall(
-        rf"(?m)^  {re.escape(declaration)}\n"
-        rf"    descriptor: ([^\n]+)\n"
-        rf"    flags: \([^)]+\)([^\n]*)$",
-        text,
-    )
-    if len(matches) != 1:
-        raise AssertionError(
-            f"expected one javap member record for {declaration!r}, got {matches!r}"
-        )
-    descriptor, raw_flags = matches[0]
-    return descriptor, set(re.findall(r"ACC_[A-Z_]+", raw_flags))
+def public_members(name):
+    lines = javap(name, "-p", "-s").splitlines()
+    members = set()
+    for index, line in enumerate(lines):
+        if not line.startswith("  public "):
+            continue
+        descriptor = lines[index + 1].strip()
+        if not descriptor.startswith("descriptor: "):
+            raise AssertionError(f"missing public descriptor: {name}: {line}")
+        members.add((line.strip(), descriptor.removeprefix("descriptor: ")))
+    return members
 
 
 class SmartisaxAgentRuntimeMigrationTest(unittest.TestCase):
-    def test_task1_java_owner_fixture_and_twelve_methods_are_exact(self):
-        self.assertTrue(JAVA.is_file(), f"missing Java owner: {JAVA}")
-        for path in (JAVA, TARGET):
-            self.assertEqual(FROZEN[path], sha256(path), path)
+    def test_final_kotlin_owner_fixture_and_twenty_two_methods_are_exact(self):
+        self.assertFalse(JAVA.exists(), f"deleted Java owner remains: {JAVA}")
         fixture = FIXTURE.read_text("utf-8")
         names = re.findall(r"@Test public void (\w+)\(", fixture)
-        self.assertEqual(list(LEGACY), names)
-        self.assertEqual(12, len(names))
+        self.assertEqual(list(LEGACY + SEAM), names)
+        self.assertEqual(22, len(names))
         for token in (
-            'setStatic("instance", null)',
-            "assertSame(application, field(\"context\").get(first));",
-            'assertEquals("missing_goal", missing.getString("lastMessage"));',
-            'assertBefore(h.events, "newWorker", "worker.start");',
-            "configureMockProvider(application);",
-            "assertNotEquals(Thread.State.NEW, worker.getState());",
-            'assertTrue(awaitTranscriptStatus(runtime, "planning", 5000L));',
-            "assertTrue(awaitThreadState(worker, Thread.State.TIMED_WAITING, 5000L));",
-            'assertEquals("interrupted", finalStatus.getString("lastMessage"));',
-            'invoke(runtime, "recordStep"',
-            'assertEquals("not_sent", fallback.getString("vision"));',
+            'Class.forName(OWNER.getName() + "$" + simpleName)',
+            'OWNER.getDeclaredConstructor(Context.class, runtimeType)',
+            'Proxy.newProxyInstance(OWNER.getClassLoader()',
+            'assertEquals("provider_network_dns_unavailable"',
+            'assertEquals("coordinate_edge_guard"',
+            'assertEquals("finish_requires_verified_screen_change"',
+            'assertEquals("one_step_state_guard"',
+            'assertEquals("accessibility_action_guard"',
             'assertEquals("unsupported_runtime_action_other"',
-            'new AssertionError("token=secret-key")',
-            'runLegacyLoop(exceptionRuntime, "exception-terminal", unknownConfig);',
-            'throw new AssertionError("token=secret-key");',
-            'assertEquals("java.lang.AssertionError: token=[mimo-api-key]",',
             'assertEquals("agent_worker_not_alive"',
+            'assertEquals("v0.agent0.10-finish-target-verify"',
+            'new SmartisaxScreenCapture.AgentObservation(',
+            "h.runBody();",
+            'invokeAndroidRuntime("reflectionSuccess")',
+            'assertReflectionCause("reflectionIOException"',
+            'assertReflectionCause("reflectionJSONException"',
+            'assertReflectionCause("reflectionRuntimeException"',
+            'assertReflectionCause("reflectionError"',
+            'invokeAndroidRuntime("reflectionOtherChecked")',
+            '"screen_changed_before_action_reobserve_limit"',
+            '"paused_repeated_tap_no_screen_change"',
+            '"max_steps_reached"',
+            '"interrupted"',
         ):
             self.assertIn(token, fixture)
+        source = TARGET.read_text("utf-8")
+        self.assertEqual(1, source.count("internal class SmartisaxAgentRuntime private constructor("))
+        self.assertEqual(1, source.count("private interface Runtime"))
+        self.assertEqual(1, source.count("private interface Worker"))
+        self.assertNotIn("@VisibleForTesting", source)
 
-    def test_task1_runtime_call_graph_tokens_and_frozen_neighbors_are_exact(self):
+    def test_final_runtime_call_graph_tokens_and_frozen_neighbors_are_exact(self):
         for path, expected in FROZEN.items():
             self.assertEqual(expected, sha256(path), path)
-        portal = (SRC / "DevicePortalService.java").read_text("utf-8")
-        bridge = (SRC / "ShellBridge.kt").read_text("utf-8")
+        source = TARGET.read_text("utf-8")
+        self.assertEqual(1, source.count("internal class SmartisaxAgentConfig private constructor("))
+        self.assertEqual(1, source.count("internal class SmartisaxScreenCapture private constructor()"))
+        self.assertEqual(1, source.count("private interface SmartisaxAgentProvider"))
+        self.assertEqual(1, source.count("private class SmartisaxAgentAction"))
+        self.assertEqual(1, source.count("private class SmartisaxAgentProviders private constructor()"))
         self.assertEqual(
             2,
-            len(
-                re.findall(
-                    r"SmartisaxAgentRuntime\.get\(service\)\.statusJson\(\)",
-                    portal,
-                )
-            ),
-        )
-        self.assertEqual(3, bridge.count("SmartisaxAgentRuntime.get(context)"))
-        self.assertEqual(
-            1,
-            bridge.count("SmartisaxAgentRuntime.get(context).statusJson()"),
+            source.count('"com.smartisax.browser.SmartisaxOneStepController"'),
         )
         self.assertEqual(
             1,
-            bridge.count("SmartisaxAgentRuntime.get(context).start(goal)"),
+            source.count('"com.smartisax.browser.SmartisaxInputController"'),
         )
+        self.assertIn("val type = Class.forName(owner)", source)
+        self.assertIn('"systemStateJson"', source)
+        self.assertIn('"handle"', source)
+        self.assertEqual(6, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.java"))))
         self.assertEqual(
-            1,
-            bridge.count("SmartisaxAgentRuntime.get(context).stop()"),
-        )
-        self.assertEqual(7, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.java"))))
-        self.assertEqual(
-            6125,
+            5133,
             sum(
                 len(path.read_text("utf-8").splitlines())
                 for path in (ROOT / "apps/SmartisaxShell/src").rglob("*.java")
@@ -177,69 +337,19 @@ class SmartisaxAgentRuntimeMigrationTest(unittest.TestCase):
         )
         self.assertEqual(26, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.kt"))))
 
-    def test_task1_counts_lint_and_legacy_abi_fixture_are_exact(self):
-        self.assertEqual(
-            "c0d1d0b4f6a00c09fa96f5e57561a67e2b3279e08286c11cff75817d77440942",
-            sha256(BASELINE),
-        )
-        root = ET.parse(BASELINE).getroot()
-        self.assertEqual(60, len(root.findall("issue")))
-        runtime_records = []
-        for issue in root.findall("issue"):
-            location = issue.find("location")
-            if (
-                issue.attrib.get("id") == "DefaultLocale"
-                and location is not None
-                and location.attrib.get("file", "").endswith("SmartisaxAgentRuntime.java")
-            ):
-                runtime_records.append((issue, location))
-        self.assertEqual(1, len(runtime_records))
-        issue, location = runtime_records[0]
-        self.assertEqual(
-            '        String value = error == null ? "" : error.toLowerCase();',
-            issue.attrib["errorLine1"],
-        )
-        self.assertEqual(("355", "51"), (location.attrib["line"], location.attrib["column"]))
-
-        runtime_flags, runtime = class_flags(
-            "com.smartisax.browser.SmartisaxAgentRuntime"
-        )
+        runtime_flags, runtime = class_flags("com.smartisax.browser.SmartisaxAgentRuntime")
+        self.assertIn("ACC_PUBLIC", runtime_flags)
         self.assertIn("ACC_FINAL", runtime_flags)
-        self.assertNotIn("ACC_PUBLIC", runtime_flags)
-        get_descriptor, get_flags = member_record(
-            runtime,
-            "static com.smartisax.browser.SmartisaxAgentRuntime "
-            "get(android.content.Context);",
-        )
-        self.assertEqual(
-            "(Landroid/content/Context;)"
-            "Lcom/smartisax/browser/SmartisaxAgentRuntime;",
-            get_descriptor,
-        )
-        self.assertEqual({"ACC_STATIC"}, get_flags)
-        for declaration, descriptor in (
-            (
-                "org.json.JSONObject start(java.lang.String);",
-                "(Ljava/lang/String;)Lorg/json/JSONObject;",
-            ),
-            (
-                "org.json.JSONObject stop();",
-                "()Lorg/json/JSONObject;",
-            ),
-            (
-                "org.json.JSONObject statusJson();",
-                "()Lorg/json/JSONObject;",
-            ),
+        for descriptor in (
+            "(Landroid/content/Context;)Lcom/smartisax/browser/SmartisaxAgentRuntime;",
+            "(Ljava/lang/String;)Lorg/json/JSONObject;",
+            "()Lorg/json/JSONObject;",
         ):
-            actual_descriptor, start_flags = member_record(runtime, declaration)
-            self.assertEqual(descriptor, actual_descriptor)
-            self.assertEqual(set(), start_flags)
-
+            self.assertIn(f"descriptor: {descriptor}", runtime)
         request_flags, request = class_flags(
             "com.smartisax.browser.SmartisaxAgentRuntime$StepRequest"
         )
-        self.assertIn("ACC_FINAL", request_flags)
-        self.assertNotIn("ACC_PUBLIC", request_flags)
+        self.assertIn("ACC_PUBLIC", request_flags)
         expected_fields = {
             "goal": "Ljava/lang/String;",
             "stepIndex": "I",
@@ -252,43 +362,138 @@ class SmartisaxAgentRuntimeMigrationTest(unittest.TestCase):
             "history": "Lorg/json/JSONArray;",
             "lastResult": "Ljava/lang/String;",
         }
-        field_types = {
-            "goal": "java.lang.String",
-            "stepIndex": "int",
-            "providerId": "java.lang.String",
-            "config": "com.smartisax.browser.SmartisaxAgentConfig",
-            "observation":
-                "com.smartisax.browser.SmartisaxScreenCapture$AgentObservation",
-            "displayJson": "org.json.JSONObject",
-            "systemState": "org.json.JSONObject",
-            "accessibilityTree": "org.json.JSONObject",
-            "history": "org.json.JSONArray",
-            "lastResult": "java.lang.String",
-        }
         for field, descriptor in expected_fields.items():
-            actual_descriptor, field_flags = member_record(
-                request, f"final {field_types[field]} {field};"
+            self.assertRegex(
+                request,
+                rf"(?s)public final .* {field};.*?descriptor: {re.escape(descriptor)}",
             )
-            self.assertEqual(descriptor, actual_descriptor, field)
-            self.assertEqual({"ACC_FINAL"}, field_flags, field)
-        constructor_descriptor, constructor_flags = member_record(
-            request,
-            "com.smartisax.browser.SmartisaxAgentRuntime$StepRequest("
-            "java.lang.String, int, java.lang.String, "
-            "com.smartisax.browser.SmartisaxAgentConfig, "
-            "com.smartisax.browser.SmartisaxScreenCapture$AgentObservation, "
-            "org.json.JSONObject, org.json.JSONObject, org.json.JSONObject, "
-            "org.json.JSONArray, java.lang.String);",
-        )
+        for name in (
+            "com.smartisax.browser.SmartisaxAgentConfig",
+            "com.smartisax.browser.SmartisaxScreenCapture",
+        ):
+            flags, _ = class_flags(name)
+            self.assertIn("ACC_PUBLIC", flags)
+        for name in (
+            "com.smartisax.browser.SmartisaxAgentProvider",
+            "com.smartisax.browser.SmartisaxAgentAction",
+            "com.smartisax.browser.SmartisaxAgentProviders",
+            "com.smartisax.browser.SmartisaxOneStepController",
+            "com.smartisax.browser.SmartisaxInputController",
+        ):
+            flags, _ = class_flags(name)
+            self.assertNotIn("ACC_PUBLIC", flags, name)
+        for name, expected in PUBLIC_MEMBERS.items():
+            self.assertEqual(expected, public_members(name), name)
+
+        synthetic_accessors = {}
+        for match in re.finditer(
+            r"(?m)^  public static final (.*?) (access\$[^ (]+)\((.*?)\);\n"
+            r"    descriptor: ([^\n]+)\n"
+            r"    flags: \([^)]*\) ([^\n]+)",
+            runtime,
+        ):
+            synthetic_accessors[match.group(2)] = (
+                match.group(4),
+                match.group(5),
+            )
         self.assertEqual(
-            "(Ljava/lang/String;ILjava/lang/String;"
-            "Lcom/smartisax/browser/SmartisaxAgentConfig;"
-            "Lcom/smartisax/browser/SmartisaxScreenCapture$AgentObservation;"
-            "Lorg/json/JSONObject;Lorg/json/JSONObject;Lorg/json/JSONObject;"
-            "Lorg/json/JSONArray;Ljava/lang/String;)V",
-            constructor_descriptor,
+            {
+                "access$getINSTANCE_LOCK$cp": (
+                    "()Ljava/lang/Object;",
+                    "ACC_PUBLIC, ACC_STATIC, ACC_FINAL, ACC_SYNTHETIC",
+                ),
+                "access$getInstance$cp": (
+                    "()Lcom/smartisax/browser/SmartisaxAgentRuntime;",
+                    "ACC_PUBLIC, ACC_STATIC, ACC_FINAL, ACC_SYNTHETIC",
+                ),
+                "access$setInstance$cp": (
+                    "(Lcom/smartisax/browser/SmartisaxAgentRuntime;)V",
+                    "ACC_PUBLIC, ACC_STATIC, ACC_FINAL, ACC_SYNTHETIC",
+                ),
+            },
+            synthetic_accessors,
         )
-        self.assertEqual(set(), constructor_flags)
+        marker_descriptor = (
+            "(Landroid/content/Context;"
+            "Lcom/smartisax/browser/SmartisaxAgentRuntime$Runtime;"
+            "Lkotlin/jvm/internal/DefaultConstructorMarker;)V"
+        )
+        self.assertRegex(
+            runtime,
+            re.escape(
+                "public com.smartisax.browser.SmartisaxAgentRuntime("
+                "android.content.Context, "
+                "com.smartisax.browser.SmartisaxAgentRuntime$Runtime, "
+                "kotlin.jvm.internal.DefaultConstructorMarker);"
+            )
+            + r"\n    descriptor: "
+            + re.escape(marker_descriptor)
+            + r"\n    flags: \(0x1001\) ACC_PUBLIC, ACC_SYNTHETIC",
+        )
+        _, config_abi = class_flags("com.smartisax.browser.SmartisaxAgentConfig")
+        config_marker = (
+            "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;"
+            "Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;"
+            "Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V"
+        )
+        self.assertRegex(
+            config_abi,
+            r"(?s)public com\.smartisax\.browser\.SmartisaxAgentConfig"
+            r"\(java\.lang\.String, java\.lang\.String, java\.lang\.String, "
+            r"java\.lang\.String, java\.lang\.String, java\.lang\.String, "
+            r"java\.lang\.String, kotlin\.jvm\.internal\.DefaultConstructorMarker\);"
+            + r".*?descriptor: "
+            + re.escape(config_marker)
+            + r"\n    flags: \(0x1001\) ACC_PUBLIC, ACC_SYNTHETIC",
+        )
+
+        portal = javap(
+            "com.smartisax.browser.DevicePortalService$PortalServer", "-p", "-c", "-s"
+        )
+        self.assertEqual(2, portal.count("SmartisaxAgentRuntime.get:"))
+        self.assertEqual(2, portal.count("SmartisaxAgentRuntime.statusJson:"))
+        bridge = javap("com.smartisax.browser.AndroidLegacyBridgeGateway", "-p", "-c", "-s")
+        self.assertEqual(3, bridge.count("SmartisaxAgentRuntime$Companion.get:"))
+        self.assertEqual(1, bridge.count("SmartisaxAgentRuntime.statusJson:"))
+        self.assertEqual(1, bridge.count("SmartisaxAgentRuntime.start:"))
+        self.assertEqual(1, bridge.count("SmartisaxAgentRuntime.stop:"))
+
+    def test_final_counts_lint_and_abi_surface_are_exact(self):
+        root = ET.parse(BASELINE).getroot()
+        self.assertEqual(60, len(root.findall("issue")))
+        runtime_records = []
+        for issue in root.findall("issue"):
+            location = issue.find("location")
+            if (
+                issue.attrib.get("id") == "DefaultLocale"
+                and location is not None
+                and issue.attrib.get("errorLine1")
+                == "        val value = error.orEmpty().toLowerCase()"
+            ):
+                runtime_records.append((issue, location))
+        self.assertEqual(1, len(runtime_records))
+        issue, location = runtime_records[0]
+        lines = TARGET.read_text("utf-8").splitlines()
+        matches = [
+            (number, line)
+            for number, line in enumerate(lines, 1)
+            if "val value = error.orEmpty().toLowerCase()" in line
+        ]
+        self.assertEqual(1, len(matches))
+        number, line = matches[0]
+        column = line.index("toLowerCase") + 1
+        self.assertEqual(str(number), location.attrib["line"])
+        self.assertEqual(str(column), location.attrib["column"])
+        self.assertEqual(line, issue.attrib["errorLine1"])
+        self.assertEqual(
+            " " * (column - 1) + "~" * len("toLowerCase"),
+            issue.attrib["errorLine2"],
+        )
+        self.assertNotIn("SmartisaxAgentRuntime.java", BASELINE.read_text("utf-8"))
+        source = TARGET.read_text("utf-8")
+        self.assertEqual(1, source.count('@Suppress("DEPRECATION", "DEPRECATION_ERROR")'))
+        self.assertEqual(1, source.count('@android.annotation.SuppressLint("StaticFieldLeak")'))
+        self.assertEqual(1, source.count("private fun trimLegacy(value: String): String"))
 
 
 if __name__ == "__main__":

@@ -116,7 +116,7 @@ class SmartisaxThemeHeadingMigrationTest(unittest.TestCase):
             "shortestHeadingDelta(",
         ):
             self.assertNotIn(removed, bridge)
-        self.assertEqual(7, len(list(SOURCE.rglob("*.java"))))
+        self.assertEqual(6, len(list(SOURCE.rglob("*.java"))))
         self.assertEqual(26, len(list(SOURCE.rglob("*.kt"))))
         self.assertLess(bridge.index("fun getHeadingStatus()"), bridge.index("headingController.start()"))
         self.assertLess(bridge.index("headingController.start()"),

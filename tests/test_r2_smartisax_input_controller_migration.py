@@ -12,7 +12,6 @@ FROZEN = {
     "ShellActivity.java": "9086655f3031c25647d64aee55540c96c8d0f225ad6610c3c2665cfb5585c478",
     "ShellBridge.kt": "b95a18ec3dcf9799bf3160bf1ed6c85c6a950e11ccad17db733415d19ad0cee1",
     "DevicePortalService.java": "7fd2bcc982e408759d97119b079521e2986d6fef32bbf81e66356d8dfaa863a3",
-    "SmartisaxAgentRuntime.java": "9cb61ab450ddf463d856d376f85cd51712066ab98a459a185a67d205d48e208f",
     "SmartisaxProjectionCapture.java": "cd9111d2cbbe92504925dbd195bfa1eb39a866d1b42bb1311d11b6fc8f40417e",
     "SmartisaxTouchMarker.java": "7aacc6fea710fb5b9fe763cecbb3868d817dfb91d97d503246a696bf06e4af1e",
     "SmartisaxWebRtcRuntime.java": "0d5e03251d8f8d5af4971845ffcf75af9836ff33aaa027c908c11528df9b6daf",
@@ -61,11 +60,20 @@ class SmartisaxInputControllerMigrationTest(unittest.TestCase):
         self.assertTrue(kotlin.is_file())
         for name, expected in FROZEN.items():
             self.assertEqual(expected, hashlib.sha256((SOURCE / name).read_bytes()).hexdigest(), name)
-        for caller in ("DevicePortalService.java", "SmartisaxAgentRuntime.java"):
+        for caller in ("DevicePortalService.java",):
             text = (SOURCE / caller).read_text("utf-8")
             self.assertIn("SmartisaxInputController.handle(", text)
             self.assertNotIn("InputControllerGateway", text)
             self.assertNotIn("AlternateInputController", text)
+        runtime = (SOURCE / "SmartisaxAgentProvider.kt").read_text("utf-8")
+        runtime = runtime[runtime.index("internal class SmartisaxAgentRuntime private constructor("):]
+        self.assertEqual(
+            1,
+            runtime.count('"com.smartisax.browser.SmartisaxInputController"'),
+        )
+        self.assertEqual(2, runtime.count('"handle"'))
+        self.assertEqual(1, runtime.count("Class.forName(owner)"))
+        self.assertNotIn("SmartisaxInputController.handle(", runtime)
         one_step = (SOURCE / "SmartisaxOneStepController.kt").read_text("utf-8")
         self.assertIn(
             'Class.forName("com.smartisax.browser.SmartisaxInputController")',
@@ -248,9 +256,9 @@ class SmartisaxInputControllerMigrationTest(unittest.TestCase):
         messages = "\n".join(controller_issues)
         self.assertIn("Reflective access to getInstance", messages)
         self.assertIn("Reflective access to injectInputEvent", messages)
-        self.assertEqual(7, len(list(SOURCE.rglob("*.java"))))
+        self.assertEqual(6, len(list(SOURCE.rglob("*.java"))))
         self.assertEqual(26, len(list(SOURCE.rglob("*.kt"))))
-        self.assertEqual(6125, sum(len(path.read_text("utf-8").splitlines()) for path in SOURCE.rglob("*.java")))
+        self.assertEqual(5133, sum(len(path.read_text("utf-8").splitlines()) for path in SOURCE.rglob("*.java")))
 
 
 if __name__ == "__main__":

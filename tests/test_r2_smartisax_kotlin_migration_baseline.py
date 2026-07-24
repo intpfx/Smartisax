@@ -56,8 +56,8 @@ class SmartisaxKotlinMigrationBaselineTest(unittest.TestCase):
             "package": "com.smartisax.browser", "version_name": "0.7.19",
             "version_code": 70, "min_sdk": 30, "target_sdk": 30,
         })
-        self.assertEqual(baseline["java"]["file_count"], 7)
-        self.assertEqual(baseline["java"]["line_count"], 6125)
+        self.assertEqual(baseline["java"]["file_count"], 6)
+        self.assertEqual(baseline["java"]["line_count"], 5133)
         self.assertEqual(baseline["kotlin"]["file_count"], 26)
         bridge = shell_bridge_source(ROOT / "apps/SmartisaxShell/src/com/smartisax/browser")
         self.assertEqual(bridge.name, "ShellBridge.kt")
@@ -97,10 +97,10 @@ class SmartisaxKotlinMigrationBaselineTest(unittest.TestCase):
         text = provider.read_text("utf-8")
         self.assertEqual(text.count("private interface SmartisaxAgentProvider"), 1)
         self.assertEqual(text.count("private class SmartisaxAgentAction"), 1)
-        self.assertEqual(text.count("private class SmartisaxAgentConfig private constructor("), 1)
+        self.assertEqual(text.count("internal class SmartisaxAgentConfig private constructor("), 1)
         self.assertEqual(text.count("internal object SmartisaxAgentConfigFacade"), 1)
         self.assertEqual(text.count("private class SmartisaxAgentProviders private constructor()"), 1)
-        self.assertEqual(text.count("private class SmartisaxScreenCapture private constructor()"), 1)
+        self.assertEqual(text.count("internal class SmartisaxScreenCapture private constructor()"), 1)
         base_provider = subprocess.check_output(
             [
                 "git",
@@ -115,8 +115,22 @@ class SmartisaxKotlinMigrationBaselineTest(unittest.TestCase):
             "0c08a0990080e42e77e4a904d1233d763479134e599cc7c2c06beb813a73193f",
             hashlib.sha256(base_provider).hexdigest(),
         )
-        self.assertTrue(provider.read_bytes().startswith(base_provider))
-        self.assertEqual(len(list(source.glob("*.java"))), 7)
+        legacy = text
+        for migrated, original in (
+            ("import android.graphics.Point\n", ""),
+            ("import android.os.SystemClock\n", ""),
+            ("internal class SmartisaxAgentConfig private constructor(",
+             "private class SmartisaxAgentConfig private constructor("),
+            ("request.observation!!.jpegDataUrl()", "request.observation.jpegDataUrl()"),
+            ("internal class SmartisaxScreenCapture private constructor()",
+             "private class SmartisaxScreenCapture private constructor()"),
+        ):
+            self.assertEqual(legacy.count(migrated), 1)
+            legacy = legacy.replace(migrated, original, 1)
+        self.assertTrue(legacy.encode("utf-8").startswith(base_provider))
+        self.assertEqual(text.count("internal class SmartisaxAgentRuntime private constructor("), 1)
+        self.assertFalse((source / "SmartisaxAgentRuntime.java").exists())
+        self.assertEqual(len(list(source.glob("*.java"))), 6)
 
     def test_agent_config_and_providers_offline_guard_tracks_co_location(self):
         source = ROOT / "apps/SmartisaxShell/src/com/smartisax/browser"
@@ -127,13 +141,15 @@ class SmartisaxKotlinMigrationBaselineTest(unittest.TestCase):
         self.assertFalse((source / "SmartisaxAgentProviders.kt").exists())
         self.assertTrue(provider.exists())
         text = provider.read_text("utf-8")
-        self.assertEqual(text.count("private class SmartisaxAgentConfig"), 1)
+        self.assertEqual(text.count("internal class SmartisaxAgentConfig"), 1)
         self.assertEqual(text.count("private class SmartisaxAgentProviders"), 1)
-        self.assertEqual(len(list(source.glob("*.java"))), 7)
+        self.assertEqual(text.count("internal class SmartisaxAgentRuntime"), 1)
+        self.assertEqual(len(list(source.glob("*.java"))), 6)
         offline = (ROOT / "tools/r2-agent0-offline-tests.py").read_text("utf-8")
         self.assertIn('SRC / "SmartisaxAgentProvider.kt"', offline)
         self.assertIn('not (SRC / "SmartisaxAgentConfig.kt").exists()', offline)
         self.assertIn('not (SRC / "SmartisaxAgentProviders.java").exists()', offline)
+        self.assertIn('not (SRC / "SmartisaxAgentRuntime.java").exists()', offline)
         self.assertNotIn('SRC / "SmartisaxAgentConfig.java"', offline)
 
     def test_gradle_toolchain_is_pinned(self):

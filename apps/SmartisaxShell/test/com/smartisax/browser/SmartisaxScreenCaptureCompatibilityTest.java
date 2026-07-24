@@ -48,7 +48,7 @@ public class SmartisaxScreenCaptureCompatibilityTest {
     @Test
     public void outerAndNestedJavaAbiStayCompatible() throws Exception {
         assertTrue(Modifier.isFinal(OWNER.getModifiers()));
-        assertFalse(Modifier.isPublic(OWNER.getModifiers()));
+        assertTrue(Modifier.isPublic(OWNER.getModifiers()));
         Constructor<?>[] outerConstructors = OWNER.getDeclaredConstructors();
         assertEquals(1, outerConstructors.length);
         assertEquals(0, outerConstructors[0].getParameterCount());

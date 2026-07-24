@@ -34,7 +34,7 @@ public final class SmartisaxAgentConfigCompatibilityTest {
     @Test
     public void jvmShapeConstantsFieldsAndMethodsStayJavaCompatible() throws Exception {
         Class<?> type = Class.forName("com.smartisax.browser.SmartisaxAgentConfig");
-        assertFalse(Modifier.isPublic(type.getModifiers()));
+        assertTrue(Modifier.isPublic(type.getModifiers()));
         assertTrue(Modifier.isFinal(type.getModifiers()));
         Constructor<?> constructor = type.getDeclaredConstructor(
                 String.class, String.class, String.class, String.class,
