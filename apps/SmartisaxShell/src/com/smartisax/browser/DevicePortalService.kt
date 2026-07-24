@@ -2537,22 +2537,6 @@ class DevicePortalService : Service() {
             }
 
             @Throws(IOException::class)
-            private fun writeJson(
-                socket: Socket,
-                code: Int,
-                reason: String,
-                json: JSONObject,
-            ) {
-                writeText(
-                    socket,
-                    code,
-                    reason,
-                    "application/json; charset=utf-8",
-                    json.toString(),
-                )
-            }
-
-            @Throws(IOException::class)
             private fun writeSecurityHeaders(writer: BufferedWriter) {
                 writer.write("Cache-Control: no-store\r\n")
                 writer.write("Connection: close\r\n")
@@ -2568,48 +2552,6 @@ class DevicePortalService : Service() {
                 )
             }
 
-            @Throws(IOException::class)
-            private fun writeBytes(
-                socket: Socket,
-                code: Int,
-                reason: String,
-                contentType: String,
-                body: ByteArray,
-            ) {
-                val writer = BufferedWriter(
-                    OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8),
-                )
-                writer.write("HTTP/1.1 $code $reason\r\n")
-                writer.write("Content-Type: $contentType\r\n")
-                writer.write("Content-Length: ${body.size}\r\n")
-                writeSecurityHeaders(writer)
-                writer.write("\r\n")
-                writer.flush()
-                socket.getOutputStream().write(body)
-                socket.getOutputStream().flush()
-            }
-
-            @Throws(IOException::class)
-            private fun writeText(
-                socket: Socket,
-                code: Int,
-                reason: String,
-                contentType: String,
-                body: String,
-            ) {
-                val bytes = body.toByteArray(StandardCharsets.UTF_8)
-                val writer = BufferedWriter(
-                    OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8),
-                )
-                writer.write("HTTP/1.1 $code $reason\r\n")
-                writer.write("Content-Type: $contentType\r\n")
-                writer.write("Content-Length: ${bytes.size}\r\n")
-                writeSecurityHeaders(writer)
-                writer.write("\r\n")
-                writer.flush()
-                socket.getOutputStream().write(bytes)
-                socket.getOutputStream().flush()
-            }
         }
     }
 }

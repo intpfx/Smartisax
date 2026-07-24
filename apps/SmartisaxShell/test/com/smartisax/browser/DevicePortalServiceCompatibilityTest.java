@@ -823,6 +823,33 @@ public final class DevicePortalServiceCompatibilityTest {
     }
 
     @Test
+    public void httpWriterEffectsHaveOneSocketPortOwnerAndNoDeadCompanionWriters() throws Exception {
+        String source = ownerSource();
+        assertEquals(1, countOccurrences(source, ".getOutputStream()"));
+        int defaultSocket = source.indexOf("private object DefaultSocketPort : SocketPort");
+        int defaultSocketEnd = source.indexOf("\n    }", defaultSocket);
+        assertTrue(defaultSocket >= 0);
+        assertTrue(defaultSocketEnd > defaultSocket);
+        assertTrue(
+                source.substring(defaultSocket, defaultSocketEnd)
+                        .contains(".getOutputStream()"));
+        assertEquals(1, countOccurrences(source, "private fun writeJson("));
+        assertEquals(1, countOccurrences(source, "private fun writeBytes("));
+        assertEquals(1, countOccurrences(source, "private fun writeText("));
+        assertEquals(1, countOccurrences(source, "private fun writeSecurityHeaders("));
+        assertTrue(source.contains("val output = socketPort.output(socket)"));
+        Class<?> companion = Class.forName(OWNER + "$PortalServer$Companion");
+        List<String> names = new ArrayList<>();
+        for (Method method : companion.getDeclaredMethods()) {
+            names.add(method.getName());
+        }
+        assertFalse(names.contains("writeJson"));
+        assertFalse(names.contains("writeBytes"));
+        assertFalse(names.contains("writeText"));
+        assertTrue(names.contains("writeSecurityHeaders"));
+    }
+
+    @Test
     public void dependencySeamKeepsStatusSessionCapabilitiesJsonOrderAndFallbacks() throws Exception {
         SeamHarness harness = seamHarness("PortalRuntime");
         Object server = newPortalServer(harness);
@@ -1657,6 +1684,17 @@ public final class DevicePortalServiceCompatibilityTest {
         assertFalse(kotlin.contains("\"/api/input\""));
         assertFalse(kotlin.contains("DevicePortalService.java.oracle"));
         return kotlin;
+    }
+
+    private static int countOccurrences(String text, String token) {
+        int count = 0;
+        int from = 0;
+        while (true) {
+            int found = text.indexOf(token, from);
+            if (found < 0) return count;
+            count++;
+            from = found + token.length();
+        }
     }
 
     private static String sourceText(String name) {

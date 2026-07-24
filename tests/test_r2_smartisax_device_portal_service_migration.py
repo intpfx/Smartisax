@@ -85,6 +85,7 @@ EXPECTED_SEAMS = [
     "routeDispatcherSeamKeepsExactMethodPathAuthAndContentTypes",
     "pairingSeamKeepsElapsedLockoutWallClockSuccessAndPublishOrder",
     "httpWriterSeamKeepsSecurityHeadersContentLengthFlushAndBodyOrder",
+    "httpWriterEffectsHaveOneSocketPortOwnerAndNoDeadCompanionWriters",
     "dependencySeamKeepsStatusSessionCapabilitiesJsonOrderAndFallbacks",
     "webrtcSeamKeepsFrameInputAdaptersBodiesAndThrowableEnvelope",
     "screenCaptureSeamKeepsPngBitmapDisplayAndOwnershipBoundaries",
@@ -185,9 +186,9 @@ class DevicePortalServiceMigrationTest(unittest.TestCase):
         text = TEST.read_text("utf-8")
         names = re.findall(r"@Test\s+public void\s+(\w+)\(", text)
         self.assertEqual(EXPECTED_LEGACY + EXPECTED_SEAMS, names)
-        self.assertEqual(52, len(set(names)))
+        self.assertEqual(53, len(set(names)))
         self.assertEqual(
-            "0be2f61ce7ede4b59d469a0111c1a8fc8811f125eac7478720ef01f823d4164e",
+            "7556230aee5dd59949d0ce0c2ff7a461f164b79f0f5020d08cb1122ff6be5d07",
             sha256(TEST),
         )
         for token in (
@@ -215,7 +216,7 @@ class DevicePortalServiceMigrationTest(unittest.TestCase):
         self.assertNotIn('new File(candidate, ".git").exists()', text)
         source = KOTLIN_OWNER.read_text("utf-8")
         self.assertEqual(
-            "3efc407f05fd8e86de062a478248de7f692e37cd011ca6c40961c894343276a9",
+            "df38046e5fe4a851187f70ea09b30cc53e6cb8dfbf8b353ffe17ef30cb93fac9",
             sha256(KOTLIN_OWNER),
         )
         for token in (
@@ -229,6 +230,12 @@ class DevicePortalServiceMigrationTest(unittest.TestCase):
             "companion object {\n            @JvmStatic\n            private fun running",
         ):
             self.assertNotIn(token, source)
+        self.assertEqual(1, source.count(".getOutputStream()"))
+        self.assertEqual(1, source.count("private fun writeJson("))
+        self.assertEqual(1, source.count("private fun writeBytes("))
+        self.assertEqual(1, source.count("private fun writeText("))
+        self.assertEqual(1, source.count("private fun writeSecurityHeaders("))
+        self.assertIn("val output = socketPort.output(socket)", source)
         expected_ports = {
             "PortalRuntime": [
                 "elapsedRealtime",
