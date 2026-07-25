@@ -18,6 +18,7 @@ import com.smartisax.browser.controls.BrightnessState
 import com.smartisax.browser.controls.QuickControlsContract
 import com.smartisax.browser.controls.QuickControlsState
 import com.smartisax.browser.controls.QuickToggleState
+import com.smartisax.browser.controls.WirelessAdbState
 
 private const val NATIVE_DOCK_BRIGHTNESS_KEY = "brightness"
 
@@ -99,11 +100,20 @@ internal data class NativeQuickControlsPresentation(
     }
 }
 
+private data class NativeWirelessAdbPresentation(
+    val state: WirelessAdbState?,
+    val busy: DockWirelessAdbAction?,
+    val stale: Boolean,
+    val actionSucceeded: Boolean?,
+    val refreshFailed: Boolean,
+)
+
 internal class NativeQuickControlsAdapter(
     private val onIntent: (DockIntent) -> Unit,
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
     private var presentation = NativeQuickControlsPresentation.from(null, emptySet())
     private var quickControlsRefreshFailed = false
+    private var wirelessAdbPresentation = NativeWirelessAdbPresentation(null, null, false, null, false)
 
     init {
         setHasStableIds(true)
@@ -113,43 +123,54 @@ internal class NativeQuickControlsAdapter(
         quickControls: QuickControlsState?,
         busyKeys: Set<String>,
         error: String,
+        wirelessAdb: WirelessAdbState? = null,
+        wirelessAdbBusy: DockWirelessAdbAction? = null,
+        wirelessAdbStale: Boolean = false,
+        wirelessAdbActionSucceeded: Boolean? = null,
+        wirelessAdbError: String = "",
     ) {
         val oldItemCount = itemCount
         presentation = NativeQuickControlsPresentation.from(quickControls, busyKeys)
         quickControlsRefreshFailed = error.isNotEmpty()
+        wirelessAdbPresentation = NativeWirelessAdbPresentation(
+            state = wirelessAdb,
+            busy = wirelessAdbBusy,
+            stale = wirelessAdbStale,
+            actionSucceeded = wirelessAdbActionSucceeded,
+            refreshFailed = wirelessAdbError.isNotEmpty(),
+        )
         val newItemCount = itemCount
         when {
             oldItemCount == newItemCount -> notifyItemRangeChanged(0, newItemCount)
-            oldItemCount == 1 -> {
-                notifyItemChanged(BRIGHTNESS_POSITION)
-                notifyItemRangeInserted(TOGGLE_OFFSET, newItemCount - TOGGLE_OFFSET)
+            else -> {
+                notifyItemRangeRemoved(0, oldItemCount)
+                notifyItemRangeInserted(0, newItemCount)
             }
-            newItemCount == 1 -> {
-                notifyItemChanged(BRIGHTNESS_POSITION)
-                notifyItemRangeRemoved(TOGGLE_OFFSET, oldItemCount - TOGGLE_OFFSET)
-            }
-            else -> error("Unexpected native quick controls item transition")
         }
     }
 
     fun isFullWidth(position: Int): Boolean =
-        quickControlsAreLoaded().not() || position == BRIGHTNESS_POSITION
+        quickControlsAreLoaded().not() || position == BRIGHTNESS_POSITION || position == wirelessAdbPosition()
 
     override fun getItemId(position: Int): Long = when {
-        !quickControlsAreLoaded() -> SKELETON_ID
+        !quickControlsAreLoaded() && position == SKELETON_POSITION -> SKELETON_ID
+        !quickControlsAreLoaded() -> WIRELESS_ADB_ID
         position == BRIGHTNESS_POSITION -> BRIGHTNESS_ID
+        position == wirelessAdbPosition() -> WIRELESS_ADB_ID
         else -> presentation.toggles[position - TOGGLE_OFFSET].key.hashCode().toLong()
     }
 
     override fun getItemCount(): Int = if (quickControlsAreLoaded()) {
-        TOGGLE_OFFSET + presentation.toggles.size
+        TOGGLE_OFFSET + presentation.toggles.size + 1
     } else {
-        1
+        INITIAL_ITEM_COUNT
     }
 
     override fun getItemViewType(position: Int): Int = when {
-        !quickControlsAreLoaded() -> VIEW_TYPE_SKELETON
+        !quickControlsAreLoaded() && position == SKELETON_POSITION -> VIEW_TYPE_SKELETON
+        !quickControlsAreLoaded() -> VIEW_TYPE_WIRELESS_ADB
         position == BRIGHTNESS_POSITION -> VIEW_TYPE_BRIGHTNESS
+        position == wirelessAdbPosition() -> VIEW_TYPE_WIRELESS_ADB
         else -> VIEW_TYPE_TOGGLE
     }
 
@@ -157,6 +178,7 @@ internal class NativeQuickControlsAdapter(
         VIEW_TYPE_SKELETON -> SkeletonViewHolder(parent.context)
         VIEW_TYPE_BRIGHTNESS -> BrightnessViewHolder(parent.context, onIntent)
         VIEW_TYPE_TOGGLE -> ToggleViewHolder(parent.context, onIntent)
+        VIEW_TYPE_WIRELESS_ADB -> WirelessAdbViewHolder(parent.context, onIntent)
         else -> error("Unknown native quick controls view type: $viewType")
     }
 
@@ -170,10 +192,17 @@ internal class NativeQuickControlsAdapter(
                 refreshFailed = quickControlsRefreshFailed,
             )
             is ToggleViewHolder -> holder.bind(presentation.toggles[position - TOGGLE_OFFSET])
+            is WirelessAdbViewHolder -> holder.bind(wirelessAdbPresentation)
         }
     }
 
     private fun quickControlsAreLoaded(): Boolean = presentation.brightness != null
+
+    private fun wirelessAdbPosition(): Int = if (quickControlsAreLoaded()) {
+        TOGGLE_OFFSET + presentation.toggles.size
+    } else {
+        INITIAL_WIRELESS_ADB_POSITION
+    }
 
     private class SkeletonViewHolder(context: Context) : RecyclerView.ViewHolder(
         TextView(context).apply {
@@ -351,14 +380,119 @@ internal class NativeQuickControlsAdapter(
         }
     }
 
+    private class WirelessAdbViewHolder(
+        private val viewContext: Context,
+        private val onIntent: (DockIntent) -> Unit,
+    ) : RecyclerView.ViewHolder(LinearLayout(viewContext).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(
+            dp(viewContext, HORIZONTAL_PADDING_DP),
+            dp(viewContext, 8),
+            dp(viewContext, HORIZONTAL_PADDING_DP),
+            dp(viewContext, 8),
+        )
+    }) {
+        private val root = itemView as LinearLayout
+        private val title = TextView(viewContext).apply {
+            text = viewContext.getString(R.string.native_dock_wireless_adb)
+            setTextColor(Color.WHITE)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        private val toggle = SwitchCompat(viewContext).apply {
+            text = viewContext.getString(R.string.native_dock_wireless_adb)
+            isAllCaps = false
+            minimumHeight = dp(viewContext, CONTROL_TARGET_MIN_HEIGHT_DP)
+        }
+        private val state = TextView(viewContext).apply {
+            setTextColor(Color.LTGRAY)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        private val refresh = Button(viewContext).apply {
+            text = viewContext.getString(R.string.native_dock_wireless_adb_refresh)
+            isAllCaps = false
+            minimumHeight = dp(viewContext, CONTROL_TARGET_MIN_HEIGHT_DP)
+        }
+        private val action = TextView(viewContext).apply { setTextColor(Color.LTGRAY) }
+
+        init {
+            root.addView(title)
+            root.addView(toggle, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            root.addView(state, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            root.addView(refresh, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            root.addView(action, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+
+        fun bind(item: NativeWirelessAdbPresentation) {
+            val source = item.state
+            val stateText = stateText(source, item.busy)
+            val endpoint = source?.takeIf { it.active }?.let { "${it.ip}:${it.port}" }
+            val bssid = source?.bssid?.takeIf(String::isNotEmpty)?.let {
+                viewContext.getString(R.string.native_dock_wireless_adb_bssid, it)
+            }
+            val stateDescription = listOfNotNull(
+                stateText,
+                item.stale.takeIf { it }?.let { viewContext.getString(R.string.native_dock_state_stale) },
+                endpoint,
+                bssid,
+            ).joinToString(", ")
+            toggle.isChecked = source?.enabled == true
+            toggle.isEnabled = source?.ok == true && item.busy == null
+            toggle.contentDescription = viewContext.getString(R.string.native_dock_wireless_adb)
+            ViewCompat.setStateDescription(toggle, stateDescription)
+            toggle.setOnClickListener {
+                toggle.isChecked = source?.enabled == true
+                onIntent(DockIntent.SetWirelessAdbEnabled(source?.enabled != true))
+            }
+            refresh.isEnabled = item.busy == null
+            refresh.contentDescription = viewContext.getString(R.string.native_dock_wireless_adb_refresh)
+            refresh.setOnClickListener { onIntent(DockIntent.RefreshWirelessAdb) }
+            state.text = listOfNotNull(
+                stateText,
+                item.stale.takeIf { it }?.let { viewContext.getString(R.string.native_dock_state_stale) },
+                endpoint,
+                bssid,
+            ).joinToString("\n")
+            action.text = when {
+                item.busy != null -> ""
+                item.actionSucceeded != null -> actionFeedback(
+                    context = viewContext,
+                    label = viewContext.getString(R.string.native_dock_wireless_adb),
+                    momentary = false,
+                    succeeded = item.actionSucceeded,
+                )
+                item.refreshFailed -> viewContext.getString(R.string.native_dock_wireless_adb_refresh_failed)
+                else -> ""
+            }
+            action.visibility = if (action.text.isEmpty()) View.GONE else View.VISIBLE
+            action.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+
+        private fun stateText(
+            state: WirelessAdbState?,
+            busy: DockWirelessAdbAction?,
+        ): String = when {
+            busy != null -> viewContext.getString(R.string.native_dock_quick_state_busy)
+            state == null -> viewContext.getString(R.string.native_dock_wireless_adb_state_loading)
+            !state.ok -> viewContext.getString(R.string.native_dock_quick_state_unavailable)
+            state.active -> viewContext.getString(R.string.native_dock_wireless_adb_state_active)
+            state.enabled -> viewContext.getString(R.string.native_dock_wireless_adb_state_waiting)
+            else -> viewContext.getString(R.string.native_dock_quick_state_off)
+        }
+    }
+
     private companion object {
+        const val SKELETON_POSITION = 0
         const val BRIGHTNESS_POSITION = 0
         const val TOGGLE_OFFSET = 1
+        const val INITIAL_WIRELESS_ADB_POSITION = 1
+        const val INITIAL_ITEM_COUNT = 2
         const val VIEW_TYPE_SKELETON = 0
         const val VIEW_TYPE_BRIGHTNESS = 1
         const val VIEW_TYPE_TOGGLE = 2
+        const val VIEW_TYPE_WIRELESS_ADB = 3
         const val SKELETON_ID = Long.MIN_VALUE
         const val BRIGHTNESS_ID = Long.MIN_VALUE + 1
+        const val WIRELESS_ADB_ID = Long.MIN_VALUE + 2
         const val SKELETON_MIN_HEIGHT_DP = 160
         const val BRIGHTNESS_MIN_HEIGHT_DP = 48
         const val CONTROL_TARGET_MIN_HEIGHT_DP = 48

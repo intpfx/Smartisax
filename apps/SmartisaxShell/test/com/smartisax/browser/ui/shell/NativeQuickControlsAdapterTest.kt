@@ -14,6 +14,7 @@ import com.smartisax.browser.controls.ControlAction
 import com.smartisax.browser.controls.QuickControlsContract
 import com.smartisax.browser.controls.QuickControlsState
 import com.smartisax.browser.controls.QuickToggleState
+import com.smartisax.browser.controls.WirelessAdbState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -86,7 +87,7 @@ class NativeQuickControlsAdapterTest {
         )
         val parent = FrameLayout(context)
 
-        assertEquals(21, adapter.itemCount)
+        assertEquals(22, adapter.itemCount)
         val wifi = adapter.bindAt(parent, 1)
         val screenshot = adapter.bindAt(parent, 19)
 
@@ -140,6 +141,171 @@ class NativeQuickControlsAdapterTest {
         assertFalse(action.contentDescription.toString().contains("user_locked"))
     }
 
+    @Test
+    fun wirelessAdbCardUsesTypedStateWithoutExposingControllerDiagnostics() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val intents = mutableListOf<DockIntent>()
+        val adapter = NativeQuickControlsAdapter(intents::add)
+        adapter.render(
+            quickControls = QuickControlsState(
+                brightness = BrightnessState(level = 40, automatic = false),
+                toggles = emptyList(),
+            ),
+            busyKeys = emptySet(),
+            error = "",
+            wirelessAdb = WirelessAdbState(
+                ok = true,
+                backend = "root_backend",
+                enabled = true,
+                ip = "192.168.1.8",
+                bssid = "aa:bb:cc:dd:ee:ff",
+                port = 5555,
+                rawPort = "5555",
+                statusExit = 0,
+                log = "sensitive controller log",
+            ),
+            wirelessAdbBusy = null,
+            wirelessAdbStale = true,
+            wirelessAdbError = "sensitive refresh exception",
+        )
+        val parent = FrameLayout(context)
+
+        assertEquals(22, adapter.itemCount)
+        assertTrue(adapter.isFullWidth(21))
+        val card = adapter.bindAt(parent, 21)
+        val wirelessSwitch = card.itemView.findFirst(SwitchCompat::class.java)
+        val refresh = card.itemView.findVisibleButton()
+
+        assertTrue(wirelessSwitch.isChecked)
+        assertTrue(wirelessSwitch.isEnabled)
+        assertEquals(context.getString(R.string.native_dock_wireless_adb), wirelessSwitch.contentDescription)
+        assertTrue(card.itemView.hasTextFragment("192.168.1.8:5555"))
+        assertTrue(card.itemView.hasTextFragment(context.getString(R.string.native_dock_state_stale)))
+        assertTrue(card.itemView.hasText(context.getString(R.string.native_dock_wireless_adb_refresh_failed)))
+        assertFalse(card.itemView.hasTextFragment("root_backend"))
+        assertFalse(card.itemView.hasTextFragment("sensitive controller log"))
+        assertFalse(card.itemView.hasTextFragment("sensitive refresh exception"))
+
+        assertTrue(wirelessSwitch.performClick())
+        assertTrue(wirelessSwitch.isChecked)
+        assertTrue(refresh.performClick())
+        assertEquals(
+            listOf(
+                DockIntent.SetWirelessAdbEnabled(false),
+                DockIntent.RefreshWirelessAdb,
+            ),
+            intents,
+        )
+    }
+
+    @Test
+    fun wirelessAdbCardShowsAnEndpointOnlyForTheTypedActiveState() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val adapter = NativeQuickControlsAdapter { }
+        adapter.render(
+            quickControls = QuickControlsState(
+                brightness = BrightnessState(level = 40, automatic = false),
+                toggles = emptyList(),
+            ),
+            busyKeys = emptySet(),
+            error = "",
+            wirelessAdb = WirelessAdbState(
+                ok = true,
+                backend = "test",
+                enabled = true,
+                ip = "192.168.1.8",
+                bssid = "",
+                port = 0,
+                rawPort = "",
+                statusExit = 0,
+                log = "",
+            ),
+            wirelessAdbBusy = DockWirelessAdbAction.ENABLE,
+            wirelessAdbError = "",
+        )
+
+        val card = adapter.bindAt(FrameLayout(context), 21)
+        val wirelessSwitch = card.itemView.findFirst(SwitchCompat::class.java)
+        val refresh = card.itemView.findVisibleButton()
+
+        assertFalse(card.itemView.hasTextFragment("192.168.1.8:0"))
+        assertEquals(
+            context.getString(R.string.native_dock_quick_state_busy),
+            ViewCompat.getStateDescription(wirelessSwitch),
+        )
+        assertFalse(wirelessSwitch.isEnabled)
+        assertFalse(refresh.isEnabled)
+    }
+
+    @Test
+    fun wirelessAdbCardRemainsAvailableWhenQuickControlsAreStillLoading() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val adapter = NativeQuickControlsAdapter { }
+        adapter.render(
+            quickControls = null,
+            busyKeys = emptySet(),
+            error = "quick controls unavailable",
+            wirelessAdb = WirelessAdbState(
+                ok = true,
+                backend = "test",
+                enabled = true,
+                ip = "192.168.1.8",
+                bssid = "",
+                port = 5555,
+                rawPort = "5555",
+                statusExit = 0,
+                log = "",
+            ),
+            wirelessAdbBusy = null,
+            wirelessAdbError = "",
+        )
+
+        assertEquals(2, adapter.itemCount)
+        assertTrue(adapter.isFullWidth(1))
+        val card = adapter.bindAt(FrameLayout(context), 1)
+
+        assertTrue(card.itemView.findFirst(SwitchCompat::class.java).isChecked)
+        assertTrue(card.itemView.hasTextFragment("192.168.1.8:5555"))
+    }
+
+    @Test
+    fun wirelessAdbActionFailureUsesLocalizedActionFeedbackInsteadOfRefreshFeedback() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val adapter = NativeQuickControlsAdapter { }
+        adapter.render(
+            quickControls = QuickControlsState(
+                brightness = BrightnessState(level = 40, automatic = false),
+                toggles = emptyList(),
+            ),
+            busyKeys = emptySet(),
+            error = "",
+            wirelessAdb = WirelessAdbState(
+                ok = false,
+                backend = "root",
+                enabled = false,
+                ip = "",
+                bssid = "",
+                port = 0,
+                rawPort = "",
+                statusExit = 125,
+                log = "sensitive action failure",
+            ),
+            wirelessAdbBusy = null,
+            wirelessAdbActionSucceeded = false,
+            wirelessAdbError = "wireless_adb_action_failed",
+        )
+
+        val card = adapter.bindAt(FrameLayout(context), 21)
+        val expected = context.getString(
+            R.string.native_dock_quick_action_failed,
+            context.getString(R.string.native_dock_wireless_adb),
+        )
+
+        assertTrue(card.itemView.hasText(expected))
+        assertFalse(card.itemView.hasText(context.getString(R.string.native_dock_wireless_adb_refresh_failed)))
+        assertFalse(card.itemView.hasTextFragment("sensitive action failure"))
+    }
+
     private fun NativeQuickControlsAdapter.bindAt(
         parent: ViewGroup,
         position: Int,
@@ -182,6 +348,12 @@ class NativeQuickControlsAdapterTest {
     private fun View.hasText(expected: String): Boolean = when {
         this is android.widget.TextView && text == expected -> true
         this is ViewGroup -> (0 until childCount).any { getChildAt(it).hasText(expected) }
+        else -> false
+    }
+
+    private fun View.hasTextFragment(expected: String): Boolean = when {
+        this is android.widget.TextView && text.contains(expected) -> true
+        this is ViewGroup -> (0 until childCount).any { getChildAt(it).hasTextFragment(expected) }
         else -> false
     }
 

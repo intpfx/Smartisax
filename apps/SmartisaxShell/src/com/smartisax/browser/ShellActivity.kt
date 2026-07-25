@@ -103,6 +103,7 @@ class ShellActivity : Activity() {
             )
             val viewModel = ShellViewModel(
                 quickControls = bridge!!.nativeDockQuickControlsGateway(),
+                wirelessAdb = bridge!!.nativeDockWirelessAdbGateway(),
                 initialSheetState = savedDockSheetState(savedInstanceState),
             )
             val dock = NativeDockView(this, viewModel::dispatch)
@@ -112,6 +113,7 @@ class ShellActivity : Activity() {
                 viewModel.uiState.collect(dock::render)
             }
             viewModel.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshQuickControls)
+            viewModel.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshWirelessAdb)
         } else {
             root.addView(
                 view,
@@ -132,6 +134,7 @@ class ShellActivity : Activity() {
         super.onResume()
         bridge?.startHeadingProvider()
         nativeDockViewModel?.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshQuickControls)
+        nativeDockViewModel?.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshWirelessAdb)
         dispatchShellLifecycleEvent()
     }
 
@@ -174,6 +177,7 @@ class ShellActivity : Activity() {
             webView = null
         }
         bridge?.stopHeadingProvider()
+        bridge?.close()
         nativeDockScope.cancel()
         nativeDockViewModel?.close()
         nativeDockViewModel = null

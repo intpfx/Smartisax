@@ -11,6 +11,8 @@ import com.smartisax.browser.controls.WirelessAdbController
 import com.smartisax.browser.platform.RootCommandRunner
 import com.smartisax.browser.ui.shell.DockQuickControlsGateway
 import com.smartisax.browser.ui.shell.QuickControlsDockGateway
+import com.smartisax.browser.ui.shell.DockWirelessAdbGateway
+import com.smartisax.browser.ui.shell.WirelessAdbDockGateway
 import org.json.JSONException
 import org.json.JSONObject
 
@@ -73,6 +75,7 @@ internal class AndroidLegacyBridgeGateway(context: Context) : LegacyBridgeGatewa
 class ShellBridge internal constructor(context: Context, private val legacy: LegacyBridgeGateway) {
     constructor(context: Context) : this(context, AndroidLegacyBridgeGateway(context))
     private val wirelessAdbController = WirelessAdbController.create(context)
+    private val wirelessAdbGateway = WirelessAdbDockGateway(wirelessAdbController)
     private val rootCommandRunner = RootCommandRunner.create()
     private val momentaryControlsController = MomentaryControlsController.create(context, rootCommandRunner)
     private val quickControlsController = QuickControlsController.create(context, momentaryControlsController)
@@ -80,13 +83,13 @@ class ShellBridge internal constructor(context: Context, private val legacy: Leg
     private val headingController = HeadingController.create(context)
 
     @JavascriptInterface
-    fun getWirelessAdbStatus() = ShellJsonAdapter.wirelessAdb(wirelessAdbController.status())
+    fun getWirelessAdbStatus() = ShellJsonAdapter.wirelessAdb(wirelessAdbGateway.status())
 
     @JavascriptInterface
-    fun enableWirelessAdb() = ShellJsonAdapter.wirelessAdb(wirelessAdbController.enable())
+    fun enableWirelessAdb() = ShellJsonAdapter.wirelessAdb(wirelessAdbGateway.enable())
 
     @JavascriptInterface
-    fun disableWirelessAdb() = ShellJsonAdapter.wirelessAdb(wirelessAdbController.disable())
+    fun disableWirelessAdb() = ShellJsonAdapter.wirelessAdb(wirelessAdbGateway.disable())
 
     @JavascriptInterface
     fun getPortalStatus() = portalStatusJson("")
@@ -170,6 +173,11 @@ class ShellBridge internal constructor(context: Context, private val legacy: Leg
 
     internal fun nativeDockQuickControlsGateway(): DockQuickControlsGateway =
         QuickControlsDockGateway(quickControlsController)
+
+    internal fun nativeDockWirelessAdbGateway(): DockWirelessAdbGateway =
+        wirelessAdbGateway
+
+    internal fun close() = wirelessAdbGateway.close()
 
     fun startHeadingProvider() = headingController.start()
 

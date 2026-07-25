@@ -15,6 +15,7 @@
     <string name="native_dock_state_collapsed">Dock collapsed</string>
     <string name="native_dock_state_half_expanded">Dock half expanded</string>
     <string name="native_dock_state_expanded">Dock fully expanded</string>
+    <string name="native_dock_state_stale">Showing the last successful state</string>
     <string name="native_dock_quick_brightness">Brightness</string>
     <string name="native_dock_quick_brightness_manual">Manual</string>
     <string name="native_dock_quick_brightness_auto">Auto brightness</string>
@@ -28,6 +29,13 @@
     <string name="native_dock_quick_action_requested">Requested %1$s</string>
     <string name="native_dock_quick_action_failed">Could not complete %1$s</string>
     <string name="native_dock_quick_refresh_failed">Could not refresh quick controls</string>
+    <string name="native_dock_wireless_adb">Wireless ADB</string>
+    <string name="native_dock_wireless_adb_refresh">Refresh Wireless ADB status</string>
+    <string name="native_dock_wireless_adb_state_loading">Preparing status</string>
+    <string name="native_dock_wireless_adb_state_active">Wireless debugging active</string>
+    <string name="native_dock_wireless_adb_state_waiting">Enabled, waiting for a network address</string>
+    <string name="native_dock_wireless_adb_bssid">Wi-Fi network: %1$s</string>
+    <string name="native_dock_wireless_adb_refresh_failed">Could not refresh Wireless ADB status</string>
     <string name="native_dock_quick_wifi">5R Wi-Fi</string>
     <string name="native_dock_quick_mobile_data">Mobile data</string>
     <string name="native_dock_quick_bluetooth">Bluetooth</string>

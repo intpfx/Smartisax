@@ -82,13 +82,13 @@ class NativeDockViewTest {
     }
 
     @Test
-    fun nativeDockKeepsOneStableSkeletonItemBeforeControlsAreLoaded() {
+    fun nativeDockKeepsTheWirelessAdbSectionAvailableBeforeQuickControlsLoad() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val dock = NativeDockView(context)
 
         val contentList = dock.findViewById<RecyclerView>(R.id.native_dock_content_list)
 
-        assertEquals(1, contentList.adapter?.itemCount)
+        assertEquals(2, contentList.adapter?.itemCount)
     }
 
     @Test

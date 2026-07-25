@@ -4,11 +4,13 @@ import com.smartisax.browser.controls.BrightnessState
 import com.smartisax.browser.controls.ControlAction
 import com.smartisax.browser.controls.QuickControlsState
 import com.smartisax.browser.controls.QuickToggleState
+import com.smartisax.browser.controls.WirelessAdbState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -76,6 +78,134 @@ class ShellViewModelTest {
         assertEquals("brightness", viewModel.uiState.value.quickControls?.actionKey)
     }
 
+    @Test
+    fun wirelessAdbRefreshPublishesTheTypedControllerSnapshotWithoutJsonAtTheUiBoundary() = runTest {
+        val expected = WirelessAdbState(
+            ok = true,
+            backend = "test",
+            enabled = true,
+            ip = "192.168.1.8",
+            bssid = "aa:bb:cc:dd:ee:ff",
+            port = 5555,
+            rawPort = "5555",
+            statusExit = 0,
+            log = "",
+        )
+        val gateway = FakeWirelessAdbGateway(status = expected)
+        val viewModel = ShellViewModel(
+            quickControls = FakeQuickControlsGateway(),
+            wirelessAdb = gateway,
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+        )
+
+        viewModel.dispatch(DockIntent.RefreshWirelessAdb)
+        advanceUntilIdle()
+
+        assertEquals(expected, viewModel.uiState.value.wirelessAdb)
+        assertEquals(null, viewModel.uiState.value.wirelessAdbBusy)
+        assertEquals(1, gateway.statusCalls)
+    }
+
+    @Test
+    fun wirelessAdbMutationPublishesTheTypedControllerResult() = runTest {
+        val disabled = wirelessAdbState(enabled = false)
+        val enabled = wirelessAdbState(enabled = true)
+        val gateway = FakeWirelessAdbGateway(status = disabled, enable = enabled)
+        val viewModel = ShellViewModel(
+            quickControls = FakeQuickControlsGateway(),
+            wirelessAdb = gateway,
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+        )
+
+        viewModel.dispatch(DockIntent.SetWirelessAdbEnabled(true))
+        advanceUntilIdle()
+
+        assertEquals(enabled, viewModel.uiState.value.wirelessAdb)
+        assertEquals(1, gateway.enableCalls)
+        assertEquals(null, viewModel.uiState.value.wirelessAdbBusy)
+    }
+
+    @Test
+    fun failedWirelessAdbRefreshRetainsTheLastSuccessfulStateAndMarksItStale() = runTest {
+        val expected = wirelessAdbState(enabled = true)
+        val failed = WirelessAdbState(
+            ok = false,
+            backend = "root",
+            enabled = false,
+            ip = "",
+            bssid = "",
+            port = 0,
+            rawPort = "",
+            statusExit = 125,
+            log = "sensitive failure detail",
+        )
+        val gateway = FakeWirelessAdbGateway(status = expected)
+        val viewModel = ShellViewModel(
+            quickControls = FakeQuickControlsGateway(),
+            wirelessAdb = gateway,
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+        )
+
+        viewModel.dispatch(DockIntent.RefreshWirelessAdb)
+        advanceUntilIdle()
+        gateway.statusResult = failed
+        viewModel.dispatch(DockIntent.RefreshWirelessAdb)
+        advanceUntilIdle()
+
+        assertEquals(expected, viewModel.uiState.value.wirelessAdb)
+        assertTrue(viewModel.uiState.value.wirelessAdbStale)
+        assertTrue(viewModel.uiState.value.wirelessAdbError.isNotEmpty())
+        assertEquals(2, gateway.statusCalls)
+    }
+
+    @Test
+    fun firstWirelessAdbRefreshFailureShowsUnavailableStateWithoutClaimingStaleData() = runTest {
+        val failed = WirelessAdbState(
+            ok = false,
+            backend = "root",
+            enabled = false,
+            ip = "",
+            bssid = "",
+            port = 0,
+            rawPort = "",
+            statusExit = 125,
+            log = "sensitive failure detail",
+        )
+        val gateway = FakeWirelessAdbGateway(status = failed)
+        val viewModel = ShellViewModel(
+            quickControls = FakeQuickControlsGateway(),
+            wirelessAdb = gateway,
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+        )
+
+        viewModel.dispatch(DockIntent.RefreshWirelessAdb)
+        advanceUntilIdle()
+
+        assertEquals(failed, viewModel.uiState.value.wirelessAdb)
+        assertFalse(viewModel.uiState.value.wirelessAdbStale)
+        assertEquals(null, viewModel.uiState.value.wirelessAdbActionSucceeded)
+    }
+
+    @Test
+    fun queuedWirelessAdbEnableRunsAfterAnAlreadyRequestedRefresh() = runTest {
+        val disabled = wirelessAdbState(enabled = false)
+        val enabled = wirelessAdbState(enabled = true)
+        val gateway = FakeWirelessAdbGateway(status = disabled, enable = enabled)
+        val viewModel = ShellViewModel(
+            quickControls = FakeQuickControlsGateway(),
+            wirelessAdb = gateway,
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+        )
+
+        viewModel.dispatch(DockIntent.RefreshWirelessAdb)
+        viewModel.dispatch(DockIntent.SetWirelessAdbEnabled(true))
+        advanceUntilIdle()
+
+        assertEquals(1, gateway.statusCalls)
+        assertEquals(1, gateway.enableCalls)
+        assertEquals(enabled, viewModel.uiState.value.wirelessAdb)
+    }
+
     private class FakeQuickControlsGateway(
         private val status: QuickControlsState = quickControlsState(""),
         private val toggleResult: QuickControlsState = quickControlsState(""),
@@ -100,7 +230,45 @@ class ShellViewModelTest {
         }
     }
 
+    private class FakeWirelessAdbGateway(
+        private val status: WirelessAdbState,
+        private val enable: WirelessAdbState = status,
+        private val disable: WirelessAdbState = status,
+    ) : DockWirelessAdbGateway {
+        var statusCalls = 0
+        var enableCalls = 0
+        var disableCalls = 0
+        var statusResult = status
+
+        override fun status(): WirelessAdbState {
+            statusCalls += 1
+            return statusResult
+        }
+
+        override fun enable(): WirelessAdbState {
+            enableCalls += 1
+            return enable
+        }
+
+        override fun disable(): WirelessAdbState {
+            disableCalls += 1
+            return disable
+        }
+    }
+
     private companion object {
+        fun wirelessAdbState(enabled: Boolean): WirelessAdbState = WirelessAdbState(
+            ok = true,
+            backend = "test",
+            enabled = enabled,
+            ip = if (enabled) "192.168.1.8" else "",
+            bssid = "",
+            port = if (enabled) 5555 else 0,
+            rawPort = if (enabled) "5555" else "",
+            statusExit = 0,
+            log = "",
+        )
+
         fun quickControlsState(actionKey: String): QuickControlsState = QuickControlsState(
             brightness = BrightnessState(level = 128, automatic = false),
             toggles = listOf(

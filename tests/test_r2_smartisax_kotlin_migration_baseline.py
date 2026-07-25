@@ -58,7 +58,7 @@ class SmartisaxKotlinMigrationBaselineTest(unittest.TestCase):
         })
         self.assertEqual(baseline["java"]["file_count"], 0)
         self.assertEqual(baseline["java"]["line_count"], 0)
-        self.assertEqual(baseline["kotlin"]["file_count"], 32)
+        self.assertEqual(baseline["kotlin"]["file_count"], 37)
         bridge = shell_bridge_source(ROOT / "apps/SmartisaxShell/src/com/smartisax/browser")
         self.assertEqual(bridge.name, "ShellBridge.kt")
         self.assertFalse(bridge.with_suffix(".java").exists())

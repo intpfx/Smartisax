@@ -16,6 +16,7 @@ def shell_bridge_source(source):
 
 SHELL_BRIDGE = shell_bridge_source(SOURCE)
 CONTROLLER = SOURCE / "controls/WirelessAdbController.kt"
+DOCK_VIEW_MODEL = SOURCE / "ui/shell/ShellViewModel.kt"
 PLATFORM_FILES = (
     SOURCE / "platform/RootCommandExecutor.kt",
     SOURCE / "platform/SettingsGateway.kt",
@@ -57,16 +58,24 @@ class SmartisaxWirelessAdbMigrationTest(unittest.TestCase):
         self.assertIn("WirelessAdbContract.STATUS_SCRIPT", controller)
         self.assertIn("WirelessAdbContract.ENABLE_SCRIPT", controller)
         self.assertIn("WirelessAdbContract.DISABLE_SCRIPT", controller)
-        self.assertIn("ShellJsonAdapter.wirelessAdb(wirelessAdbController.status())", bridge)
-        self.assertIn("ShellJsonAdapter.wirelessAdb(wirelessAdbController.enable())", bridge)
-        self.assertIn("ShellJsonAdapter.wirelessAdb(wirelessAdbController.disable())", bridge)
+        self.assertIn("ShellJsonAdapter.wirelessAdb(wirelessAdbGateway.status())", bridge)
+        self.assertIn("ShellJsonAdapter.wirelessAdb(wirelessAdbGateway.enable())", bridge)
+        self.assertIn("ShellJsonAdapter.wirelessAdb(wirelessAdbGateway.disable())", bridge)
+        gateway = DOCK_VIEW_MODEL.read_text("utf-8")
+        self.assertIn("operationRunning.compareAndSet(false, true)", gateway)
+        self.assertIn("future.get(WIRELESS_ADB_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)", gateway)
+        self.assertIn("WIRELESS_ADB_TIMEOUT_MILLIS = 35_000L", gateway)
+        self.assertIn("future.cancel(true)", gateway)
 
     def test_shell_bridge_only_delegates_wireless_adb(self):
         bridge = SHELL_BRIDGE.read_text("utf-8")
         self.assertEqual(SHELL_BRIDGE.suffix, ".kt")
         self.assertEqual(bridge.count("private val wirelessAdbController"), 1)
         self.assertEqual(bridge.count("WirelessAdbController.create(context)"), 1)
+        self.assertEqual(bridge.count("WirelessAdbDockGateway(wirelessAdbController)"), 1)
         self.assertEqual(bridge.count("ShellJsonAdapter.wirelessAdb("), 3)
+        self.assertIn("internal fun close()", bridge)
+        self.assertNotIn("\n    fun close()", bridge)
         for signature in ("fun getWirelessAdbStatus()", "fun enableWirelessAdb()", "fun disableWirelessAdb()"):
             self.assertEqual(bridge.count(signature), 1)
         for removed in ("ADB_DESCRIPTOR", "CURRENT_WIFI_BSSID_SENTINEL", "ADB_ALLOW_WIRELESS_DEBUGGING",

@@ -131,6 +131,11 @@ internal class NativeDockView(context: Context) : LinearLayout(context) {
             quickControls = state.quickControls,
             busyKeys = state.busyQuickControlKeys,
             error = state.quickControlsError,
+            wirelessAdb = state.wirelessAdb,
+            wirelessAdbBusy = state.wirelessAdbBusy,
+            wirelessAdbStale = state.wirelessAdbStale,
+            wirelessAdbActionSucceeded = state.wirelessAdbActionSucceeded,
+            wirelessAdbError = state.wirelessAdbError,
         )
         val behavior = attachedBehavior ?: return
         val materialState = state.sheetState.toMaterialState()

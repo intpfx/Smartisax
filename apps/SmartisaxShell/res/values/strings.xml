@@ -15,6 +15,7 @@
     <string name="native_dock_state_collapsed">Dock 已收起</string>
     <string name="native_dock_state_half_expanded">Dock 已展开至半屏</string>
     <string name="native_dock_state_expanded">Dock 已完全展开</string>
+    <string name="native_dock_state_stale">显示上次成功状态</string>
     <string name="native_dock_quick_brightness">亮度</string>
     <string name="native_dock_quick_brightness_manual">手动</string>
     <string name="native_dock_quick_brightness_auto">自动亮度</string>
@@ -28,6 +29,13 @@
     <string name="native_dock_quick_action_requested">已请求 %1$s</string>
     <string name="native_dock_quick_action_failed">无法执行 %1$s</string>
     <string name="native_dock_quick_refresh_failed">无法刷新快捷开关状态</string>
+    <string name="native_dock_wireless_adb">无线 ADB</string>
+    <string name="native_dock_wireless_adb_refresh">刷新无线 ADB 状态</string>
+    <string name="native_dock_wireless_adb_state_loading">正在准备状态</string>
+    <string name="native_dock_wireless_adb_state_active">无线调试已连接</string>
+    <string name="native_dock_wireless_adb_state_waiting">已开启，正在等待网络地址</string>
+    <string name="native_dock_wireless_adb_bssid">Wi-Fi 网络：%1$s</string>
+    <string name="native_dock_wireless_adb_refresh_failed">无法刷新无线 ADB 状态</string>
     <string name="native_dock_quick_wifi">5R Wi-Fi</string>
     <string name="native_dock_quick_mobile_data">蜂窝移动数据</string>
     <string name="native_dock_quick_bluetooth">蓝牙</string>

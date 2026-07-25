@@ -3,7 +3,15 @@ package com.smartisax.browser.ui.shell
 import androidx.lifecycle.ViewModel
 import com.smartisax.browser.controls.QuickControlsController
 import com.smartisax.browser.controls.QuickControlsState
+import com.smartisax.browser.controls.ControlAction
+import com.smartisax.browser.controls.WirelessAdbController
+import com.smartisax.browser.controls.WirelessAdbState
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -23,7 +31,14 @@ internal data class DockUiState(
     val quickControls: QuickControlsState? = null,
     val busyQuickControlKeys: Set<String> = emptySet(),
     val quickControlsError: String = "",
+    val wirelessAdb: WirelessAdbState? = null,
+    val wirelessAdbBusy: DockWirelessAdbAction? = null,
+    val wirelessAdbStale: Boolean = false,
+    val wirelessAdbActionSucceeded: Boolean? = null,
+    val wirelessAdbError: String = "",
 )
+
+internal enum class DockWirelessAdbAction { REFRESH, ENABLE, DISABLE }
 
 internal sealed interface DockIntent {
     data object SearchHeaderPressed : DockIntent
@@ -34,6 +49,8 @@ internal sealed interface DockIntent {
     data object RefreshQuickControls : DockIntent
     data class ToggleQuickControl(val key: String) : DockIntent
     data class SetQuickBrightness(val value: String) : DockIntent
+    data object RefreshWirelessAdb : DockIntent
+    data class SetWirelessAdbEnabled(val enabled: Boolean) : DockIntent
 }
 
 internal interface DockQuickControlsGateway {
@@ -52,15 +69,96 @@ internal class QuickControlsDockGateway(
     override fun setBrightness(value: String): QuickControlsState = controller.setBrightness(value)
 }
 
+internal interface DockWirelessAdbGateway {
+    fun status(): WirelessAdbState
+    fun enable(): WirelessAdbState
+    fun disable(): WirelessAdbState
+    fun close() = Unit
+}
+
+internal class WirelessAdbDockGateway(
+    private val controller: WirelessAdbController,
+) : DockWirelessAdbGateway {
+    private val operationRunning = AtomicBoolean(false)
+    private val executor = Executors.newSingleThreadExecutor { work ->
+        Thread(work, "SmartisaxWirelessAdb").apply { isDaemon = true }
+    }
+
+    override fun status(): WirelessAdbState = request(null, controller::status)
+
+    override fun enable(): WirelessAdbState = request("enable", controller::enable)
+
+    override fun disable(): WirelessAdbState = request("disable", controller::disable)
+
+    override fun close() {
+        executor.shutdownNow()
+    }
+
+    private fun request(
+        action: String?,
+        operation: () -> WirelessAdbState,
+    ): WirelessAdbState {
+        if (!operationRunning.compareAndSet(false, true)) {
+            return failedState(action, WIRELESS_ADB_BUSY_EXIT)
+        }
+        val future = try {
+            executor.submit<WirelessAdbState> {
+                try {
+                    operation()
+                } finally {
+                    operationRunning.set(false)
+                }
+            }
+        } catch (_: RuntimeException) {
+            operationRunning.set(false)
+            return failedState(action, WIRELESS_ADB_UNAVAILABLE_EXIT)
+        }
+        return try {
+            future.get(WIRELESS_ADB_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
+        } catch (_: TimeoutException) {
+            future.cancel(true)
+            failedState(action, WIRELESS_ADB_TIMEOUT_EXIT)
+        } catch (_: InterruptedException) {
+            future.cancel(true)
+            Thread.currentThread().interrupt()
+            failedState(action, WIRELESS_ADB_UNAVAILABLE_EXIT)
+        } catch (_: ExecutionException) {
+            failedState(action, WIRELESS_ADB_UNAVAILABLE_EXIT)
+        }
+    }
+
+    private fun failedState(action: String?, exitCode: Int): WirelessAdbState = WirelessAdbState(
+        ok = false,
+        backend = "serialized_gateway",
+        enabled = false,
+        ip = "",
+        bssid = "",
+        port = 0,
+        rawPort = "",
+        statusExit = exitCode,
+        log = "",
+        action = action?.let { ControlAction("serialized_gateway", exitCode, it) },
+    )
+
+    private companion object {
+        const val WIRELESS_ADB_TIMEOUT_MILLIS = 35_000L
+        const val WIRELESS_ADB_TIMEOUT_EXIT = 124
+        const val WIRELESS_ADB_BUSY_EXIT = 75
+        const val WIRELESS_ADB_UNAVAILABLE_EXIT = 125
+    }
+}
+
 internal class ShellViewModel(
     private val quickControls: DockQuickControlsGateway,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     initialSheetState: NativeDockSheetState = NativeDockSheetState.HALF_EXPANDED,
     private val coroutineScope: CoroutineScope = CoroutineScope(SupervisorJob() + ioDispatcher),
+    private val wirelessAdb: DockWirelessAdbGateway = UnavailableWirelessAdbGateway,
 ) : ViewModel(coroutineScope) {
     private val actionMutex = Mutex()
     private val scheduledQuickControlKeys = ConcurrentHashMap.newKeySet<String>()
     private val brightnessRequests = Channel<String>(Channel.CONFLATED)
+    private val wirelessAdbRequests = Channel<DockWirelessAdbAction>(Channel.UNLIMITED)
     private val mutableUiState = MutableStateFlow(DockUiState(sheetState = initialSheetState))
 
     val uiState: StateFlow<DockUiState> = mutableUiState.asStateFlow()
@@ -71,6 +169,11 @@ internal class ShellViewModel(
                 executeQuickControls(BRIGHTNESS_KEY) {
                     quickControls.setBrightness(value)
                 }
+            }
+        }
+        coroutineScope.launch {
+            for (action in wirelessAdbRequests) {
+                executeWirelessAdb(action)
             }
         }
     }
@@ -87,6 +190,84 @@ internal class ShellViewModel(
                 quickControls.toggle(intent.key)
             }
             is DockIntent.SetQuickBrightness -> brightnessRequests.trySend(intent.value)
+            DockIntent.RefreshWirelessAdb -> enqueueWirelessAdb(DockWirelessAdbAction.REFRESH)
+            is DockIntent.SetWirelessAdbEnabled -> enqueueWirelessAdb(
+                if (intent.enabled) DockWirelessAdbAction.ENABLE else DockWirelessAdbAction.DISABLE,
+            )
+        }
+    }
+
+    private fun enqueueWirelessAdb(action: DockWirelessAdbAction) {
+        wirelessAdbRequests.trySend(action)
+    }
+
+    private fun executeWirelessAdb(action: DockWirelessAdbAction) {
+        mutableUiState.update {
+            it.copy(
+                wirelessAdbBusy = action,
+                wirelessAdbActionSucceeded = null,
+                wirelessAdbError = "",
+            )
+        }
+        runCatching {
+            when (action) {
+                DockWirelessAdbAction.REFRESH -> wirelessAdb.status()
+                DockWirelessAdbAction.ENABLE -> wirelessAdb.enable()
+                DockWirelessAdbAction.DISABLE -> wirelessAdb.disable()
+            }
+        }.fold(
+            onSuccess = { state -> publishWirelessAdbResult(action, state) },
+            onFailure = { publishWirelessAdbFailure(action) },
+        )
+    }
+
+    private fun publishWirelessAdbResult(
+        action: DockWirelessAdbAction,
+        state: WirelessAdbState,
+    ) {
+        mutableUiState.update { current ->
+            if (state.ok) {
+                current.copy(
+                    wirelessAdb = state,
+                    wirelessAdbBusy = null,
+                    wirelessAdbStale = false,
+                    wirelessAdbActionSucceeded = state.action?.let { it.exitCode == 0 },
+                    wirelessAdbError = "",
+                )
+            } else {
+                val hasSuccessfulSnapshot = current.wirelessAdb?.ok == true
+                current.copy(
+                    wirelessAdb = if (hasSuccessfulSnapshot) current.wirelessAdb else state,
+                    wirelessAdbBusy = null,
+                    wirelessAdbStale = hasSuccessfulSnapshot,
+                    wirelessAdbActionSucceeded = if (action == DockWirelessAdbAction.REFRESH) {
+                        null
+                    } else {
+                        false
+                    },
+                    wirelessAdbError = if (action == DockWirelessAdbAction.REFRESH) {
+                        WIRELESS_ADB_UNAVAILABLE
+                    } else {
+                        WIRELESS_ADB_ACTION_FAILED
+                    },
+                )
+            }
+        }
+    }
+
+    private fun publishWirelessAdbFailure(action: DockWirelessAdbAction) {
+        mutableUiState.update { current ->
+            val hasSuccessfulSnapshot = current.wirelessAdb?.ok == true
+            current.copy(
+                wirelessAdbBusy = null,
+                wirelessAdbStale = hasSuccessfulSnapshot,
+                wirelessAdbActionSucceeded = if (action == DockWirelessAdbAction.REFRESH) null else false,
+                wirelessAdbError = if (action == DockWirelessAdbAction.REFRESH) {
+                    WIRELESS_ADB_REQUEST_FAILED
+                } else {
+                    WIRELESS_ADB_ACTION_FAILED
+                },
+            )
         }
     }
 
@@ -144,11 +325,22 @@ internal class ShellViewModel(
 
     internal fun close() {
         brightnessRequests.close()
+        wirelessAdbRequests.close()
         coroutineScope.cancel()
     }
 
     private companion object {
         const val REFRESH_KEY = "refresh"
         const val BRIGHTNESS_KEY = "brightness"
+        const val WIRELESS_ADB_REQUEST_FAILED = "wireless_adb_request_failed"
+        const val WIRELESS_ADB_UNAVAILABLE = "wireless_adb_unavailable"
+        const val WIRELESS_ADB_ACTION_FAILED = "wireless_adb_action_failed"
     }
+}
+
+private object UnavailableWirelessAdbGateway : DockWirelessAdbGateway {
+    private fun unavailable(): Nothing = error("Wireless ADB gateway was not configured")
+    override fun status(): WirelessAdbState = unavailable()
+    override fun enable(): WirelessAdbState = unavailable()
+    override fun disable(): WirelessAdbState = unavailable()
 }

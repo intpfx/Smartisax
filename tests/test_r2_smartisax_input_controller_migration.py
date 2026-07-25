@@ -9,7 +9,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "apps/SmartisaxShell/src/com/smartisax/browser"
 TEST_SOURCE = ROOT / "apps/SmartisaxShell/test/com/smartisax/browser"
 FROZEN = {
-    "ShellBridge.kt": "cd41ff501d80cdf9b9df000878a24bda15e5c5607e05a826dcb24746c5a5283f",
+    "ShellBridge.kt": "c88520b81d16e1a9b1284ac031b99136ffc30926e663c177b8d6ed6dd6cfa3ed",
     "DevicePortalService.kt": "df38046e5fe4a851187f70ea09b30cc53e6cb8dfbf8b353ffe17ef30cb93fac9",
     "SmartisaxProjectionCapture.kt": "90a31e59263d896fb3af40008339eb71c2cda127d5cea98cda09273e80b515b8",
     "SmartisaxTouchMarker.kt": "ff5d8cf4edd8c2e6e5af237de1fe0a135af944615de75cf0c20e69f4bb632b78",
