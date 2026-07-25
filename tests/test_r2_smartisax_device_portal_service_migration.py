@@ -172,7 +172,7 @@ class DevicePortalServiceMigrationTest(unittest.TestCase):
         java = sorted(source_root.rglob("*.java"))
         kotlin = sorted(source_root.rglob("*.kt"))
         self.assertEqual(
-            (0, 0, 34),
+            (0, 0, 35),
             (
                 len(java),
                 sum(

@@ -70,7 +70,7 @@ class SmartisaxProjectionCaptureMigrationTest(unittest.TestCase):
                 for path in (ROOT / "apps/SmartisaxShell/src").rglob("*.java")
             ),
         )
-        self.assertEqual(34, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.kt"))))
+        self.assertEqual(35, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.kt"))))
         for path, expected in FROZEN.items():
             self.assertEqual(expected, hashlib.sha256(path.read_bytes()).hexdigest(), path)
 

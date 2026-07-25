@@ -256,7 +256,7 @@ class SmartisaxInputControllerMigrationTest(unittest.TestCase):
         self.assertIn("Reflective access to getInstance", messages)
         self.assertIn("Reflective access to injectInputEvent", messages)
         self.assertEqual(0, len(list(SOURCE.rglob("*.java"))))
-        self.assertEqual(34, len(list(SOURCE.rglob("*.kt"))))
+        self.assertEqual(35, len(list(SOURCE.rglob("*.kt"))))
         self.assertEqual(0, sum(len(path.read_text("utf-8").splitlines()) for path in SOURCE.rglob("*.java")))
 
 

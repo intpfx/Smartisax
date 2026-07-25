@@ -84,7 +84,7 @@ class SmartisaxMomentaryBridgeMigrationTest(unittest.TestCase):
         self.assertEqual(1, bridge.count("private val context = context.applicationContext"))
         self.assertIn("internal object SmartisaxAgentConfigFacade", config)
         self.assertEqual(0, len(list(SOURCE.rglob("*.java"))))
-        self.assertEqual(34, len(list(SOURCE.rglob("*.kt"))))
+        self.assertEqual(35, len(list(SOURCE.rglob("*.kt"))))
         self.assertEqual(0, sum(len(p.read_text("utf-8").splitlines()) for p in SOURCE.rglob("*.java")))
 
     def test_portal_agent_and_heading_source_order_is_frozen(self):

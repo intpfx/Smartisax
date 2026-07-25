@@ -115,13 +115,13 @@ class SmartisaxAccessibilityServiceMigrationTest(unittest.TestCase):
             sum(len(path.read_text("utf-8").splitlines())
                 for path in production.rglob("*.java")),
         )
-        self.assertEqual(34, len(list(production.rglob("*.kt"))))
+        self.assertEqual(35, len(list(production.rglob("*.kt"))))
         self.assertEqual(68, python_test_count())
         files = list(
             (ROOT / "apps/SmartisaxShell/build/test-results/testDebugUnitTest")
             .glob("TEST-*.xml")
         )
-        self.assertEqual(39, len(files))
+        self.assertEqual(40, len(files))
 
     def test_kotlin_abi_runtime_manifest_xml_lint_and_frozen_files_are_exact(self):
         self.assertTrue(TARGET_KOTLIN.is_file())

@@ -88,18 +88,32 @@ internal class NativeDockView(context: Context) : LinearLayout(context) {
             isFitToContents = false
             peekHeight = dp(COLLAPSED_HEIGHT_DP)
             halfExpandedRatio = HALF_EXPANDED_RATIO
-            state = BottomSheetBehavior.STATE_HALF_EXPANDED
+            state = NativeDockSheetState.HALF_EXPANDED.toMaterialState()
         }
         searchHeader.setOnClickListener {
-            if (behavior.state == BottomSheetBehavior.STATE_COLLAPSED) {
-                behavior.state = BottomSheetBehavior.STATE_HALF_EXPANDED
-            }
+            behavior.state = NativeDockSheetReducer.reduce(
+                behavior.toNativeDockSheetState(),
+                NativeDockSheetEvent.SEARCH_HEADER_REQUESTED,
+            ).toMaterialState()
         }
         return behavior
     }
 
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
+
+    private fun BottomSheetBehavior<NativeDockView>.toNativeDockSheetState(): NativeDockSheetState =
+        when (state) {
+            BottomSheetBehavior.STATE_COLLAPSED -> NativeDockSheetState.COLLAPSED
+            BottomSheetBehavior.STATE_EXPANDED -> NativeDockSheetState.EXPANDED
+            else -> NativeDockSheetState.HALF_EXPANDED
+        }
+
+    private fun NativeDockSheetState.toMaterialState(): Int = when (this) {
+        NativeDockSheetState.COLLAPSED -> BottomSheetBehavior.STATE_COLLAPSED
+        NativeDockSheetState.HALF_EXPANDED -> BottomSheetBehavior.STATE_HALF_EXPANDED
+        NativeDockSheetState.EXPANDED -> BottomSheetBehavior.STATE_EXPANDED
+    }
 
     private companion object {
         const val COLLAPSED_HEIGHT_DP = 104

@@ -45,6 +45,19 @@ class NativeDockViewTest {
     }
 
     @Test
+    fun expandedSearchHeaderClickPreservesTheExpandedDockState() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val host = CoordinatorLayout(context)
+        val dock = NativeDockView(context)
+        val behavior = dock.attachTo(host)
+
+        behavior.state = BottomSheetBehavior.STATE_EXPANDED
+        dock.findViewById<TextView>(R.id.native_dock_search_header).performClick()
+
+        assertEquals(BottomSheetBehavior.STATE_EXPANDED, behavior.state)
+    }
+
+    @Test
     fun nativeDockKeepsOneStableSkeletonItemBeforeControlsAreLoaded() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val dock = NativeDockView(context)

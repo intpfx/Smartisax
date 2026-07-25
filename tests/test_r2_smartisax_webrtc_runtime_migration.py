@@ -91,7 +91,7 @@ class SmartisaxWebRtcRuntimeMigrationTest(unittest.TestCase):
         source_root = ROOT / "apps/SmartisaxShell/src"
         java = sorted(source_root.rglob("*.java"))
         kotlin = sorted(source_root.rglob("*.kt"))
-        self.assertEqual((0, 0, 34), (
+        self.assertEqual((0, 0, 35), (
             len(java),
             sum(len(path.read_text("utf-8").splitlines()) for path in java),
             len(kotlin),

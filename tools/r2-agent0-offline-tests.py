@@ -2145,7 +2145,7 @@ def main() -> None:
         == 0,
         "no Java production lines",
     )
-    require(len(kotlin_sources) == 34, "exactly 34 Kotlin production sources")
+    require(len(kotlin_sources) == 35, "exactly 35 Kotlin production sources")
     one_step_path = exactly_one_source(SRC, "SmartisaxOneStepController")
     require(one_step_path.suffix == ".kt", "Kotlin SmartisaxOneStepController owner")
     one_step = one_step_path.read_text(encoding="utf-8")

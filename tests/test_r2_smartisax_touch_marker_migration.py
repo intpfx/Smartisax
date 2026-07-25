@@ -126,7 +126,7 @@ class SmartisaxTouchMarkerMigrationTest(unittest.TestCase):
         else:
             self.assertFalse(TARGET_JAVA.exists())
             self.assertTrue(TARGET_KOTLIN.is_file())
-            self.assertEqual((0, 0, 34), (
+            self.assertEqual((0, 0, 35), (
                 len(java_files), java_lines, len(kotlin_files)
             ))
 
