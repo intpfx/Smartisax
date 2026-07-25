@@ -16,6 +16,26 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.smartisax.browser.R
+import com.smartisax.browser.controls.ThemeHeadingContract
+
+internal data class NativeDockPalette(
+    val surface: Int,
+    val primaryText: Int,
+    val secondaryText: Int,
+)
+
+internal fun nativeDockPalette(mode: String?): NativeDockPalette = when (mode) {
+    ThemeHeadingContract.LIGHT -> NativeDockPalette(
+        surface = Color.rgb(247, 248, 250),
+        primaryText = Color.rgb(28, 29, 32),
+        secondaryText = Color.rgb(89, 91, 96),
+    )
+    else -> NativeDockPalette(
+        surface = Color.rgb(16, 17, 20),
+        primaryText = Color.WHITE,
+        secondaryText = Color.LTGRAY,
+    )
+}
 
 internal fun nativeDockQuickControlsColumnCount(availableWidthPx: Int, density: Float): Int =
     if (density > 0f && availableWidthPx / density >= QUICK_CONTROLS_FOUR_COLUMN_MIN_WIDTH_DP) {
@@ -28,6 +48,7 @@ internal class NativeDockView(context: Context) : LinearLayout(context) {
     private var onIntent: ((DockIntent) -> Unit)? = null
     private var attachedBehavior: BottomSheetBehavior<NativeDockView>? = null
     private var renderedUiState = DockUiState()
+    private var palette = nativeDockPalette(null)
 
     constructor(context: Context, onIntent: (DockIntent) -> Unit) : this(context) {
         this.onIntent = onIntent
@@ -37,7 +58,7 @@ internal class NativeDockView(context: Context) : LinearLayout(context) {
         gravity = Gravity.CENTER
         minimumHeight = dp(HANDLE_MIN_HEIGHT_DP)
         text = context.getString(R.string.native_dock_handle)
-        setTextColor(Color.WHITE)
+        setTextColor(palette.primaryText)
     }
     private val searchHeader = TextView(context).apply {
         id = R.id.native_dock_search_header
@@ -45,7 +66,7 @@ internal class NativeDockView(context: Context) : LinearLayout(context) {
         minimumHeight = dp(SEARCH_HEADER_MIN_HEIGHT_DP)
         text = context.getString(R.string.native_dock_preview)
         setPadding(dp(HORIZONTAL_PADDING_DP), 0, dp(HORIZONTAL_PADDING_DP), 0)
-        setTextColor(Color.WHITE)
+        setTextColor(palette.primaryText)
     }
     private val quickControlsAdapter = NativeQuickControlsAdapter { intent -> onIntent?.invoke(intent) }
     private val contentList = RecyclerView(context).apply {
@@ -62,14 +83,7 @@ internal class NativeDockView(context: Context) : LinearLayout(context) {
     init {
         orientation = VERTICAL
         minimumHeight = dp(COLLAPSED_HEIGHT_DP)
-        background = GradientDrawable().apply {
-            setColor(Color.rgb(16, 17, 20))
-            cornerRadii = floatArrayOf(
-                dp(CORNER_RADIUS_DP).toFloat(), dp(CORNER_RADIUS_DP).toFloat(),
-                dp(CORNER_RADIUS_DP).toFloat(), dp(CORNER_RADIUS_DP).toFloat(),
-                0f, 0f, 0f, 0f,
-            )
-        }
+        applyPalette(palette)
         elevation = dp(ELEVATION_DP).toFloat()
 
         addView(
@@ -127,15 +141,23 @@ internal class NativeDockView(context: Context) : LinearLayout(context) {
 
     internal fun render(state: DockUiState) {
         renderedUiState = state
+        val nextPalette = nativeDockPalette(state.theme?.mode)
+        if (nextPalette != palette) applyPalette(nextPalette)
         quickControlsAdapter.render(
             quickControls = state.quickControls,
             busyKeys = state.busyQuickControlKeys,
             error = state.quickControlsError,
+            theme = state.theme,
+            themeBusy = state.themeBusy,
+            themeStale = state.themeStale,
+            themeActionSucceeded = state.themeActionSucceeded,
+            themeError = state.themeError,
             wirelessAdb = state.wirelessAdb,
             wirelessAdbBusy = state.wirelessAdbBusy,
             wirelessAdbStale = state.wirelessAdbStale,
             wirelessAdbActionSucceeded = state.wirelessAdbActionSucceeded,
             wirelessAdbError = state.wirelessAdbError,
+            palette = palette,
         )
         val behavior = attachedBehavior ?: return
         val materialState = state.sheetState.toMaterialState()
@@ -257,6 +279,20 @@ internal class NativeDockView(context: Context) : LinearLayout(context) {
             else -> R.string.native_dock_state_half_expanded
         }
         ViewCompat.setStateDescription(dragHandle, context.getString(description))
+    }
+
+    private fun applyPalette(nextPalette: NativeDockPalette) {
+        palette = nextPalette
+        dragHandle.setTextColor(nextPalette.primaryText)
+        searchHeader.setTextColor(nextPalette.primaryText)
+        background = GradientDrawable().apply {
+            setColor(nextPalette.surface)
+            cornerRadii = floatArrayOf(
+                dp(CORNER_RADIUS_DP).toFloat(), dp(CORNER_RADIUS_DP).toFloat(),
+                dp(CORNER_RADIUS_DP).toFloat(), dp(CORNER_RADIUS_DP).toFloat(),
+                0f, 0f, 0f, 0f,
+            )
+        }
     }
 
     private fun dp(value: Int): Int =

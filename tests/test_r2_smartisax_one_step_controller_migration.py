@@ -20,7 +20,7 @@ FROZEN = {
     SRC / "SmartisaxProjectionCapture.kt": "90a31e59263d896fb3af40008339eb71c2cda127d5cea98cda09273e80b515b8",
     SRC / "SmartisaxTouchMarker.kt": "ff5d8cf4edd8c2e6e5af237de1fe0a135af944615de75cf0c20e69f4bb632b78",
     SRC / "SmartisaxWebRtcRuntime.kt": "ec5c994fd6077ba40df00ebb7fc7bdc249f729c9bef727a9244eca0722549d92",
-    ROOT / "apps/SmartisaxShell/AndroidManifest.xml": "652b6b7493038815829a2f18f7402b3f168cd3ef98f9b9603f194ceb8d90a22a",
+    ROOT / "apps/SmartisaxShell/AndroidManifest.xml": "8dbd25be135e89a71d9680a7ca673bcbb7699ecfcf2b9ba7b18bcd8293f62154",
     ROOT / "apps/SmartisaxShell/build.gradle.kts": "b3e4c2edd38ad923b3237fe13842a2fdd60b8f6165fd0f5e03712d36e8a28327",
 }
 LEGACY_TEST_NAMES = {
@@ -168,7 +168,7 @@ class SmartisaxOneStepControllerMigrationTest(unittest.TestCase):
         )
     def test_kotlin_lint_lineage_is_exact(self):
         issues = ET.parse(BASELINE).getroot().findall("issue")
-        self.assertEqual(52, len(issues))
+        self.assertEqual(53, len(issues))
         found = []
         for issue in issues:
             location = issue.find("location")

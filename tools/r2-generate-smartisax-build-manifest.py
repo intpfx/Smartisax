@@ -30,6 +30,7 @@ CATALOG_VERSION_RE = re.compile(r'^\s*([A-Za-z0-9_-]+)\s*=\s*"([^"]+)"\s*$', re.
 
 REQUIRED_REPO_INPUTS = (
     "apps/SmartisaxShell/AndroidManifest.xml",
+    "apps/SmartisaxShell/privapp-permissions-com.smartisax.browser.xml",
     "apps/SmartisaxShell/assets-src/shell.ts",
     "apps/SmartisaxShell/build.gradle.kts",
     "apps/SmartisaxShell/gradle.lockfile",

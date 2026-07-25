@@ -5,7 +5,9 @@
         <item name="android:windowActionBar">false</item>
         <item name="android:fontFamily">sans</item>
         <item name="android:colorAccent">#2266CC</item>
-        <item name="android:navigationBarColor">#101114</item>
-        <item name="android:statusBarColor">#101114</item>
+        <item name="android:navigationBarColor">#F7F8FA</item>
+        <item name="android:statusBarColor">#F7F8FA</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
     </style>
 </resources>

@@ -2,6 +2,7 @@
 <permissions>
     <privapp-permissions package="com.smartisax.browser">
         <permission name="android.permission.MANAGE_DEBUGGING" />
+        <permission name="android.permission.MODIFY_DAY_NIGHT_MODE" />
         <permission name="android.permission.MODIFY_PHONE_STATE" />
         <permission name="android.permission.TETHER_PRIVILEGED" />
         <permission name="android.permission.DEVICE_POWER" />

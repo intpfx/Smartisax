@@ -1,6 +1,8 @@
 package com.smartisax.browser.ui.shell
 
 import android.content.Context
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
@@ -11,6 +13,7 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.smartisax.browser.R
+import com.smartisax.browser.controls.ThemeState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -88,7 +91,24 @@ class NativeDockViewTest {
 
         val contentList = dock.findViewById<RecyclerView>(R.id.native_dock_content_list)
 
-        assertEquals(2, contentList.adapter?.itemCount)
+        assertEquals(3, contentList.adapter?.itemCount)
+    }
+
+    @Test
+    fun nativeDockChangesItsSurfaceAndHeaderTextForTheTypedThemeState() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val dock = NativeDockView(context)
+        val header = dock.findViewById<TextView>(R.id.native_dock_search_header)
+
+        dock.render(DockUiState(theme = ThemeState(ok = true, mode = "light", nightMode = 1)))
+
+        assertEquals(Color.rgb(247, 248, 250), dock.backgroundColor())
+        assertEquals(Color.rgb(28, 29, 32), header.currentTextColor)
+
+        dock.render(DockUiState(theme = ThemeState(ok = true, mode = "dark", nightMode = 2)))
+
+        assertEquals(Color.rgb(16, 17, 20), dock.backgroundColor())
+        assertEquals(Color.WHITE, header.currentTextColor)
     }
 
     @Test
@@ -194,4 +214,7 @@ class NativeDockViewTest {
         val info = AccessibilityNodeInfoCompat.wrap(createAccessibilityNodeInfo())
         return info.actionList.single { it.label == label }
     }
+
+    private fun View.backgroundColor(): Int =
+        requireNotNull((background as GradientDrawable).color).defaultColor
 }

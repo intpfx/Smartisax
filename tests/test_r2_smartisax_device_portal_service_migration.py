@@ -359,7 +359,7 @@ class DevicePortalServiceMigrationTest(unittest.TestCase):
             SRC / "PortalBootReceiver.kt":
                 "8a9952e5485e439317461540d610403389089d4fed4606e9e09885ed79f414d7",
             SRC / "ShellBridge.kt":
-                "c88520b81d16e1a9b1284ac031b99136ffc30926e663c177b8d6ed6dd6cfa3ed",
+                "8842d288a170c1b87f5d887944b7fffa9d33490e48ba0fd9d0ee2e5f187709af",
             SRC / "SmartisaxWebRtcRuntime.kt":
                 "ec5c994fd6077ba40df00ebb7fc7bdc249f729c9bef727a9244eca0722549d92",
             SRC / "SmartisaxProjectionCapture.kt":
@@ -378,7 +378,7 @@ class DevicePortalServiceMigrationTest(unittest.TestCase):
             ROOT / "apps/SmartisaxShell/assets/portal/index.html":
                 "f20374194317204b04ed4c07dcae892f727d5e7ccf6d5ddb1a5b9617ab3ca7bb",
             ROOT / "apps/SmartisaxShell/AndroidManifest.xml":
-                "652b6b7493038815829a2f18f7402b3f168cd3ef98f9b9603f194ceb8d90a22a",
+                "8dbd25be135e89a71d9680a7ca673bcbb7699ecfcf2b9ba7b18bcd8293f62154",
             ROOT / "apps/SmartisaxShell/build.gradle.kts":
                 "b3e4c2edd38ad923b3237fe13842a2fdd60b8f6165fd0f5e03712d36e8a28327",
         }
@@ -456,7 +456,7 @@ class DevicePortalServiceMigrationTest(unittest.TestCase):
         baseline_sha = sha256(BASELINE)
         agent_sha = sha256(ROOT / "tools/r2-agent0-offline-tests.py")
         issues = ET.parse(BASELINE).getroot().findall("issue")
-        self.assertEqual(52, len(issues))
+        self.assertEqual(53, len(issues))
         java_locations = [
             location
             for issue in issues
@@ -518,6 +518,12 @@ class DevicePortalServiceMigrationTest(unittest.TestCase):
                 0,
                 4,
             ): "native_dock_quick_controls",
+            (
+                "505f317b65c8bf4e18f013c423708c8f4f215e743a0870cb9b09edf878416c2c",
+                "0560aad097d148af1b488519b4ba5b578504eb30f2a32f52f41fc2f286cea68a",
+                0,
+                4,
+            ): "native_dock_theme_privapp",
         }
         self.assertIn(stage, stages, f"mixed or unknown lint/tool stage: {stage}")
         self.assertEqual(

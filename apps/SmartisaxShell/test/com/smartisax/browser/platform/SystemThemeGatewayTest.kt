@@ -25,7 +25,6 @@ class SystemThemeGatewayTest {
         override fun readNightMode(manager: UiModeManager): Int = manager.nightMode.also { calls += "nightMode" }
         override fun setNightMode(manager: UiModeManager, mode: Int) {
             calls += "set:$mode"
-            manager.setNightMode(mode)
         }
         override fun configurationUiMode(): Int = uiMode.also { calls += "configuration" }
     }

@@ -121,17 +121,17 @@ class SmartisaxWebRtcRuntimeMigrationTest(unittest.TestCase):
             SRC / "SmartisaxInputController.kt":
                 "d049144c0ef78577d788d1927788972f5f4cb0ccd03e6b96473b0bbbc74d6b49",
             SRC / "ShellBridge.kt":
-                "c88520b81d16e1a9b1284ac031b99136ffc30926e663c177b8d6ed6dd6cfa3ed",
+                "8842d288a170c1b87f5d887944b7fffa9d33490e48ba0fd9d0ee2e5f187709af",
             SRC / "PortalBootReceiver.kt":
                 "8a9952e5485e439317461540d610403389089d4fed4606e9e09885ed79f414d7",
             SRC / "SmartisaxAgentProvider.kt":
                 "972f07ec4007d06bf789f2eb8927002945a5b77989d5469c9ea9e81135b5a79d",
             ROOT / "apps/SmartisaxShell/AndroidManifest.xml":
-                "652b6b7493038815829a2f18f7402b3f168cd3ef98f9b9603f194ceb8d90a22a",
+                "8dbd25be135e89a71d9680a7ca673bcbb7699ecfcf2b9ba7b18bcd8293f62154",
             ROOT / "apps/SmartisaxShell/src/gradle/AndroidManifest.xml":
                 "a72fd9425a30ce874154807977e6b346ac5c0de04467e13e0f73733b1ca9f846",
             ROOT / "apps/SmartisaxShell/privapp-permissions-com.smartisax.browser.xml":
-                "971a662c26b1012b2fe6eaf14e1d4cd8e440835aca45b76d4a5d1874d78c1fb7",
+                "d9aef451755ab12b8065d9b1e8ac696705421146e76f3ba09b60e37534870d6f",
             ROOT / "apps/SmartisaxShell/build.gradle.kts":
                 "b3e4c2edd38ad923b3237fe13842a2fdd60b8f6165fd0f5e03712d36e8a28327",
         }
@@ -207,6 +207,7 @@ class SmartisaxWebRtcRuntimeMigrationTest(unittest.TestCase):
                 "b9c488c0fa0d51d389a686673b2e141ad2ef56f7670ed0af1a3c637dd8e94fbe",
                 "9a35538db0ab1fcd24422f6a500e9e4bd336f98539cd376d1c90cdcdffc98978",
                 "3b4f5b98e814ecb8391ec9944574274abfb5282ba0f15283fa35e45c5e716269",
+                "505f317b65c8bf4e18f013c423708c8f4f215e743a0870cb9b09edf878416c2c",
             },
         )
 

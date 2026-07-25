@@ -4,6 +4,9 @@ import androidx.lifecycle.ViewModel
 import com.smartisax.browser.controls.QuickControlsController
 import com.smartisax.browser.controls.QuickControlsState
 import com.smartisax.browser.controls.ControlAction
+import com.smartisax.browser.controls.ThemeController
+import com.smartisax.browser.controls.ThemeHeadingContract
+import com.smartisax.browser.controls.ThemeState
 import com.smartisax.browser.controls.WirelessAdbController
 import com.smartisax.browser.controls.WirelessAdbState
 import java.util.concurrent.ExecutionException
@@ -36,9 +39,15 @@ internal data class DockUiState(
     val wirelessAdbStale: Boolean = false,
     val wirelessAdbActionSucceeded: Boolean? = null,
     val wirelessAdbError: String = "",
+    val theme: ThemeState? = null,
+    val themeBusy: Boolean = false,
+    val themeStale: Boolean = false,
+    val themeActionSucceeded: Boolean? = null,
+    val themeError: String = "",
 )
 
 internal enum class DockWirelessAdbAction { REFRESH, ENABLE, DISABLE }
+internal enum class DockThemeAction { REFRESH, SET_LIGHT, SET_DARK }
 
 internal sealed interface DockIntent {
     data object SearchHeaderPressed : DockIntent
@@ -51,6 +60,8 @@ internal sealed interface DockIntent {
     data class SetQuickBrightness(val value: String) : DockIntent
     data object RefreshWirelessAdb : DockIntent
     data class SetWirelessAdbEnabled(val enabled: Boolean) : DockIntent
+    data object RefreshTheme : DockIntent
+    data class SetThemeDark(val enabled: Boolean) : DockIntent
 }
 
 internal interface DockQuickControlsGateway {
@@ -67,6 +78,19 @@ internal class QuickControlsDockGateway(
     override fun toggle(key: String): QuickControlsState = controller.toggle(key)
 
     override fun setBrightness(value: String): QuickControlsState = controller.setBrightness(value)
+}
+
+internal interface DockThemeGateway {
+    fun status(): ThemeState
+    fun setMode(mode: String): ThemeState
+}
+
+internal class ThemeDockGateway(
+    private val controller: ThemeController,
+) : DockThemeGateway {
+    override fun status(): ThemeState = controller.status()
+
+    override fun setMode(mode: String): ThemeState = controller.setMode(mode)
 }
 
 internal interface DockWirelessAdbGateway {
@@ -154,11 +178,13 @@ internal class ShellViewModel(
     initialSheetState: NativeDockSheetState = NativeDockSheetState.HALF_EXPANDED,
     private val coroutineScope: CoroutineScope = CoroutineScope(SupervisorJob() + ioDispatcher),
     private val wirelessAdb: DockWirelessAdbGateway = UnavailableWirelessAdbGateway,
+    private val theme: DockThemeGateway = UnavailableThemeGateway,
 ) : ViewModel(coroutineScope) {
     private val actionMutex = Mutex()
     private val scheduledQuickControlKeys = ConcurrentHashMap.newKeySet<String>()
     private val brightnessRequests = Channel<String>(Channel.CONFLATED)
     private val wirelessAdbRequests = Channel<DockWirelessAdbAction>(Channel.UNLIMITED)
+    private val themeRequests = Channel<DockThemeAction>(Channel.UNLIMITED)
     private val mutableUiState = MutableStateFlow(DockUiState(sheetState = initialSheetState))
 
     val uiState: StateFlow<DockUiState> = mutableUiState.asStateFlow()
@@ -174,6 +200,11 @@ internal class ShellViewModel(
         coroutineScope.launch {
             for (action in wirelessAdbRequests) {
                 executeWirelessAdb(action)
+            }
+        }
+        coroutineScope.launch {
+            for (action in themeRequests) {
+                executeTheme(action)
             }
         }
     }
@@ -194,11 +225,85 @@ internal class ShellViewModel(
             is DockIntent.SetWirelessAdbEnabled -> enqueueWirelessAdb(
                 if (intent.enabled) DockWirelessAdbAction.ENABLE else DockWirelessAdbAction.DISABLE,
             )
+            DockIntent.RefreshTheme -> enqueueTheme(DockThemeAction.REFRESH)
+            is DockIntent.SetThemeDark -> enqueueTheme(
+                if (intent.enabled) DockThemeAction.SET_DARK else DockThemeAction.SET_LIGHT,
+            )
         }
     }
 
     private fun enqueueWirelessAdb(action: DockWirelessAdbAction) {
         wirelessAdbRequests.trySend(action)
+    }
+
+    private fun enqueueTheme(action: DockThemeAction) {
+        themeRequests.trySend(action)
+    }
+
+    private fun executeTheme(action: DockThemeAction) {
+        mutableUiState.update {
+            it.copy(
+                themeBusy = true,
+                themeActionSucceeded = null,
+                themeError = "",
+            )
+        }
+        runCatching {
+            when (action) {
+                DockThemeAction.REFRESH -> theme.status()
+                DockThemeAction.SET_LIGHT -> theme.setMode(ThemeHeadingContract.LIGHT)
+                DockThemeAction.SET_DARK -> theme.setMode(ThemeHeadingContract.DARK)
+            }
+        }.fold(
+            onSuccess = { state -> publishThemeResult(action, state) },
+            onFailure = { publishThemeFailure(action) },
+        )
+    }
+
+    private fun publishThemeResult(
+        action: DockThemeAction,
+        state: ThemeState,
+    ) {
+        mutableUiState.update { current ->
+            if (state.ok) {
+                current.copy(
+                    theme = state,
+                    themeBusy = false,
+                    themeStale = false,
+                    themeActionSucceeded = action.takeIf { it != DockThemeAction.REFRESH }?.let { true },
+                    themeError = "",
+                )
+            } else {
+                val hasSuccessfulSnapshot = current.theme?.ok == true
+                current.copy(
+                    theme = if (hasSuccessfulSnapshot) current.theme else state,
+                    themeBusy = false,
+                    themeStale = hasSuccessfulSnapshot,
+                    themeActionSucceeded = action.takeIf { it != DockThemeAction.REFRESH }?.let { false },
+                    themeError = if (action == DockThemeAction.REFRESH) {
+                        THEME_UNAVAILABLE
+                    } else {
+                        THEME_ACTION_FAILED
+                    },
+                )
+            }
+        }
+    }
+
+    private fun publishThemeFailure(action: DockThemeAction) {
+        mutableUiState.update { current ->
+            val hasSuccessfulSnapshot = current.theme?.ok == true
+            current.copy(
+                themeBusy = false,
+                themeStale = hasSuccessfulSnapshot,
+                themeActionSucceeded = action.takeIf { it != DockThemeAction.REFRESH }?.let { false },
+                themeError = if (action == DockThemeAction.REFRESH) {
+                    THEME_REQUEST_FAILED
+                } else {
+                    THEME_ACTION_FAILED
+                },
+            )
+        }
     }
 
     private fun executeWirelessAdb(action: DockWirelessAdbAction) {
@@ -326,6 +431,7 @@ internal class ShellViewModel(
     internal fun close() {
         brightnessRequests.close()
         wirelessAdbRequests.close()
+        themeRequests.close()
         coroutineScope.cancel()
     }
 
@@ -335,6 +441,9 @@ internal class ShellViewModel(
         const val WIRELESS_ADB_REQUEST_FAILED = "wireless_adb_request_failed"
         const val WIRELESS_ADB_UNAVAILABLE = "wireless_adb_unavailable"
         const val WIRELESS_ADB_ACTION_FAILED = "wireless_adb_action_failed"
+        const val THEME_REQUEST_FAILED = "theme_request_failed"
+        const val THEME_UNAVAILABLE = "theme_unavailable"
+        const val THEME_ACTION_FAILED = "theme_action_failed"
     }
 }
 
@@ -343,4 +452,10 @@ private object UnavailableWirelessAdbGateway : DockWirelessAdbGateway {
     override fun status(): WirelessAdbState = unavailable()
     override fun enable(): WirelessAdbState = unavailable()
     override fun disable(): WirelessAdbState = unavailable()
+}
+
+private object UnavailableThemeGateway : DockThemeGateway {
+    private fun unavailable(): Nothing = error("Theme gateway was not configured")
+    override fun status(): ThemeState = unavailable()
+    override fun setMode(mode: String): ThemeState = unavailable()
 }

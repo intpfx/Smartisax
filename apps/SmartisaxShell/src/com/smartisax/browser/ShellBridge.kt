@@ -11,6 +11,8 @@ import com.smartisax.browser.controls.WirelessAdbController
 import com.smartisax.browser.platform.RootCommandRunner
 import com.smartisax.browser.ui.shell.DockQuickControlsGateway
 import com.smartisax.browser.ui.shell.QuickControlsDockGateway
+import com.smartisax.browser.ui.shell.DockThemeGateway
+import com.smartisax.browser.ui.shell.ThemeDockGateway
 import com.smartisax.browser.ui.shell.DockWirelessAdbGateway
 import com.smartisax.browser.ui.shell.WirelessAdbDockGateway
 import org.json.JSONException
@@ -176,6 +178,9 @@ class ShellBridge internal constructor(context: Context, private val legacy: Leg
 
     internal fun nativeDockWirelessAdbGateway(): DockWirelessAdbGateway =
         wirelessAdbGateway
+
+    internal fun nativeDockThemeGateway(): DockThemeGateway =
+        ThemeDockGateway(themeController)
 
     internal fun close() = wirelessAdbGateway.close()
 

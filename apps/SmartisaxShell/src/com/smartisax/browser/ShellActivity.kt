@@ -4,6 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Intent
+import android.content.res.Configuration
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.os.Bundle
@@ -33,6 +34,7 @@ class ShellActivity : Activity() {
     private var bridge: ShellBridge? = null
     private var nativeBridgeAttached = false
     private var nativeDockEnabled = false
+    private var renderedNightMode = Configuration.UI_MODE_NIGHT_UNDEFINED
     private val nativeDockScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var nativeDockViewModel: ShellViewModel? = null
 
@@ -40,6 +42,7 @@ class ShellActivity : Activity() {
     @Suppress("DEPRECATION")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        renderedNightMode = nightMode(resources.configuration)
 
         val view = WebView(this)
         webView = view
@@ -104,6 +107,7 @@ class ShellActivity : Activity() {
             val viewModel = ShellViewModel(
                 quickControls = bridge!!.nativeDockQuickControlsGateway(),
                 wirelessAdb = bridge!!.nativeDockWirelessAdbGateway(),
+                theme = bridge!!.nativeDockThemeGateway(),
                 initialSheetState = savedDockSheetState(savedInstanceState),
             )
             val dock = NativeDockView(this, viewModel::dispatch)
@@ -114,6 +118,7 @@ class ShellActivity : Activity() {
             }
             viewModel.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshQuickControls)
             viewModel.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshWirelessAdb)
+            viewModel.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshTheme)
         } else {
             root.addView(
                 view,
@@ -135,7 +140,19 @@ class ShellActivity : Activity() {
         bridge?.startHeadingProvider()
         nativeDockViewModel?.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshQuickControls)
         nativeDockViewModel?.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshWirelessAdb)
+        nativeDockViewModel?.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshTheme)
         dispatchShellLifecycleEvent()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        nativeDockViewModel?.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshTheme)
+        dispatchShellLifecycleEvent()
+        val nextNightMode = nightMode(newConfig)
+        if (nextNightMode != renderedNightMode) {
+            renderedNightMode = nextNightMode
+            recreate()
+        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -244,6 +261,9 @@ class ShellActivity : Activity() {
             }
         }
     }
+
+    private fun nightMode(configuration: Configuration): Int =
+        configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
 
     private fun ensureLocationPermission() {
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {

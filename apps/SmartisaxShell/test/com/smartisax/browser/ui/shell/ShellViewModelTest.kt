@@ -4,6 +4,7 @@ import com.smartisax.browser.controls.BrightnessState
 import com.smartisax.browser.controls.ControlAction
 import com.smartisax.browser.controls.QuickControlsState
 import com.smartisax.browser.controls.QuickToggleState
+import com.smartisax.browser.controls.ThemeState
 import com.smartisax.browser.controls.WirelessAdbState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -104,6 +105,71 @@ class ShellViewModelTest {
         assertEquals(expected, viewModel.uiState.value.wirelessAdb)
         assertEquals(null, viewModel.uiState.value.wirelessAdbBusy)
         assertEquals(1, gateway.statusCalls)
+    }
+
+    @Test
+    fun themeRefreshPublishesTheTypedControllerSnapshotWithoutJsonAtTheUiBoundary() = runTest {
+        val expected = ThemeState(ok = true, mode = "dark", nightMode = 2)
+        val gateway = FakeThemeGateway(status = expected)
+        val viewModel = ShellViewModel(
+            quickControls = FakeQuickControlsGateway(),
+            theme = gateway,
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+        )
+
+        viewModel.dispatch(DockIntent.RefreshTheme)
+        advanceUntilIdle()
+
+        assertEquals(expected, viewModel.uiState.value.theme)
+        assertFalse(viewModel.uiState.value.themeBusy)
+        assertEquals(1, gateway.statusCalls)
+    }
+
+    @Test
+    fun acceptedThemeMutationPreservesTheTypedGatewaySnapshotUntilConfigurationRefresh() = runTest {
+        val gateway = FakeThemeGateway(
+            status = ThemeState(ok = true, mode = "light", nightMode = 1),
+            setResult = ThemeState(ok = true, mode = "light", nightMode = 2, action = "set_system_theme"),
+        )
+        val viewModel = ShellViewModel(
+            quickControls = FakeQuickControlsGateway(),
+            theme = gateway,
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+        )
+
+        viewModel.dispatch(DockIntent.SetThemeDark(true))
+        advanceUntilIdle()
+
+        assertEquals(listOf("dark"), gateway.setModes)
+        assertEquals("light", viewModel.uiState.value.theme?.mode)
+        assertEquals(true, viewModel.uiState.value.themeActionSucceeded)
+        assertFalse(viewModel.uiState.value.themeBusy)
+    }
+
+    @Test
+    fun failedThemeRefreshRetainsTheLastSuccessfulStateAndMarksItStale() = runTest {
+        val successful = ThemeState(ok = true, mode = "dark", nightMode = 2)
+        val gateway = FakeThemeGateway(status = successful)
+        val viewModel = ShellViewModel(
+            quickControls = FakeQuickControlsGateway(),
+            theme = gateway,
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+        )
+
+        viewModel.dispatch(DockIntent.RefreshTheme)
+        advanceUntilIdle()
+        gateway.statusResult = ThemeState(
+            ok = false,
+            mode = "light",
+            nightMode = -1,
+            error = "sensitive system service detail",
+        )
+        viewModel.dispatch(DockIntent.RefreshTheme)
+        advanceUntilIdle()
+
+        assertEquals(successful, viewModel.uiState.value.theme)
+        assertTrue(viewModel.uiState.value.themeStale)
+        assertTrue(viewModel.uiState.value.themeError.isNotEmpty())
     }
 
     @Test
@@ -253,6 +319,25 @@ class ShellViewModelTest {
         override fun disable(): WirelessAdbState {
             disableCalls += 1
             return disable
+        }
+    }
+
+    private class FakeThemeGateway(
+        private val status: ThemeState,
+        private val setResult: ThemeState = status,
+    ) : DockThemeGateway {
+        var statusCalls = 0
+        var statusResult = status
+        val setModes = mutableListOf<String>()
+
+        override fun status(): ThemeState {
+            statusCalls += 1
+            return statusResult
+        }
+
+        override fun setMode(mode: String): ThemeState {
+            setModes += mode
+            return setResult
         }
     }
 

@@ -22,9 +22,9 @@ FROZEN = {
     SRC / "SmartisaxAgentProvider.kt":
         "972f07ec4007d06bf789f2eb8927002945a5b77989d5469c9ea9e81135b5a79d",
     ROOT / "apps/SmartisaxShell/AndroidManifest.xml":
-        "652b6b7493038815829a2f18f7402b3f168cd3ef98f9b9603f194ceb8d90a22a",
+        "8dbd25be135e89a71d9680a7ca673bcbb7699ecfcf2b9ba7b18bcd8293f62154",
     ROOT / "apps/SmartisaxShell/privapp-permissions-com.smartisax.browser.xml":
-        "971a662c26b1012b2fe6eaf14e1d4cd8e440835aca45b76d4a5d1874d78c1fb7",
+        "d9aef451755ab12b8065d9b1e8ac696705421146e76f3ba09b60e37534870d6f",
     ROOT / "apps/SmartisaxShell/build.gradle.kts":
         "b3e4c2edd38ad923b3237fe13842a2fdd60b8f6165fd0f5e03712d36e8a28327",
     ROOT / "tools/r2-build-services-portal5j-projection-permissions-jar.sh":
@@ -186,7 +186,7 @@ class SmartisaxProjectionCaptureMigrationTest(unittest.TestCase):
         self.assertEqual(list(LEGACY_TEST_NAMES + SEAM_TEST_NAMES), names)
         self.assertEqual(22, len(names))
         issues = ET.parse(BASELINE).getroot().findall("issue")
-        self.assertEqual(52, len(issues))
+        self.assertEqual(53, len(issues))
         projection = []
         for issue in issues:
             location = issue.find("location")

@@ -102,7 +102,7 @@ class PortalBootReceiverMigrationTest(unittest.TestCase):
             SRC / "DevicePortalService.kt":
                 "df38046e5fe4a851187f70ea09b30cc53e6cb8dfbf8b353ffe17ef30cb93fac9",
             MANIFEST:
-                "652b6b7493038815829a2f18f7402b3f168cd3ef98f9b9603f194ceb8d90a22a",
+                "8dbd25be135e89a71d9680a7ca673bcbb7699ecfcf2b9ba7b18bcd8293f62154",
             ROOT / "apps/SmartisaxShell/build.gradle.kts":
                 "b3e4c2edd38ad923b3237fe13842a2fdd60b8f6165fd0f5e03712d36e8a28327",
         }

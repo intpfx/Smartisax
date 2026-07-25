@@ -42,13 +42,13 @@ SEAM_TEST_NAMES = {
 }
 FROZEN = {
     ROOT / "apps/SmartisaxShell/AndroidManifest.xml":
-        "652b6b7493038815829a2f18f7402b3f168cd3ef98f9b9603f194ceb8d90a22a",
+        "8dbd25be135e89a71d9680a7ca673bcbb7699ecfcf2b9ba7b18bcd8293f62154",
     ROOT / "apps/SmartisaxShell/res/xml/smartisax_accessibility_service.xml":
         "3bb1b6decfed28d75376235e4b495ed6edf08bf74f1b91ab9d04d1ba65ac7699",
     ROOT / "apps/SmartisaxShell/build.gradle.kts":
         "b3e4c2edd38ad923b3237fe13842a2fdd60b8f6165fd0f5e03712d36e8a28327",
     BASELINE:
-        "3b4f5b98e814ecb8391ec9944574274abfb5282ba0f15283fa35e45c5e716269",
+        "505f317b65c8bf4e18f013c423708c8f4f215e743a0870cb9b09edf878416c2c",
 }
 
 
@@ -116,7 +116,7 @@ class SmartisaxAccessibilityServiceMigrationTest(unittest.TestCase):
                 for path in production.rglob("*.java")),
         )
         self.assertEqual(37, len(list(production.rglob("*.kt"))))
-        self.assertEqual(68, python_test_count())
+        self.assertEqual(69, python_test_count())
         files = list(
             (ROOT / "apps/SmartisaxShell/build/test-results/testDebugUnitTest")
             .glob("TEST-*.xml")
@@ -140,7 +140,7 @@ class SmartisaxAccessibilityServiceMigrationTest(unittest.TestCase):
         self.assertEqual(
             1, runtime.count("SmartisaxAccessibilityService.targetSummaryJson(context)")
         )
-        self.assertEqual(52, len(ET.parse(BASELINE).getroot().findall("issue")))
+        self.assertEqual(53, len(ET.parse(BASELINE).getroot().findall("issue")))
         accessibility_lint = [
             (issue, issue.find("location"))
             for issue in ET.parse(BASELINE).getroot().findall("issue")

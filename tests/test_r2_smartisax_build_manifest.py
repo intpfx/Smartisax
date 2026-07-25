@@ -16,6 +16,7 @@ GENERATOR = ROOT / "tools/r2-generate-smartisax-build-manifest.py"
 SHA256 = re.compile(r"\A[0-9a-f]{64}\Z")
 REQUIRED_REPO_PATHS = {
     "apps/SmartisaxShell/AndroidManifest.xml",
+    "apps/SmartisaxShell/privapp-permissions-com.smartisax.browser.xml",
     "apps/SmartisaxShell/assets-src/shell.ts",
     "apps/SmartisaxShell/build.gradle.kts",
     "apps/SmartisaxShell/gradle.lockfile",

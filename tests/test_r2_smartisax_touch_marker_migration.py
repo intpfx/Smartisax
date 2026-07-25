@@ -27,7 +27,7 @@ FROZEN = {
     SRC / "SmartisaxAgentProvider.kt":
         "972f07ec4007d06bf789f2eb8927002945a5b77989d5469c9ea9e81135b5a79d",
     ROOT / "apps/SmartisaxShell/AndroidManifest.xml":
-        "652b6b7493038815829a2f18f7402b3f168cd3ef98f9b9603f194ceb8d90a22a",
+        "8dbd25be135e89a71d9680a7ca673bcbb7699ecfcf2b9ba7b18bcd8293f62154",
     ROOT / "apps/SmartisaxShell/build.gradle.kts":
         "b3e4c2edd38ad923b3237fe13842a2fdd60b8f6165fd0f5e03712d36e8a28327",
     ROOT / "tools/r2-portal6a-marker-draw-sync-smoke.sh":
@@ -232,7 +232,7 @@ class SmartisaxTouchMarkerMigrationTest(unittest.TestCase):
             self.assertTrue(marker_records[0][1].attrib["file"].endswith(".java"))
         else:
             self.assertTrue(TARGET_KOTLIN.is_file())
-            self.assertEqual(52, len(records))
+            self.assertEqual(53, len(records))
             self.assertEqual(2, len(marker_records))
             self.assertTrue(all(
                 location.attrib["file"].endswith(".kt")
@@ -305,10 +305,15 @@ class SmartisaxTouchMarkerMigrationTest(unittest.TestCase):
             "tools/r2-agent0-offline-tests.py",
         }
         integration_shared = {
+            "apps/SmartisaxShell/AndroidManifest.xml",
+            "apps/SmartisaxShell/privapp-permissions-com.smartisax.browser.xml",
             "apps/SmartisaxShell/test/com/smartisax/browser/SmartisaxWebRtcRuntimeCompatibilityTest.java",
             "apps/SmartisaxShell/test/com/smartisax/browser/DevicePortalServiceCompatibilityTest.java",
+            "apps/SmartisaxShell/test/com/smartisax/browser/platform/SystemThemeGatewayTest.kt",
             "apps/SmartisaxShell/res/values/strings.xml",
             "apps/SmartisaxShell/res/values-en/strings.xml",
+            "apps/SmartisaxShell/res/values/styles.xml",
+            "apps/SmartisaxShell/res/values-night/styles.xml",
             "apps/SmartisaxShell/src/com/smartisax/browser/ShellActivity.java",
             "apps/SmartisaxShell/src/com/smartisax/browser/ShellActivity.kt",
             "apps/SmartisaxShell/src/com/smartisax/browser/ShellBridge.kt",
@@ -336,11 +341,14 @@ class SmartisaxTouchMarkerMigrationTest(unittest.TestCase):
             "tests/test_r2_smartisax_quick_controls_migration.py",
             "tests/test_r2_smartisax_screen_capture_migration.py",
             "tests/test_r2_smartisax_theme_heading_migration.py",
+            "tests/test_r2_smartisax_native_dock_theme.py",
+            "tests/test_r2_smartisax_build_manifest.py",
             "tests/test_r2_smartisax_touch_marker_migration.py",
             "tests/test_r2_smartisax_webrtc_runtime_migration.py",
             "tests/test_r2_smartisax_wireless_adb_migration.py",
             "apps/SmartisaxShell/lint-baseline.xml",
             "tools/r2-agent0-offline-tests.py",
+            "tools/r2-generate-smartisax-build-manifest.py",
         }
         actual = set(changed)
         permitted = (

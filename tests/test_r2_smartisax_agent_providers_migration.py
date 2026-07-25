@@ -13,9 +13,9 @@ JVM_TEST = ROOT / "apps/SmartisaxShell/test/com/smartisax/browser/SmartisaxAgent
 BASELINE = ROOT / "apps/SmartisaxShell/lint-baseline.xml"
 FROZEN = {
     SRC / "DevicePortalService.kt": "df38046e5fe4a851187f70ea09b30cc53e6cb8dfbf8b353ffe17ef30cb93fac9",
-    SRC / "ShellBridge.kt": "c88520b81d16e1a9b1284ac031b99136ffc30926e663c177b8d6ed6dd6cfa3ed",
+    SRC / "ShellBridge.kt": "8842d288a170c1b87f5d887944b7fffa9d33490e48ba0fd9d0ee2e5f187709af",
     SRC / "SmartisaxInputController.kt": "d049144c0ef78577d788d1927788972f5f4cb0ccd03e6b96473b0bbbc74d6b49",
-    ROOT / "apps/SmartisaxShell/AndroidManifest.xml": "652b6b7493038815829a2f18f7402b3f168cd3ef98f9b9603f194ceb8d90a22a",
+    ROOT / "apps/SmartisaxShell/AndroidManifest.xml": "8dbd25be135e89a71d9680a7ca673bcbb7699ecfcf2b9ba7b18bcd8293f62154",
 }
 TEST_NAMES = (
     "factoryAbiAndNonPublicTypesStayJavaCompatible", "factorySelectionVisionAndUnknownErrorsStayExact",
@@ -126,7 +126,7 @@ class SmartisaxAgentProvidersMigrationTest(unittest.TestCase):
         self.assertNotIn(".invalid", test)
         self.assertNotIn("https://api.", test)
         root = ET.parse(BASELINE).getroot()
-        self.assertEqual(52, len(root.findall("issue")))
+        self.assertEqual(53, len(root.findall("issue")))
         provider = []
         for issue in root.findall("issue"):
             location = issue.find("location")
