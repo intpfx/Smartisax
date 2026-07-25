@@ -4,12 +4,16 @@ import android.content.Context
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.EditText
 import android.widget.FrameLayout
 import androidx.appcompat.widget.SwitchCompat
 import androidx.core.view.ViewCompat
 import androidx.test.core.app.ApplicationProvider
 import com.smartisax.browser.R
 import com.smartisax.browser.controls.BrightnessState
+import com.smartisax.browser.controls.AgentConfigState
+import com.smartisax.browser.controls.AgentState
+import com.smartisax.browser.controls.AgentTranscriptEntry
 import com.smartisax.browser.controls.ControlAction
 import com.smartisax.browser.controls.LanguageState
 import com.smartisax.browser.controls.PortalState
@@ -90,7 +94,7 @@ class NativeQuickControlsAdapterTest {
         )
         val parent = FrameLayout(context)
 
-        assertEquals(25, adapter.itemCount)
+        assertEquals(26, adapter.itemCount)
         val wifi = adapter.bindAt(parent, 1)
         val screenshot = adapter.bindAt(parent, 19)
 
@@ -173,7 +177,7 @@ class NativeQuickControlsAdapterTest {
         )
         val parent = FrameLayout(context)
 
-        assertEquals(25, adapter.itemCount)
+        assertEquals(26, adapter.itemCount)
         assertTrue(adapter.isFullWidth(23))
         val card = adapter.bindAt(parent, 23)
         val wirelessSwitch = card.itemView.findFirst(SwitchCompat::class.java)
@@ -220,7 +224,7 @@ class NativeQuickControlsAdapterTest {
             themeError = "sensitive theme request failure",
         )
 
-        assertEquals(5, adapter.itemCount)
+        assertEquals(6, adapter.itemCount)
         assertTrue(adapter.isFullWidth(1))
         val card = adapter.bindAt(FrameLayout(context), 1)
         val themeSwitch = card.itemView.findFirst(SwitchCompat::class.java)
@@ -261,7 +265,7 @@ class NativeQuickControlsAdapterTest {
             languageError = "sensitive locale request failure",
         )
 
-        assertEquals(5, adapter.itemCount)
+        assertEquals(6, adapter.itemCount)
         assertTrue(adapter.isFullWidth(2))
         val card = adapter.bindAt(FrameLayout(context), 2)
         val buttons = card.itemView.visibleButtons()
@@ -341,7 +345,7 @@ class NativeQuickControlsAdapterTest {
             wirelessAdbError = "",
         )
 
-        assertEquals(5, adapter.itemCount)
+        assertEquals(6, adapter.itemCount)
         assertTrue(adapter.isFullWidth(3))
         val card = adapter.bindAt(FrameLayout(context), 3)
 
@@ -410,7 +414,7 @@ class NativeQuickControlsAdapterTest {
             portalError = "sensitive native request failure",
         )
 
-        assertEquals(25, adapter.itemCount)
+        assertEquals(26, adapter.itemCount)
         assertTrue(adapter.isFullWidth(24))
         val card = adapter.bindAt(FrameLayout(context), 24)
         val switches = card.itemView.visibleSwitches()
@@ -437,6 +441,108 @@ class NativeQuickControlsAdapterTest {
             ),
             intents,
         )
+    }
+
+    @Test
+    fun agentCardUsesStablePlacementTypedActionsAndClearsCredentialInputsImmediately() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val intents = mutableListOf<DockIntent>()
+        val adapter = NativeQuickControlsAdapter(intents::add)
+        adapter.render(
+            quickControls = QuickControlsState(
+                brightness = BrightnessState(level = 40, automatic = false),
+                toggles = emptyList(),
+            ),
+            busyKeys = emptySet(),
+            error = "",
+            agent = agentState(running = false),
+            agentStale = true,
+            agentError = "sensitive runtime failure and request context",
+        )
+
+        assertEquals(26, adapter.itemCount)
+        assertTrue(adapter.isFullWidth(25))
+        assertEquals(Long.MIN_VALUE + 6, adapter.getItemId(25))
+        val card = adapter.bindAt(FrameLayout(context), 25)
+        val fields = card.itemView.visibleEditTexts()
+        val buttons = card.itemView.visibleButtons()
+
+        assertEquals(3, fields.size)
+        assertEquals(4, buttons.size)
+        assertTrue(card.itemView.hasTextFragment(context.getString(R.string.native_dock_agent_credentials_mimo_saved)))
+        assertTrue(card.itemView.hasTextFragment(context.getString(R.string.native_dock_state_stale)))
+        assertTrue(card.itemView.hasTextFragment(context.getString(
+            R.string.native_dock_agent_activity,
+            1,
+            context.getString(R.string.native_dock_agent_activity_executed),
+            context.getString(R.string.native_dock_agent_action_tap),
+        ).trim()))
+        assertFalse(card.itemView.hasTextFragment("sensitive runtime failure"))
+        assertFalse(card.itemView.hasTextFragment("request context"))
+
+        assertTrue(fields[1].requestFocus())
+        assertTrue(fields[2].requestFocus())
+        assertEquals(listOf(DockIntent.ExpandSheet, DockIntent.ExpandSheet), intents)
+        intents.clear()
+
+        fields[1].setText("first-secret")
+        fields[2].setText("second-secret")
+        assertTrue(buttons[0].performClick())
+        val save = intents.removeAt(0) as DockIntent.SaveAgentConfig
+        assertEquals("mimo_v25_vision", save.config.provider)
+        assertEquals("first-secret", save.config.mimoApiKey)
+        assertEquals("second-secret", save.config.deepSeekApiKey)
+        assertTrue(fields[1].text.isEmpty())
+        assertTrue(fields[2].text.isEmpty())
+
+        fields[0].setText("inspect settings")
+        fields[1].setText("replacement-secret")
+        assertTrue(buttons[1].performClick())
+        val start = intents.removeAt(0) as DockIntent.StartAgent
+        assertEquals("inspect settings", start.goal)
+        assertEquals("replacement-secret", start.config.mimoApiKey)
+        assertTrue(fields[1].text.isEmpty())
+
+        adapter.render(
+            quickControls = QuickControlsState(
+                brightness = BrightnessState(level = 40, automatic = false),
+                toggles = emptyList(),
+            ),
+            busyKeys = emptySet(),
+            error = "",
+            agent = agentState(running = true),
+        )
+        val runningCard = adapter.bindAt(FrameLayout(context), 25)
+        val runningButtons = runningCard.itemView.visibleButtons()
+        assertTrue(runningButtons[2].isEnabled)
+        assertTrue(runningButtons[2].performClick())
+        assertTrue(runningButtons[3].performClick())
+        assertEquals(listOf(DockIntent.StopAgent, DockIntent.RefreshAgent), intents)
+
+        adapter.render(
+            quickControls = QuickControlsState(
+                brightness = BrightnessState(level = 40, automatic = false),
+                toggles = emptyList(),
+            ),
+            busyKeys = emptySet(),
+            error = "",
+            agent = agentState(running = true),
+            agentStale = true,
+        )
+        assertTrue(adapter.bindAt(FrameLayout(context), 25).itemView.visibleButtons()[2].isEnabled)
+
+        adapter.render(
+            quickControls = QuickControlsState(
+                brightness = BrightnessState(level = 40, automatic = false),
+                toggles = emptyList(),
+            ),
+            busyKeys = emptySet(),
+            error = "",
+            agent = agentState(running = true),
+            agentStale = true,
+            agentKnownInactive = true,
+        )
+        assertFalse(adapter.bindAt(FrameLayout(context), 25).itemView.visibleButtons()[2].isEnabled)
     }
 
     private fun NativeQuickControlsAdapter.bindAt(
@@ -490,6 +596,12 @@ class NativeQuickControlsAdapterTest {
         else -> emptyList()
     }
 
+    private fun View.visibleEditTexts(): List<EditText> = when {
+        this is EditText && visibility == View.VISIBLE -> listOf(this)
+        this is ViewGroup -> (0 until childCount).flatMap { getChildAt(it).visibleEditTexts() }
+        else -> emptyList()
+    }
+
     private fun View.hasText(expected: String): Boolean = when {
         this is android.widget.TextView && text == expected -> true
         this is ViewGroup -> (0 until childCount).any { getChildAt(it).hasText(expected) }
@@ -512,5 +624,21 @@ class NativeQuickControlsAdapterTest {
         enabled = enabled,
         available = available,
         momentary = momentary,
+    )
+
+    private fun agentState(running: Boolean): AgentState = AgentState(
+        ok = true,
+        state = if (running) "running" else "idle",
+        running = running,
+        provider = "mimo_v25_vision",
+        step = 1,
+        maxSteps = 5,
+        config = AgentConfigState(
+            provider = "mimo_v25_vision",
+            selectedProvider = "mimo_v25_vision",
+            mimoKeySet = true,
+        ),
+        transcript = listOf(AgentTranscriptEntry(1, "executed", "tap")),
+        messageKind = "untrusted runtime content",
     )
 }

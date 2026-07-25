@@ -110,6 +110,7 @@ class ShellActivity : Activity() {
                 theme = bridge!!.nativeDockThemeGateway(),
                 language = bridge!!.nativeDockLanguageGateway(),
                 portal = bridge!!.nativeDockPortalGateway(),
+                agent = bridge!!.nativeDockAgentGateway(),
                 initialSheetState = savedDockSheetState(savedInstanceState),
             )
             val dock = NativeDockView(this, viewModel::dispatch)
@@ -123,6 +124,7 @@ class ShellActivity : Activity() {
             viewModel.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshTheme)
             viewModel.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshLanguage)
             viewModel.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshPortal)
+            viewModel.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshAgent)
         } else {
             root.addView(
                 view,
@@ -147,6 +149,7 @@ class ShellActivity : Activity() {
         nativeDockViewModel?.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshTheme)
         nativeDockViewModel?.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshLanguage)
         nativeDockViewModel?.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshPortal)
+        nativeDockViewModel?.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshAgent)
         dispatchShellLifecycleEvent()
     }
 

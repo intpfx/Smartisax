@@ -167,6 +167,12 @@ internal class NativeDockView(context: Context) : LinearLayout(context) {
             portalStale = state.portalStale,
             portalActionSucceeded = state.portalActionSucceeded,
             portalError = state.portalError,
+            agent = state.agent,
+            agentBusy = state.agentBusy,
+            agentStale = state.agentStale,
+            agentKnownInactive = state.agentKnownInactive,
+            agentActionSucceeded = state.agentActionSucceeded,
+            agentError = state.agentError,
             palette = palette,
         )
         val behavior = attachedBehavior ?: return

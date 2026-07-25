@@ -1,6 +1,10 @@
 package com.smartisax.browser.ui.shell
 
 import com.smartisax.browser.controls.BrightnessState
+import com.smartisax.browser.controls.AgentConfigState
+import com.smartisax.browser.controls.AgentConfigUpdate
+import com.smartisax.browser.controls.AgentState
+import com.smartisax.browser.controls.AgentTranscriptEntry
 import com.smartisax.browser.controls.ControlAction
 import com.smartisax.browser.controls.LanguageState
 import com.smartisax.browser.controls.PortalState
@@ -10,7 +14,9 @@ import com.smartisax.browser.controls.ThemeState
 import com.smartisax.browser.controls.WirelessAdbState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -370,6 +376,137 @@ class ShellViewModelTest {
         assertTrue(viewModel.uiState.value.portalError.isNotEmpty())
     }
 
+    @Test
+    fun agentActionsPublishTypedSnapshotsWithoutStartingDuringARefresh() = runTest {
+        val idle = agentState(state = "idle", running = false)
+        val stopping = agentState(state = "stopping", running = true)
+        val gateway = FakeAgentGateway(status = idle, save = idle, start = idle, stop = stopping)
+        val viewModel = ShellViewModel(
+            quickControls = FakeQuickControlsGateway(),
+            agent = gateway,
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+        )
+        val config = AgentConfigUpdate(provider = "mock", mimoApiKey = "new-secret", deepSeekApiKey = null)
+
+        viewModel.dispatch(DockIntent.RefreshAgent)
+        viewModel.dispatch(DockIntent.SaveAgentConfig(config))
+        viewModel.dispatch(DockIntent.StartAgent("inspect settings", config))
+        viewModel.dispatch(DockIntent.StopAgent)
+        advanceUntilIdle()
+
+        assertEquals(stopping, viewModel.uiState.value.agent)
+        assertEquals(listOf("status", "save", "start:inspect settings", "stop"), gateway.calls)
+        assertEquals(null, viewModel.uiState.value.agentBusy)
+        assertEquals(true, viewModel.uiState.value.agentActionSucceeded)
+        viewModel.close()
+    }
+
+    @Test
+    fun failedAgentRefreshRetainsTheLastSuccessfulTypedSnapshotAndMarksItStale() = runTest {
+        val successful = agentState(state = "idle", running = false)
+        val gateway = FakeAgentGateway(status = successful)
+        val viewModel = ShellViewModel(
+            quickControls = FakeQuickControlsGateway(),
+            agent = gateway,
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+        )
+
+        viewModel.dispatch(DockIntent.RefreshAgent)
+        advanceUntilIdle()
+        gateway.statusResult = AgentState(
+            ok = false,
+            state = "error",
+            running = false,
+            provider = "",
+            step = 0,
+            maxSteps = 5,
+            config = AgentConfigState(),
+            messageKind = "request_failed",
+        )
+        viewModel.dispatch(DockIntent.RefreshAgent)
+        advanceUntilIdle()
+
+        assertEquals(successful, viewModel.uiState.value.agent)
+        assertTrue(viewModel.uiState.value.agentStale)
+        assertTrue(viewModel.uiState.value.agentError.isNotEmpty())
+        viewModel.close()
+    }
+
+    @Test
+    fun activeAgentPollsOnlyUntilTheTypedStatusStops() = runTest {
+        val running = agentState(state = "running", running = true)
+        val stopped = agentState(state = "stopped", running = false)
+        val gateway = FakeAgentGateway(status = running)
+        val viewModel = ShellViewModel(
+            quickControls = FakeQuickControlsGateway(),
+            agent = gateway,
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+            agentPollDispatcher = StandardTestDispatcher(testScheduler),
+            agentPollIntervalMillis = 100L,
+        )
+
+        viewModel.dispatch(DockIntent.RefreshAgent)
+        runCurrent()
+        gateway.statusResult = stopped
+        advanceTimeBy(100L)
+        runCurrent()
+
+        assertEquals(listOf("status", "status"), gateway.calls)
+        assertEquals(stopped, viewModel.uiState.value.agent)
+        viewModel.close()
+    }
+
+    @Test
+    fun typedInactiveAgentFailureStopsPollingEvenWhenTheLastSnapshotIsKeptStale() = runTest {
+        val running = agentState(state = "running", running = true)
+        val unavailable = running.copy(ok = false, state = "error", running = false)
+        val gateway = FakeAgentGateway(status = running)
+        val viewModel = ShellViewModel(
+            quickControls = FakeQuickControlsGateway(),
+            agent = gateway,
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+            agentPollDispatcher = StandardTestDispatcher(testScheduler),
+            agentPollIntervalMillis = 100L,
+        )
+
+        viewModel.dispatch(DockIntent.RefreshAgent)
+        runCurrent()
+        gateway.statusResult = unavailable
+        advanceTimeBy(100L)
+        runCurrent()
+        advanceTimeBy(100L)
+        runCurrent()
+
+        assertEquals(listOf("status", "status"), gateway.calls)
+        assertEquals(running, viewModel.uiState.value.agent)
+        assertTrue(viewModel.uiState.value.agentStale)
+        assertTrue(viewModel.uiState.value.agentKnownInactive)
+        viewModel.close()
+    }
+
+    @Test
+    fun typedAgentStartRejectionShowsActionFailureWithoutDiscardingTheSafeSnapshot() = runTest {
+        val idle = agentState(state = "idle", running = false)
+        val rejected = idle.copy(ok = false, messageKind = "missing_credentials")
+        val gateway = FakeAgentGateway(status = idle, start = rejected)
+        val viewModel = ShellViewModel(
+            quickControls = FakeQuickControlsGateway(),
+            agent = gateway,
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+        )
+
+        viewModel.dispatch(DockIntent.RefreshAgent)
+        viewModel.dispatch(
+            DockIntent.StartAgent("inspect settings", AgentConfigUpdate("mimo_v25_vision", null, null)),
+        )
+        advanceUntilIdle()
+
+        assertEquals(idle, viewModel.uiState.value.agent)
+        assertEquals(false, viewModel.uiState.value.agentActionSucceeded)
+        assertTrue(viewModel.uiState.value.agentError.isNotEmpty())
+        viewModel.close()
+    }
+
     private class FakeQuickControlsGateway(
         private val status: QuickControlsState = quickControlsState(""),
         private val toggleResult: QuickControlsState = quickControlsState(""),
@@ -467,6 +604,22 @@ class ShellViewModelTest {
             autoStart.also { calls += "auto:$enabled" }
     }
 
+    private class FakeAgentGateway(
+        private val status: AgentState,
+        private val save: AgentState = status,
+        private val start: AgentState = status,
+        private val stop: AgentState = status,
+    ) : DockAgentGateway {
+        val calls = mutableListOf<String>()
+        var statusResult = status
+
+        override fun status(): AgentState = statusResult.also { calls += "status" }
+        override fun save(config: AgentConfigUpdate): AgentState = save.also { calls += "save" }
+        override fun start(goal: String, config: AgentConfigUpdate): AgentState =
+            start.also { calls += "start:$goal" }
+        override fun stop(): AgentState = stop.also { calls += "stop" }
+    }
+
     private companion object {
         fun wirelessAdbState(enabled: Boolean): WirelessAdbState = WirelessAdbState(
             ok = true,
@@ -490,6 +643,17 @@ class ShellViewModelTest {
             autoStartEnabled = autoStartEnabled,
             url = if (running) "http://192.0.2.2:37601/" else "",
             action = action,
+        )
+
+        fun agentState(state: String, running: Boolean): AgentState = AgentState(
+            ok = true,
+            state = state,
+            running = running,
+            provider = "mock",
+            step = 1,
+            maxSteps = 5,
+            config = AgentConfigState(provider = "mock", selectedProvider = "mock"),
+            transcript = listOf(AgentTranscriptEntry(1, "executed", "tap")),
         )
 
         fun quickControlsState(actionKey: String): QuickControlsState = QuickControlsState(

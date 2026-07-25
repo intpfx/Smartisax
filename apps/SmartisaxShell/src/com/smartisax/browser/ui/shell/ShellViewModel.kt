@@ -1,6 +1,8 @@
 package com.smartisax.browser.ui.shell
 
 import androidx.lifecycle.ViewModel
+import com.smartisax.browser.controls.AgentConfigUpdate
+import com.smartisax.browser.controls.AgentState
 import com.smartisax.browser.controls.QuickControlsController
 import com.smartisax.browser.controls.QuickControlsState
 import com.smartisax.browser.controls.ControlAction
@@ -21,9 +23,12 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -57,12 +62,19 @@ internal data class DockUiState(
     val portalStale: Boolean = false,
     val portalActionSucceeded: Boolean? = null,
     val portalError: String = "",
+    val agent: AgentState? = null,
+    val agentBusy: DockAgentAction? = null,
+    val agentStale: Boolean = false,
+    val agentKnownInactive: Boolean = false,
+    val agentActionSucceeded: Boolean? = null,
+    val agentError: String = "",
 )
 
 internal enum class DockWirelessAdbAction { REFRESH, ENABLE, DISABLE }
 internal enum class DockThemeAction { REFRESH, SET_LIGHT, SET_DARK }
 internal enum class DockLanguageAction { REFRESH, OPEN_SETTINGS }
 internal enum class DockPortalAction { REFRESH, START, STOP, ENABLE_AUTO_START, DISABLE_AUTO_START }
+internal enum class DockAgentAction { REFRESH, SAVE, START, STOP }
 
 internal sealed interface DockIntent {
     data object SearchHeaderPressed : DockIntent
@@ -82,6 +94,10 @@ internal sealed interface DockIntent {
     data object RefreshPortal : DockIntent
     data class SetPortalEnabled(val enabled: Boolean) : DockIntent
     data class SetPortalAutoStartEnabled(val enabled: Boolean) : DockIntent
+    data object RefreshAgent : DockIntent
+    data class SaveAgentConfig(val config: AgentConfigUpdate) : DockIntent
+    data class StartAgent(val goal: String, val config: AgentConfigUpdate) : DockIntent
+    data object StopAgent : DockIntent
 }
 
 internal interface DockQuickControlsGateway {
@@ -123,6 +139,13 @@ internal interface DockPortalGateway {
     fun start(): PortalState
     fun stop(): PortalState
     fun setAutoStartEnabled(enabled: Boolean): PortalState
+}
+
+internal interface DockAgentGateway {
+    fun status(): AgentState
+    fun save(config: AgentConfigUpdate): AgentState
+    fun start(goal: String, config: AgentConfigUpdate): AgentState
+    fun stop(): AgentState
 }
 
 internal class LanguageDockGateway(
@@ -221,6 +244,9 @@ internal class ShellViewModel(
     private val theme: DockThemeGateway = UnavailableThemeGateway,
     private val language: DockLanguageGateway = UnavailableLanguageGateway,
     private val portal: DockPortalGateway = UnavailablePortalGateway,
+    private val agent: DockAgentGateway = UnavailableAgentGateway,
+    private val agentPollDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val agentPollIntervalMillis: Long = DEFAULT_AGENT_POLL_INTERVAL_MILLIS,
 ) : ViewModel(coroutineScope) {
     private val actionMutex = Mutex()
     private val scheduledQuickControlKeys = ConcurrentHashMap.newKeySet<String>()
@@ -229,6 +255,8 @@ internal class ShellViewModel(
     private val themeRequests = Channel<DockThemeAction>(Channel.UNLIMITED)
     private val languageRequests = Channel<DockLanguageAction>(Channel.UNLIMITED)
     private val portalRequests = Channel<DockPortalAction>(Channel.UNLIMITED)
+    private val agentRequests = Channel<AgentRequest>(Channel.UNLIMITED)
+    private var agentPollJob: Job? = null
     private val mutableUiState = MutableStateFlow(DockUiState(sheetState = initialSheetState))
 
     val uiState: StateFlow<DockUiState> = mutableUiState.asStateFlow()
@@ -259,6 +287,11 @@ internal class ShellViewModel(
         coroutineScope.launch {
             for (action in portalRequests) {
                 executePortal(action)
+            }
+        }
+        coroutineScope.launch {
+            for (request in agentRequests) {
+                executeAgent(request)
             }
         }
     }
@@ -292,6 +325,14 @@ internal class ShellViewModel(
             is DockIntent.SetPortalAutoStartEnabled -> enqueuePortal(
                 if (intent.enabled) DockPortalAction.ENABLE_AUTO_START else DockPortalAction.DISABLE_AUTO_START,
             )
+            DockIntent.RefreshAgent -> enqueueAgent(AgentRequest(DockAgentAction.REFRESH))
+            is DockIntent.SaveAgentConfig -> enqueueAgent(
+                AgentRequest(DockAgentAction.SAVE, config = intent.config),
+            )
+            is DockIntent.StartAgent -> enqueueAgent(
+                AgentRequest(DockAgentAction.START, goal = intent.goal, config = intent.config),
+            )
+            DockIntent.StopAgent -> enqueueAgent(AgentRequest(DockAgentAction.STOP))
         }
     }
 
@@ -309,6 +350,95 @@ internal class ShellViewModel(
 
     private fun enqueuePortal(action: DockPortalAction) {
         portalRequests.trySend(action)
+    }
+
+    private fun enqueueAgent(request: AgentRequest) {
+        agentRequests.trySend(request)
+    }
+
+    private fun executeAgent(request: AgentRequest) {
+        mutableUiState.update {
+            it.copy(
+                agentBusy = request.action,
+                agentActionSucceeded = null,
+                agentError = "",
+            )
+        }
+        runCatching {
+            when (request.action) {
+                DockAgentAction.REFRESH -> agent.status()
+                DockAgentAction.SAVE -> agent.save(requireNotNull(request.config))
+                DockAgentAction.START -> agent.start(requireNotNull(request.goal), requireNotNull(request.config))
+                DockAgentAction.STOP -> agent.stop()
+            }
+        }.fold(
+            onSuccess = { state -> publishAgentResult(request.action, state) },
+            onFailure = { publishAgentFailure(request.action) },
+        )
+    }
+
+    private fun publishAgentResult(action: DockAgentAction, state: AgentState) {
+        mutableUiState.update { current ->
+            if (state.ok) {
+                current.copy(
+                    agent = state,
+                    agentBusy = null,
+                    agentStale = false,
+                    agentKnownInactive = false,
+                    agentActionSucceeded = action.takeIf { it != DockAgentAction.REFRESH }?.let { true },
+                    agentError = "",
+                )
+            } else {
+                val hasSuccessfulSnapshot = current.agent?.ok == true
+                current.copy(
+                    agent = if (hasSuccessfulSnapshot) current.agent else state,
+                    agentBusy = null,
+                    agentStale = hasSuccessfulSnapshot,
+                    agentKnownInactive = !state.running,
+                    agentActionSucceeded = action.takeIf { it != DockAgentAction.REFRESH }?.let { false },
+                    agentError = if (action == DockAgentAction.REFRESH) {
+                        AGENT_UNAVAILABLE
+                    } else {
+                        AGENT_ACTION_FAILED
+                    },
+                )
+            }
+        }
+        updateAgentPolling(state)
+    }
+
+    private fun publishAgentFailure(action: DockAgentAction) {
+        mutableUiState.update { current ->
+            val hasSuccessfulSnapshot = current.agent?.ok == true
+            current.copy(
+                agentBusy = null,
+                agentStale = hasSuccessfulSnapshot,
+                agentKnownInactive = false,
+                agentActionSucceeded = action.takeIf { it != DockAgentAction.REFRESH }?.let { false },
+                agentError = if (action == DockAgentAction.REFRESH) {
+                    AGENT_REQUEST_FAILED
+                } else {
+                    AGENT_ACTION_FAILED
+                },
+            )
+        }
+        updateAgentPolling(mutableUiState.value.agent)
+    }
+
+    private fun updateAgentPolling(state: AgentState?) {
+        val active = state?.running == true && (state.state == "running" || state.state == "stopping")
+        if (!active) {
+            agentPollJob?.cancel()
+            agentPollJob = null
+            return
+        }
+        if (agentPollJob?.isActive == true) return
+        agentPollJob = coroutineScope.launch(agentPollDispatcher) {
+            while (isActive) {
+                delay(agentPollIntervalMillis)
+                agentRequests.trySend(AgentRequest(DockAgentAction.REFRESH))
+            }
+        }
     }
 
     private fun executePortal(action: DockPortalAction) {
@@ -635,6 +765,9 @@ internal class ShellViewModel(
         themeRequests.close()
         languageRequests.close()
         portalRequests.close()
+        agentRequests.close()
+        agentPollJob?.cancel()
+        agentPollJob = null
         coroutineScope.cancel()
     }
 
@@ -653,8 +786,19 @@ internal class ShellViewModel(
         const val PORTAL_REQUEST_FAILED = "portal_request_failed"
         const val PORTAL_UNAVAILABLE = "portal_unavailable"
         const val PORTAL_ACTION_FAILED = "portal_action_failed"
+        const val AGENT_REQUEST_FAILED = "agent_request_failed"
+        const val AGENT_UNAVAILABLE = "agent_unavailable"
+        const val AGENT_ACTION_FAILED = "agent_action_failed"
     }
 }
+
+private const val DEFAULT_AGENT_POLL_INTERVAL_MILLIS = 1_500L
+
+private data class AgentRequest(
+    val action: DockAgentAction,
+    val goal: String? = null,
+    val config: AgentConfigUpdate? = null,
+)
 
 private object UnavailableWirelessAdbGateway : DockWirelessAdbGateway {
     private fun unavailable(): Nothing = error("Wireless ADB gateway was not configured")
@@ -681,4 +825,12 @@ private object UnavailablePortalGateway : DockPortalGateway {
     override fun start(): PortalState = unavailable()
     override fun stop(): PortalState = unavailable()
     override fun setAutoStartEnabled(enabled: Boolean): PortalState = unavailable()
+}
+
+private object UnavailableAgentGateway : DockAgentGateway {
+    private fun unavailable(): Nothing = error("Agent gateway was not configured")
+    override fun status(): AgentState = unavailable()
+    override fun save(config: AgentConfigUpdate): AgentState = unavailable()
+    override fun start(goal: String, config: AgentConfigUpdate): AgentState = unavailable()
+    override fun stop(): AgentState = unavailable()
 }

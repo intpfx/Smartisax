@@ -85,13 +85,13 @@ class NativeDockViewTest {
     }
 
     @Test
-    fun nativeDockKeepsTheThemeLanguageWirelessAdbAndPortalSectionsAvailableBeforeQuickControlsLoad() {
+    fun nativeDockKeepsTheThemeLanguageWirelessAdbPortalAndAgentSectionsAvailableBeforeQuickControlsLoad() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val dock = NativeDockView(context)
 
         val contentList = dock.findViewById<RecyclerView>(R.id.native_dock_content_list)
 
-        assertEquals(5, contentList.adapter?.itemCount)
+        assertEquals(6, contentList.adapter?.itemCount)
     }
 
     @Test

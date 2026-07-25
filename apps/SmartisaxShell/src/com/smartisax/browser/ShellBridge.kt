@@ -3,6 +3,10 @@ package com.smartisax.browser
 import android.content.Context
 import android.webkit.JavascriptInterface
 import com.smartisax.browser.controls.HeadingController
+import com.smartisax.browser.controls.AgentConfigState
+import com.smartisax.browser.controls.AgentConfigUpdate
+import com.smartisax.browser.controls.AgentState
+import com.smartisax.browser.controls.AgentTranscriptEntry
 import com.smartisax.browser.controls.LanguageController
 import com.smartisax.browser.controls.MomentaryControlsController
 import com.smartisax.browser.controls.PortalState
@@ -16,6 +20,7 @@ import com.smartisax.browser.ui.shell.QuickControlsDockGateway
 import com.smartisax.browser.ui.shell.DockThemeGateway
 import com.smartisax.browser.ui.shell.DockLanguageGateway
 import com.smartisax.browser.ui.shell.DockPortalGateway
+import com.smartisax.browser.ui.shell.DockAgentGateway
 import com.smartisax.browser.ui.shell.LanguageDockGateway
 import com.smartisax.browser.ui.shell.ThemeDockGateway
 import com.smartisax.browser.ui.shell.DockWirelessAdbGateway
@@ -123,6 +128,121 @@ internal class LegacyPortalDockGateway(
             (it.startsWith("http:" + pathSeparator) || it.startsWith("https:" + pathSeparator)) &&
                 !it.contains("@") && !it.contains("?") && !it.contains("#")
         }.orEmpty()
+    }
+}
+
+/**
+ * Keeps the established JavaScript Agent ABI untouched while exposing only the
+ * small, redacted state the native Dock needs. This class intentionally does
+ * not surface goals, observations, action targets or error text; transcript
+ * rows are limited to safe step, category and action-kind labels.
+ */
+internal class LegacyAgentDockGateway(
+    private val legacy: LegacyBridgeGateway,
+) : DockAgentGateway {
+    override fun status(): AgentState = snapshot(legacy.agentStatusJson())
+
+    override fun save(config: AgentConfigUpdate): AgentState {
+        legacy.saveAgentConfig(config.toLegacyJson())
+        return status()
+    }
+
+    override fun start(goal: String, config: AgentConfigUpdate): AgentState {
+        legacy.saveAgentConfig(config.toLegacyJson())
+        val state = snapshot(legacy.startAgent(goal))
+        return if (state.messageKind in START_REJECTION_KINDS) state.copy(ok = false) else state
+    }
+
+    override fun stop(): AgentState = snapshot(legacy.stopAgent())
+
+    private fun snapshot(json: JSONObject): AgentState {
+        val config = json.optJSONObject("config")
+        return AgentState(
+            ok = json.optBoolean("ok", false),
+            state = safeState(json.optString("state")),
+            running = json.optBoolean("running", false),
+            provider = safeProvider(json.optString("provider")),
+            step = json.optInt("step", 0).coerceIn(0, MAX_STEPS),
+            maxSteps = json.optInt("maxSteps", MAX_STEPS).coerceIn(1, MAX_STEPS),
+            config = AgentConfigState(
+                provider = safeProvider(config?.optString("provider")),
+                selectedProvider = safeProvider(config?.optString("selectedProvider")),
+                mimoKeySet = config?.optBoolean("mimoKeySet", false) == true,
+                deepSeekKeySet = config?.optBoolean("deepSeekKeySet", false) == true,
+                mimoModel = safeModel(config?.optString("mimoModel")),
+                deepSeekModel = safeModel(config?.optString("deepSeekModel")),
+            ),
+            transcript = safeTranscript(json.optJSONArray("transcript")),
+            messageKind = messageKind(
+                value = json.optString("lastMessage"),
+                failed = !json.optBoolean("ok", false),
+            ),
+        )
+    }
+
+    private fun safeTranscript(raw: org.json.JSONArray?): List<AgentTranscriptEntry> {
+        if (raw == null) return emptyList()
+        val first = (raw.length() - MAX_TRANSCRIPT_ENTRIES).coerceAtLeast(0)
+        return (first until raw.length()).mapNotNull { index ->
+            raw.optJSONObject(index)?.let { entry ->
+                AgentTranscriptEntry(
+                    step = entry.optInt("step", 0).coerceIn(0, MAX_STEPS),
+                    status = safeTranscriptStatus(entry.optString("status")),
+                    action = safeTranscriptAction(
+                        entry.optJSONObject("action")?.optString("type"),
+                    ),
+                )
+            }
+        }
+    }
+
+    private fun AgentConfigUpdate.toLegacyJson(): JSONObject = JSONObject().apply {
+        put("provider", safeProvider(provider))
+        mimoApiKey?.let { put("mimoApiKey", it) }
+        deepSeekApiKey?.let { put("deepSeekApiKey", it) }
+    }
+
+    private fun safeProvider(value: String?): String = when (value) {
+        "auto", "mimo_v25_vision", "deepseek_text", "mock" -> value
+        else -> ""
+    }
+
+    private fun safeState(value: String?): String = when (value) {
+        "idle", "running", "stopping", "stopped", "completed", "paused", "error" -> value
+        else -> "error"
+    }
+
+    private fun safeModel(value: String?): String = when (value) {
+        "mimo-v2.5", "deepseek-v4-flash" -> value
+        else -> ""
+    }
+
+    private fun messageKind(value: String, failed: Boolean): String = when (value) {
+        "agent_already_running" -> "already_running"
+        "missing_goal" -> "missing_goal"
+        "missing_model_api_key", "missing_mimo_api_key", "missing_deepseek_api_key" ->
+            "missing_credentials"
+        else -> if (failed) "request_failed" else ""
+    }
+
+    private fun safeTranscriptStatus(value: String): String = when {
+        value == "planning" -> "planning"
+        value == "executed" -> "executed"
+        value.startsWith("paused_") -> "paused"
+        value.startsWith("skipped_") -> "rechecking"
+        else -> "processing"
+    }
+
+    private fun safeTranscriptAction(value: String?): String = when (value) {
+        "tap", "swipe", "key", "wait", "one_step", "finish", "ask_user" -> value
+        "click_node" -> "node_action"
+        else -> ""
+    }
+
+    private companion object {
+        const val MAX_STEPS = 5
+        const val MAX_TRANSCRIPT_ENTRIES = 5
+        val START_REJECTION_KINDS = setOf("already_running", "missing_goal", "missing_credentials")
     }
 }
 
@@ -240,6 +360,9 @@ class ShellBridge internal constructor(context: Context, private val legacy: Leg
 
     internal fun nativeDockPortalGateway(): DockPortalGateway =
         LegacyPortalDockGateway(legacy)
+
+    internal fun nativeDockAgentGateway(): DockAgentGateway =
+        LegacyAgentDockGateway(legacy)
 
     internal fun close() = wirelessAdbGateway.close()
 

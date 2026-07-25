@@ -3,12 +3,16 @@ package com.smartisax.browser.ui.shell
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ArrayAdapter
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.SeekBar
+import android.widget.Spinner
 import android.widget.TextView
 import androidx.annotation.StringRes
 import androidx.appcompat.widget.SwitchCompat
@@ -16,6 +20,9 @@ import androidx.core.view.ViewCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.smartisax.browser.R
 import com.smartisax.browser.controls.BrightnessState
+import com.smartisax.browser.controls.AgentConfigUpdate
+import com.smartisax.browser.controls.AgentState
+import com.smartisax.browser.controls.AgentTranscriptEntry
 import com.smartisax.browser.controls.LanguageState
 import com.smartisax.browser.controls.PortalState
 import com.smartisax.browser.controls.QuickControlsContract
@@ -137,6 +144,15 @@ private data class NativePortalPresentation(
     val refreshFailed: Boolean,
 )
 
+private data class NativeAgentPresentation(
+    val state: AgentState?,
+    val busy: DockAgentAction?,
+    val stale: Boolean,
+    val knownInactive: Boolean,
+    val actionSucceeded: Boolean?,
+    val refreshFailed: Boolean,
+)
+
 internal class NativeQuickControlsAdapter(
     private val onIntent: (DockIntent) -> Unit,
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
@@ -147,6 +163,7 @@ internal class NativeQuickControlsAdapter(
     private var languagePresentation = NativeLanguagePresentation(null, false, false, null, false)
     private var wirelessAdbPresentation = NativeWirelessAdbPresentation(null, null, false, null, false)
     private var portalPresentation = NativePortalPresentation(null, null, false, null, false)
+    private var agentPresentation = NativeAgentPresentation(null, null, false, false, null, false)
 
     init {
         setHasStableIds(true)
@@ -176,6 +193,12 @@ internal class NativeQuickControlsAdapter(
         portalStale: Boolean = false,
         portalActionSucceeded: Boolean? = null,
         portalError: String = "",
+        agent: AgentState? = null,
+        agentBusy: DockAgentAction? = null,
+        agentStale: Boolean = false,
+        agentKnownInactive: Boolean = false,
+        agentActionSucceeded: Boolean? = null,
+        agentError: String = "",
         palette: NativeDockPalette = nativeDockPalette(theme?.mode),
     ) {
         val oldItemCount = itemCount
@@ -210,6 +233,14 @@ internal class NativeQuickControlsAdapter(
             actionSucceeded = portalActionSucceeded,
             refreshFailed = portalError.isNotEmpty(),
         )
+        agentPresentation = NativeAgentPresentation(
+            state = agent,
+            busy = agentBusy,
+            stale = agentStale,
+            knownInactive = agentKnownInactive,
+            actionSucceeded = agentActionSucceeded,
+            refreshFailed = agentError.isNotEmpty(),
+        )
         val newItemCount = itemCount
         when {
             oldItemCount == newItemCount -> notifyItemRangeChanged(0, newItemCount)
@@ -224,12 +255,14 @@ internal class NativeQuickControlsAdapter(
         quickControlsAreLoaded().not() || position == BRIGHTNESS_POSITION ||
             position == themePosition() || position == languagePosition() ||
                 position == wirelessAdbPosition() || position == portalPosition()
+                || position == agentPosition()
 
     override fun getItemId(position: Int): Long = when {
         !quickControlsAreLoaded() && position == SKELETON_POSITION -> SKELETON_ID
         position == themePosition() -> THEME_ID
         position == languagePosition() -> LANGUAGE_ID
         position == portalPosition() -> PORTAL_ID
+        position == agentPosition() -> AGENT_ID
         !quickControlsAreLoaded() -> WIRELESS_ADB_ID
         position == BRIGHTNESS_POSITION -> BRIGHTNESS_ID
         position == wirelessAdbPosition() -> WIRELESS_ADB_ID
@@ -237,7 +270,7 @@ internal class NativeQuickControlsAdapter(
     }
 
     override fun getItemCount(): Int = if (quickControlsAreLoaded()) {
-        TOGGLE_OFFSET + presentation.toggles.size + 4
+        TOGGLE_OFFSET + presentation.toggles.size + 5
     } else {
         INITIAL_ITEM_COUNT
     }
@@ -247,6 +280,7 @@ internal class NativeQuickControlsAdapter(
         position == themePosition() -> VIEW_TYPE_THEME
         position == languagePosition() -> VIEW_TYPE_LANGUAGE
         position == portalPosition() -> VIEW_TYPE_PORTAL
+        position == agentPosition() -> VIEW_TYPE_AGENT
         !quickControlsAreLoaded() -> VIEW_TYPE_WIRELESS_ADB
         position == BRIGHTNESS_POSITION -> VIEW_TYPE_BRIGHTNESS
         position == wirelessAdbPosition() -> VIEW_TYPE_WIRELESS_ADB
@@ -261,6 +295,7 @@ internal class NativeQuickControlsAdapter(
         VIEW_TYPE_LANGUAGE -> LanguageViewHolder(parent.context, onIntent)
         VIEW_TYPE_WIRELESS_ADB -> WirelessAdbViewHolder(parent.context, onIntent)
         VIEW_TYPE_PORTAL -> PortalViewHolder(parent.context, onIntent)
+        VIEW_TYPE_AGENT -> AgentViewHolder(parent.context, onIntent)
         else -> error("Unknown native quick controls view type: $viewType")
     }
 
@@ -279,6 +314,7 @@ internal class NativeQuickControlsAdapter(
             is LanguageViewHolder -> holder.bind(languagePresentation, palette)
             is WirelessAdbViewHolder -> holder.bind(wirelessAdbPresentation, palette)
             is PortalViewHolder -> holder.bind(portalPresentation, palette)
+            is AgentViewHolder -> holder.bind(agentPresentation, palette)
         }
     }
 
@@ -295,6 +331,8 @@ internal class NativeQuickControlsAdapter(
     private fun wirelessAdbPosition(): Int = languagePosition() + 1
 
     private fun portalPosition(): Int = wirelessAdbPosition() + 1
+
+    private fun agentPosition(): Int = portalPosition() + 1
 
     private class SkeletonViewHolder(context: Context) : RecyclerView.ViewHolder(
         TextView(context).apply {
@@ -702,6 +740,265 @@ internal class NativeQuickControlsAdapter(
         }
     }
 
+    private class AgentViewHolder(
+        private val viewContext: Context,
+        private val onIntent: (DockIntent) -> Unit,
+    ) : RecyclerView.ViewHolder(LinearLayout(viewContext).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(
+            dp(viewContext, HORIZONTAL_PADDING_DP),
+            dp(viewContext, 8),
+            dp(viewContext, HORIZONTAL_PADDING_DP),
+            dp(viewContext, 8),
+        )
+    }) {
+        private val root = itemView as LinearLayout
+        private val title = TextView(viewContext).apply {
+            text = viewContext.getString(R.string.native_dock_agent)
+            setTextColor(Color.WHITE)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        private val state = TextView(viewContext).apply {
+            setTextColor(Color.LTGRAY)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        private val provider = Spinner(viewContext).apply {
+            contentDescription = viewContext.getString(R.string.native_dock_agent_provider)
+            adapter = ArrayAdapter(
+                viewContext,
+                android.R.layout.simple_spinner_item,
+                listOf(
+                    viewContext.getString(R.string.native_dock_agent_provider_auto),
+                    viewContext.getString(R.string.native_dock_agent_provider_mimo),
+                    viewContext.getString(R.string.native_dock_agent_provider_deepseek),
+                    viewContext.getString(R.string.native_dock_agent_provider_mock),
+                ),
+            ).also { it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+            minimumHeight = dp(viewContext, CONTROL_TARGET_MIN_HEIGHT_DP)
+        }
+        private val goal = EditText(viewContext).apply {
+            hint = viewContext.getString(R.string.native_dock_agent_goal)
+            contentDescription = viewContext.getString(R.string.native_dock_agent_goal)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            minimumHeight = dp(viewContext, CONTROL_TARGET_MIN_HEIGHT_DP)
+            setOnFocusChangeListener { _, focused ->
+                if (focused) onIntent(DockIntent.ExpandSheet)
+            }
+        }
+        private val mimoSecret = secretInput(R.string.native_dock_agent_mimo_secret)
+        private val deepSeekSecret = secretInput(R.string.native_dock_agent_deepseek_secret)
+        private val activity = LinearLayout(viewContext).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        private val save = Button(viewContext).apply {
+            text = viewContext.getString(R.string.native_dock_agent_save)
+            isAllCaps = false
+            minimumHeight = dp(viewContext, CONTROL_TARGET_MIN_HEIGHT_DP)
+        }
+        private val start = Button(viewContext).apply {
+            text = viewContext.getString(R.string.native_dock_agent_start)
+            isAllCaps = false
+            minimumHeight = dp(viewContext, CONTROL_TARGET_MIN_HEIGHT_DP)
+        }
+        private val stop = Button(viewContext).apply {
+            text = viewContext.getString(R.string.native_dock_agent_stop)
+            isAllCaps = false
+            minimumHeight = dp(viewContext, CONTROL_TARGET_MIN_HEIGHT_DP)
+        }
+        private val refresh = Button(viewContext).apply {
+            text = viewContext.getString(R.string.native_dock_agent_refresh)
+            isAllCaps = false
+            minimumHeight = dp(viewContext, CONTROL_TARGET_MIN_HEIGHT_DP)
+        }
+        private val action = TextView(viewContext).apply { setTextColor(Color.LTGRAY) }
+
+        init {
+            root.addView(title)
+            root.addView(state, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            root.addView(provider, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            root.addView(goal, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            root.addView(mimoSecret, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            root.addView(deepSeekSecret, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            root.addView(activity, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            root.addView(save, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            root.addView(start, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            root.addView(stop, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            root.addView(refresh, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            root.addView(action, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+
+        fun bind(item: NativeAgentPresentation, palette: NativeDockPalette) {
+            val source = item.state
+            val busy = item.busy != null
+            val sourceConfig = source?.config
+            if (!provider.hasFocus()) {
+                provider.setSelection(providerIndex(sourceConfig?.provider.orEmpty()))
+            }
+            title.setTextColor(palette.primaryText)
+            state.setTextColor(palette.secondaryText)
+            provider.isEnabled = !busy
+            provider.setBackgroundColor(Color.TRANSPARENT)
+            goal.isEnabled = !busy
+            mimoSecret.isEnabled = !busy
+            deepSeekSecret.isEnabled = !busy
+            save.isEnabled = !busy
+            start.isEnabled = source?.ok == true && !source.running && !busy
+            stop.isEnabled = source?.running == true && !busy && !item.knownInactive
+            refresh.isEnabled = !busy
+            save.setTextColor(palette.primaryText)
+            start.setTextColor(palette.primaryText)
+            stop.setTextColor(palette.primaryText)
+            refresh.setTextColor(palette.primaryText)
+            val stateDescription = listOfNotNull(
+                stateText(source, item.busy),
+                item.stale.takeIf { it }?.let { viewContext.getString(R.string.native_dock_state_stale) },
+                source?.let(::providerLabel),
+                source?.takeIf { it.maxSteps > 0 }?.let {
+                    viewContext.getString(R.string.native_dock_agent_step, it.step, it.maxSteps)
+                },
+            ).joinToString(", ")
+            ViewCompat.setStateDescription(start, stateDescription)
+            ViewCompat.setStateDescription(stop, stateDescription)
+            save.contentDescription = viewContext.getString(R.string.native_dock_agent_save)
+            start.contentDescription = viewContext.getString(R.string.native_dock_agent_start)
+            stop.contentDescription = viewContext.getString(R.string.native_dock_agent_stop)
+            refresh.contentDescription = viewContext.getString(R.string.native_dock_agent_refresh)
+            save.setOnClickListener {
+                onIntent(DockIntent.SaveAgentConfig(takeConfig()))
+            }
+            start.setOnClickListener {
+                val requestedGoal = goal.text.toString().trim()
+                if (requestedGoal.isEmpty()) {
+                    goal.error = viewContext.getString(R.string.native_dock_agent_goal_required)
+                } else {
+                    onIntent(DockIntent.StartAgent(requestedGoal, takeConfig()))
+                }
+            }
+            stop.setOnClickListener { onIntent(DockIntent.StopAgent) }
+            refresh.setOnClickListener { onIntent(DockIntent.RefreshAgent) }
+            state.text = listOfNotNull(
+                stateText(source, item.busy),
+                item.stale.takeIf { it }?.let { viewContext.getString(R.string.native_dock_state_stale) },
+                source?.let(::providerLabel),
+                source?.takeIf { it.maxSteps > 0 }?.let {
+                    viewContext.getString(R.string.native_dock_agent_step, it.step, it.maxSteps)
+                },
+                sourceConfig?.let(::credentialStatus),
+            ).joinToString("\n")
+            renderActivity(source?.transcript.orEmpty(), palette)
+            action.text = when {
+                busy -> ""
+                item.actionSucceeded == true -> viewContext.getString(R.string.native_dock_agent_action_requested)
+                item.actionSucceeded == false -> actionFeedback(
+                    context = viewContext,
+                    label = viewContext.getString(R.string.native_dock_agent),
+                    momentary = false,
+                    succeeded = false,
+                )
+                item.refreshFailed -> viewContext.getString(R.string.native_dock_agent_refresh_failed)
+                else -> ""
+            }
+            action.visibility = if (action.text.isEmpty()) View.GONE else View.VISIBLE
+            action.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+
+        private fun takeConfig(): AgentConfigUpdate {
+            val firstSecret = mimoSecret.text.toString().takeIf { it.isNotBlank() }
+            val secondSecret = deepSeekSecret.text.toString().takeIf { it.isNotBlank() }
+            mimoSecret.text?.clear()
+            deepSeekSecret.text?.clear()
+            return AgentConfigUpdate(providerId(), firstSecret, secondSecret)
+        }
+
+        private fun secretInput(@StringRes label: Int): EditText = EditText(viewContext).apply {
+            hint = viewContext.getString(label)
+            contentDescription = viewContext.getString(label)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+            minimumHeight = dp(viewContext, CONTROL_TARGET_MIN_HEIGHT_DP)
+            setOnFocusChangeListener { _, focused ->
+                if (focused) onIntent(DockIntent.ExpandSheet)
+            }
+        }
+
+        private fun renderActivity(entries: List<AgentTranscriptEntry>, palette: NativeDockPalette) {
+            activity.removeAllViews()
+            entries.forEach { entry ->
+                activity.addView(TextView(viewContext).apply {
+                    text = viewContext.getString(
+                        R.string.native_dock_agent_activity,
+                        entry.step,
+                        activityStatusLabel(entry.status),
+                        activityActionLabel(entry.action),
+                    ).trim()
+                    setTextColor(palette.secondaryText)
+                })
+            }
+        }
+
+        private fun activityStatusLabel(status: String): String = when (status) {
+            "planning" -> viewContext.getString(R.string.native_dock_agent_activity_planning)
+            "executed" -> viewContext.getString(R.string.native_dock_agent_activity_executed)
+            "paused" -> viewContext.getString(R.string.native_dock_agent_activity_paused)
+            "rechecking" -> viewContext.getString(R.string.native_dock_agent_activity_rechecking)
+            else -> viewContext.getString(R.string.native_dock_agent_activity_processing)
+        }
+
+        private fun activityActionLabel(action: String): String = when (action) {
+            "tap" -> viewContext.getString(R.string.native_dock_agent_action_tap)
+            "swipe" -> viewContext.getString(R.string.native_dock_agent_action_swipe)
+            "key" -> viewContext.getString(R.string.native_dock_agent_action_key)
+            "wait" -> viewContext.getString(R.string.native_dock_agent_action_wait)
+            "one_step" -> viewContext.getString(R.string.native_dock_agent_action_one_step)
+            "node_action" -> viewContext.getString(R.string.native_dock_agent_action_node)
+            "finish" -> viewContext.getString(R.string.native_dock_agent_action_finish)
+            "ask_user" -> viewContext.getString(R.string.native_dock_agent_action_ask_user)
+            else -> ""
+        }
+
+        private fun providerId(): String = when (provider.selectedItemPosition) {
+            1 -> "mimo_v25_vision"
+            2 -> "deepseek_text"
+            3 -> "mock"
+            else -> "auto"
+        }
+
+        private fun providerIndex(value: String): Int = when (value) {
+            "mimo_v25_vision" -> 1
+            "deepseek_text" -> 2
+            "mock" -> 3
+            else -> 0
+        }
+
+        private fun providerLabel(state: AgentState): String = when (
+            state.config.selectedProvider.ifEmpty { state.config.provider }.ifEmpty { state.provider }
+        ) {
+            "mimo_v25_vision" -> viewContext.getString(R.string.native_dock_agent_provider_mimo)
+            "deepseek_text" -> viewContext.getString(R.string.native_dock_agent_provider_deepseek)
+            "mock" -> viewContext.getString(R.string.native_dock_agent_provider_mock)
+            else -> viewContext.getString(R.string.native_dock_agent_provider_auto)
+        }
+
+        private fun credentialStatus(config: com.smartisax.browser.controls.AgentConfigState): String = when {
+            config.mimoKeySet && config.deepSeekKeySet ->
+                viewContext.getString(R.string.native_dock_agent_credentials_both_saved)
+            config.mimoKeySet -> viewContext.getString(R.string.native_dock_agent_credentials_mimo_saved)
+            config.deepSeekKeySet -> viewContext.getString(R.string.native_dock_agent_credentials_deepseek_saved)
+            else -> viewContext.getString(R.string.native_dock_agent_credentials_none_saved)
+        }
+
+        private fun stateText(state: AgentState?, busy: DockAgentAction?): String = when {
+            busy != null -> viewContext.getString(R.string.native_dock_quick_state_busy)
+            state == null -> viewContext.getString(R.string.native_dock_agent_state_loading)
+            !state.ok -> viewContext.getString(R.string.native_dock_quick_state_unavailable)
+            state.state == "running" -> viewContext.getString(R.string.native_dock_agent_state_running)
+            state.state == "stopping" -> viewContext.getString(R.string.native_dock_agent_state_stopping)
+            state.state == "completed" -> viewContext.getString(R.string.native_dock_agent_state_completed)
+            state.state == "paused" -> viewContext.getString(R.string.native_dock_agent_state_paused)
+            else -> viewContext.getString(R.string.native_dock_quick_state_off)
+        }
+    }
+
     private class LanguageViewHolder(
         private val viewContext: Context,
         private val onIntent: (DockIntent) -> Unit,
@@ -891,7 +1188,7 @@ internal class NativeQuickControlsAdapter(
         const val BRIGHTNESS_POSITION = 0
         const val TOGGLE_OFFSET = 1
         const val INITIAL_THEME_POSITION = 1
-        const val INITIAL_ITEM_COUNT = 5
+        const val INITIAL_ITEM_COUNT = 6
         const val VIEW_TYPE_SKELETON = 0
         const val VIEW_TYPE_BRIGHTNESS = 1
         const val VIEW_TYPE_TOGGLE = 2
@@ -899,12 +1196,14 @@ internal class NativeQuickControlsAdapter(
         const val VIEW_TYPE_LANGUAGE = 4
         const val VIEW_TYPE_WIRELESS_ADB = 5
         const val VIEW_TYPE_PORTAL = 6
+        const val VIEW_TYPE_AGENT = 7
         const val SKELETON_ID = Long.MIN_VALUE
         const val BRIGHTNESS_ID = Long.MIN_VALUE + 1
         const val THEME_ID = Long.MIN_VALUE + 2
         const val WIRELESS_ADB_ID = Long.MIN_VALUE + 3
         const val LANGUAGE_ID = Long.MIN_VALUE + 4
         const val PORTAL_ID = Long.MIN_VALUE + 5
+        const val AGENT_ID = Long.MIN_VALUE + 6
         const val SKELETON_MIN_HEIGHT_DP = 160
         const val BRIGHTNESS_MIN_HEIGHT_DP = 48
         const val CONTROL_TARGET_MIN_HEIGHT_DP = 48

@@ -13,7 +13,7 @@ JVM_TEST = ROOT / "apps/SmartisaxShell/test/com/smartisax/browser/SmartisaxAgent
 BASELINE = ROOT / "apps/SmartisaxShell/lint-baseline.xml"
 FROZEN = {
     SRC / "DevicePortalService.kt": "df38046e5fe4a851187f70ea09b30cc53e6cb8dfbf8b353ffe17ef30cb93fac9",
-    SRC / "ShellBridge.kt": "594ad8e05bfa85dca863dff7f2f2391456ba8ab17cedab4404e5d6c50273ebf1",
+    SRC / "ShellBridge.kt": "35f72284e5b3e3ed191a489e30fab228ba6b1a7f41660fd199a6bd9aecf36eef",
     SRC / "SmartisaxInputController.kt": "d049144c0ef78577d788d1927788972f5f4cb0ccd03e6b96473b0bbbc74d6b49",
     ROOT / "apps/SmartisaxShell/AndroidManifest.xml": "8dbd25be135e89a71d9680a7ca673bcbb7699ecfcf2b9ba7b18bcd8293f62154",
 }

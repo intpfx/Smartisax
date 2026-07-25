@@ -1,6 +1,7 @@
 package com.smartisax.browser
 
 import androidx.test.core.app.ApplicationProvider
+import com.smartisax.browser.controls.AgentConfigUpdate
 import org.json.JSONException
 import org.json.JSONObject
 import org.junit.After
@@ -118,6 +119,52 @@ class ShellBridgeLegacyBehaviorTest {
         catch (error: IllegalStateException) { assertEquals("runtime", error.message) }
     }
 
+    @Test fun nativeDockAgentGatewayKeepsLegacySaveStartStopOrderWithoutProjectingSecrets() {
+        val gateway = FakeLegacyGateway()
+        val agent = ShellBridge(context, gateway).nativeDockAgentGateway()
+        val config = AgentConfigUpdate(
+            provider = "mock",
+            mimoApiKey = "mimo-secret",
+            deepSeekApiKey = null,
+        )
+
+        assertEquals("idle", agent.status().state)
+        assertEquals("idle", agent.save(config).state)
+        assertEquals("idle", agent.start("inspect settings", config).state)
+        assertEquals("stopping", agent.stop().state)
+        assertEquals(
+            listOf(
+                "status", "save:mock", "status", "save:mock", "start:inspect settings", "stop",
+            ),
+            gateway.agentEvents,
+        )
+        assertEquals("mimo-secret", gateway.saved[0].getString("mimoApiKey"))
+        assertFalse(gateway.saved[0].has("deepSeekApiKey"))
+    }
+
+    @Test fun nativeDockAgentGatewayMapsOnlyLimitedTranscriptFieldsAndTypedStartRejections() {
+        val gateway = FakeLegacyGateway().apply {
+            agentTranscript = org.json.JSONArray().put(
+                JSONObject()
+                    .put("step", 2)
+                    .put("status", "executed")
+                    .put("action", JSONObject().put("type", "tap").put("x", 5000).put("y", 8437))
+                    .put("observation", JSONObject().put("fingerprint", "sensitive-fingerprint"))
+                    .put("result", JSONObject().put("input", "sensitive-input-result")),
+            )
+            agentStartMessage = "missing_mimo_api_key"
+        }
+        val agent = ShellBridge(context, gateway).nativeDockAgentGateway()
+        val config = AgentConfigUpdate("mimo_v25_vision", null, null)
+
+        val snapshot = agent.status()
+        val rejected = agent.start("inspect settings", config)
+
+        assertEquals(listOf("2:executed:tap"), snapshot.transcript.map { "${it.step}:${it.status}:${it.action}" })
+        assertFalse(rejected.ok)
+        assertEquals("missing_credentials", rejected.messageKind)
+    }
+
     private class RecordingJson(private val failAt: Int?) : LegacyJsonObject {
         val keys = mutableListOf<String>(); private val values = linkedMapOf<String, Any?>()
         override fun put(key: String, value: Any?): LegacyJsonObject {
@@ -134,9 +181,12 @@ class ShellBridgeLegacyBehaviorTest {
         val autoStartWrites = mutableListOf<Boolean>(); val sleeps = mutableListOf<Long>()
         val parsedRaw = mutableListOf<String>(); val saved = mutableListOf<JSONObject>()
         val portalEvents = mutableListOf<String>()
+        val agentEvents = mutableListOf<String>()
         var stopCalls = 0; var nextPutFailure: Int? = null
         var parseJsonFailure: JSONException? = null; var saveJsonFailure: JSONException? = null
         var parseRuntimeFailure: RuntimeException? = null
+        var agentStartMessage = ""
+        var agentTranscript = org.json.JSONArray()
         override fun newJsonObject() = RecordingJson(nextPutFailure).also { created += it; nextPutFailure = null }
         override fun parseJson(raw: String): JSONObject {
             parseRuntimeFailure?.let { throw it }; parseJsonFailure?.let { throw it }
@@ -154,9 +204,36 @@ class ShellBridgeLegacyBehaviorTest {
             portalEvents += "autoStartWrite:$enabled"; autoStartWrites += enabled
         }
         override fun sleep(millis: Long) { portalEvents += "sleep:$millis"; sleeps += millis }
-        override fun agentStatusJson() = JSONObject().put("kind", "status")
-        override fun saveAgentConfig(json: JSONObject) { saveJsonFailure?.let { throw it }; saved += json }
-        override fun startAgent(goal: String?) = JSONObject().put("kind", "start:$goal")
-        override fun stopAgent() = JSONObject().put("kind", "stop")
+        override fun agentStatusJson() = JSONObject()
+            .put("kind", "status")
+            .put("ok", true)
+            .put("state", "idle")
+            .put("running", false)
+            .put("step", 0)
+            .put("maxSteps", 5)
+            .put("config", JSONObject().put("provider", "mock").put("selectedProvider", "mock"))
+            .put("transcript", agentTranscript)
+            .also { agentEvents += "status" }
+        override fun saveAgentConfig(json: JSONObject) {
+            saveJsonFailure?.let { throw it }; saved += json
+            agentEvents += "save:${json.optString("provider")}"
+        }
+        override fun startAgent(goal: String?) = JSONObject()
+            .put("kind", "start:$goal")
+            .put("ok", true)
+            .put("state", "idle")
+            .put("running", false)
+            .put("step", 0)
+            .put("maxSteps", 5)
+            .also { if (agentStartMessage.isNotEmpty()) it.put("lastMessage", agentStartMessage) }
+            .also { agentEvents += "start:$goal" }
+        override fun stopAgent() = JSONObject()
+            .put("kind", "stop")
+            .put("ok", true)
+            .put("state", "stopping")
+            .put("running", true)
+            .put("step", 0)
+            .put("maxSteps", 5)
+            .also { agentEvents += "stop" }
     }
 }

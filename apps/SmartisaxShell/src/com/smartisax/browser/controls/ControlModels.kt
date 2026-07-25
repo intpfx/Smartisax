@@ -69,6 +69,52 @@ data class PortalState(
     val error: String = "",
 )
 
+/**
+ * A deliberately redacted projection of the persisted Agent configuration.
+ *
+ * The native Dock only needs to know whether a credential exists; it must never
+ * render or retain the credential itself.
+ */
+data class AgentConfigState(
+    val provider: String = "auto",
+    val selectedProvider: String = "",
+    val mimoKeySet: Boolean = false,
+    val deepSeekKeySet: Boolean = false,
+    val mimoModel: String = "",
+    val deepSeekModel: String = "",
+)
+
+/** A typed, one-shot configuration update submitted from the native Dock. */
+data class AgentConfigUpdate(
+    val provider: String,
+    val mimoApiKey: String?,
+    val deepSeekApiKey: String?,
+)
+
+/** A limited, non-sensitive activity record from the current Agent run. */
+data class AgentTranscriptEntry(
+    val step: Int,
+    val status: String,
+    val action: String = "",
+)
+
+/**
+ * The safe Agent snapshot suitable for the native UI and accessibility tree.
+ * Runtime goals, error details, observations and actions remain inside the
+ * pre-existing runtime boundary.
+ */
+data class AgentState(
+    val ok: Boolean,
+    val state: String,
+    val running: Boolean,
+    val provider: String,
+    val step: Int,
+    val maxSteps: Int,
+    val config: AgentConfigState,
+    val transcript: List<AgentTranscriptEntry> = emptyList(),
+    val messageKind: String = "",
+)
+
 data class HeadingState(
     val ok: Boolean,
     val available: Boolean,

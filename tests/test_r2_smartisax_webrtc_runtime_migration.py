@@ -121,7 +121,7 @@ class SmartisaxWebRtcRuntimeMigrationTest(unittest.TestCase):
             SRC / "SmartisaxInputController.kt":
                 "d049144c0ef78577d788d1927788972f5f4cb0ccd03e6b96473b0bbbc74d6b49",
             SRC / "ShellBridge.kt":
-                "594ad8e05bfa85dca863dff7f2f2391456ba8ab17cedab4404e5d6c50273ebf1",
+                "35f72284e5b3e3ed191a489e30fab228ba6b1a7f41660fd199a6bd9aecf36eef",
             SRC / "PortalBootReceiver.kt":
                 "8a9952e5485e439317461540d610403389089d4fed4606e9e09885ed79f414d7",
             SRC / "SmartisaxAgentProvider.kt":
