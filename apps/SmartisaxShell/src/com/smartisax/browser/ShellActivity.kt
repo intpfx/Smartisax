@@ -22,6 +22,7 @@ class ShellActivity : Activity() {
     private var bridge: ShellBridge? = null
     private var nativeBridgeAttached = false
 
+    @Suppress("DEPRECATION")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -39,6 +40,7 @@ class ShellActivity : Activity() {
 
         bridge = ShellBridge(applicationContext)
         view.webViewClient = object : WebViewClient() {
+            @Deprecated("Deprecated in the Android WebView API")
             override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
                 setBridgeForUrl(url)
                 return false
@@ -119,7 +121,7 @@ class ShellActivity : Activity() {
         super.onDestroy()
     }
 
-    @Suppress("DEPRECATION")
+    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
     override fun onBackPressed() {
         val view = webView
         if (view == null) {
