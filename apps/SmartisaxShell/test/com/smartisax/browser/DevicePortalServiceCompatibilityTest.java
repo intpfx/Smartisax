@@ -86,7 +86,7 @@ public final class DevicePortalServiceCompatibilityTest {
     @Test
     public void manifestBootReceiverShellBridgeAndActivityLinkageStayExact() throws Exception {
         String manifest = repoText("apps/SmartisaxShell/AndroidManifest.xml");
-        String receiver = sourceText("PortalBootReceiver.java");
+        String receiver = sourceText("PortalBootReceiver.kt");
         String bridge = sourceText("ShellBridge.kt");
         String activity = sourceText("ShellActivity.java");
         assertTrue(manifest.contains("android:name=\".DevicePortalService\""));
@@ -1221,7 +1221,7 @@ public final class DevicePortalServiceCompatibilityTest {
             assertTrue(fieldName, Modifier.isPrivate(field.getModifiers()));
         }
         for (String caller : Arrays.asList(
-                "PortalBootReceiver.java", "ShellBridge.kt", "ShellActivity.java")) {
+                "PortalBootReceiver.kt", "ShellBridge.kt", "ShellActivity.java")) {
             String source = sourceText(caller);
             assertFalse(caller, source.contains("Companion"));
             assertFalse(caller, source.contains("INSTANCE"));

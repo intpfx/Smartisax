@@ -172,7 +172,7 @@ class DevicePortalServiceMigrationTest(unittest.TestCase):
         java = sorted(source_root.rglob("*.java"))
         kotlin = sorted(source_root.rglob("*.kt"))
         self.assertEqual(
-            (6, 2432, 27),
+            (5, 2406, 28),
             (
                 len(java),
                 sum(
@@ -188,7 +188,7 @@ class DevicePortalServiceMigrationTest(unittest.TestCase):
         self.assertEqual(EXPECTED_LEGACY + EXPECTED_SEAMS, names)
         self.assertEqual(53, len(set(names)))
         self.assertEqual(
-            "7556230aee5dd59949d0ce0c2ff7a461f164b79f0f5020d08cb1122ff6be5d07",
+            "e589a871801b5741c74bab462ec4ef59bfbbc724085ae969a268a1782305ec76",
             sha256(TEST),
         )
         for token in (
@@ -356,8 +356,8 @@ class DevicePortalServiceMigrationTest(unittest.TestCase):
             "the frozen DevicePortalService.kt payload is deliberately absent",
         )
         expected = {
-            SRC / "PortalBootReceiver.java":
-                "7cced1c5e53a1172a5cc4f833c8fb226401af959dd3faec432b99f8d666c91a7",
+            SRC / "PortalBootReceiver.kt":
+                "8a9952e5485e439317461540d610403389089d4fed4606e9e09885ed79f414d7",
             SRC / "ShellBridge.kt":
                 "b95a18ec3dcf9799bf3160bf1ed6c85c6a950e11ccad17db733415d19ad0cee1",
             SRC / "ShellActivity.java":

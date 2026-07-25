@@ -18,6 +18,7 @@ import java.lang.reflect.Modifier;
 import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
+import kotlin.Metadata;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -57,6 +58,17 @@ public final class PortalBootReceiverCompatibilityTest {
                         .map(PortalBootReceiverCompatibilityTest::methodSignature)
                         .sorted()
                         .collect(Collectors.toList()));
+    }
+
+    @Test
+    public void kotlinOwnerAddsMetadataWithoutCompanionOrInstance() {
+        Class<?> owner = PortalBootReceiver.class;
+        assertTrue(owner.isAnnotationPresent(Metadata.class));
+        assertFalse(Arrays.stream(owner.getDeclaredFields())
+                .anyMatch(field -> field.getName().equals("Companion")
+                        || field.getName().equals("INSTANCE")));
+        assertFalse(Arrays.stream(owner.getDeclaredMethods())
+                .anyMatch(method -> method.getName().startsWith("access$")));
     }
 
     @Test

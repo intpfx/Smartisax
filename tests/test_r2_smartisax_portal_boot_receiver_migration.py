@@ -21,6 +21,7 @@ ANDROID = "{http://schemas.android.com/apk/res/android}"
 
 EXPECTED_METHODS = [
     "outerJavaAbiStaysExact",
+    "kotlinOwnerAddsMetadataWithoutCompanionOrInstance",
     "nullContextOrIntentIsIgnored",
     "nullOrUnknownActionIsIgnoredWhenEnabled",
     "acceptedActionsAreIgnoredWhenAutoStartIsDisabled",
@@ -36,15 +37,15 @@ def sha256(path: pathlib.Path) -> str:
 
 
 class PortalBootReceiverMigrationTest(unittest.TestCase):
-    def test_java_owner_characterization_and_inventory_are_frozen(self) -> None:
-        self.assertTrue(JAVA_OWNER.is_file())
-        self.assertFalse(KOTLIN_OWNER.exists())
+    def test_kotlin_owner_payload_and_inventory_are_frozen(self) -> None:
+        self.assertFalse(JAVA_OWNER.exists())
+        self.assertTrue(KOTLIN_OWNER.is_file())
         self.assertEqual(
-            "7cced1c5e53a1172a5cc4f833c8fb226401af959dd3faec432b99f8d666c91a7",
-            sha256(JAVA_OWNER),
+            "8a9952e5485e439317461540d610403389089d4fed4606e9e09885ed79f414d7",
+            sha256(KOTLIN_OWNER),
         )
         self.assertEqual(
-            "f2ea655e8f76691cc96e2765ae58a17ed490fa05e02de2309187ca497989a6d9",
+            "7a930d31065d440fce81a1cd242854bb5b40362c43cce10f98cebb05eaa1d6be",
             sha256(TEST),
         )
         names = re.findall(r"@Test\s+public void\s+(\w+)\(", TEST.read_text("utf-8"))
@@ -53,7 +54,7 @@ class PortalBootReceiverMigrationTest(unittest.TestCase):
         java = sorted(source_root.rglob("*.java"))
         kotlin = sorted(source_root.rglob("*.kt"))
         self.assertEqual(
-            (6, 2432, 27),
+            (5, 2406, 28),
             (
                 len(java),
                 sum(len(path.read_text("utf-8").splitlines()) for path in java),
@@ -96,7 +97,7 @@ class PortalBootReceiverMigrationTest(unittest.TestCase):
         self.assertEqual("true", service.attrib.get(ANDROID + "enabled"))
         self.assertEqual("false", service.attrib.get(ANDROID + "exported"))
 
-    def test_dependencies_manifest_and_build_configuration_are_frozen(self) -> None:
+    def test_dependencies_build_and_kotlin_source_contract_are_frozen(self) -> None:
         expected = {
             SRC / "DevicePortalService.kt":
                 "df38046e5fe4a851187f70ea09b30cc53e6cb8dfbf8b353ffe17ef30cb93fac9",
@@ -109,12 +110,19 @@ class PortalBootReceiverMigrationTest(unittest.TestCase):
             {str(path.relative_to(ROOT)): digest for path, digest in expected.items()},
             {str(path.relative_to(ROOT)): sha256(path) for path in expected},
         )
-        source = JAVA_OWNER.read_text("utf-8")
-        self.assertIn("Intent.ACTION_BOOT_COMPLETED.equals(action)", source)
-        self.assertIn("Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)", source)
+        self.assertTrue(KOTLIN_OWNER.is_file())
+        source = KOTLIN_OWNER.read_text("utf-8")
+        self.assertIn("class PortalBootReceiver : BroadcastReceiver()", source)
+        self.assertIn("override fun onReceive(context: Context?, intent: Intent?)", source)
+        self.assertIn("action != Intent.ACTION_BOOT_COMPLETED", source)
+        self.assertIn("action != Intent.ACTION_MY_PACKAGE_REPLACED", source)
         self.assertIn("DevicePortalService.isAutoStartEnabled(context)", source)
-        self.assertIn("context.getApplicationContext()", source)
-        self.assertIn("catch (RuntimeException ignored)", source)
+        self.assertIn("DevicePortalService.requestStart(context.applicationContext, action)", source)
+        self.assertIn("catch (_: RuntimeException)", source)
+        self.assertNotIn("Companion", source)
+        self.assertNotIn("INSTANCE", source)
+        self.assertNotIn("Class.forName", source)
+        self.assertNotIn("getDeclaredMethod", source)
 
 
 if __name__ == "__main__":
