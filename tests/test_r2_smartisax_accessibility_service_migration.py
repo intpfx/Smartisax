@@ -109,14 +109,14 @@ class SmartisaxAccessibilityServiceMigrationTest(unittest.TestCase):
 
     def test_final_counts_and_repository_totals_are_exact(self):
         production = ROOT / "apps/SmartisaxShell/src"
-        self.assertEqual(1, len(list(production.rglob("*.java"))))
+        self.assertEqual(0, len(list(production.rglob("*.java"))))
         self.assertEqual(
-            217,
+            0,
             sum(len(path.read_text("utf-8").splitlines())
                 for path in production.rglob("*.java")),
         )
-        self.assertEqual(31, len(list(production.rglob("*.kt"))))
-        self.assertEqual(67, python_test_count())
+        self.assertEqual(32, len(list(production.rglob("*.kt"))))
+        self.assertEqual(68, python_test_count())
         files = list(
             (ROOT / "apps/SmartisaxShell/build/test-results/testDebugUnitTest")
             .glob("TEST-*.xml")

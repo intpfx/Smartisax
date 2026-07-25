@@ -88,14 +88,14 @@ public final class DevicePortalServiceCompatibilityTest {
         String manifest = repoText("apps/SmartisaxShell/AndroidManifest.xml");
         String receiver = sourceText("PortalBootReceiver.kt");
         String bridge = sourceText("ShellBridge.kt");
-        String activity = sourceText("ShellActivity.java");
+        String activity = sourceText("ShellActivity.kt");
         assertTrue(manifest.contains("android:name=\".DevicePortalService\""));
         assertTrue(manifest.contains("android:exported=\"false\""));
         assertTrue(receiver.contains("DevicePortalService.isAutoStartEnabled(context)"));
         assertTrue(receiver.contains("DevicePortalService.requestStart("));
         assertTrue(bridge.contains("DevicePortalService.snapshot()"));
         assertTrue(bridge.contains("DevicePortalService.setAutoStartEnabled("));
-        assertTrue(activity.contains("bridge = new ShellBridge(getApplicationContext())"));
+        assertTrue(activity.contains("bridge = ShellBridge(applicationContext)"));
         assertFalse(activity.contains("new PortalServer"));
         assertRepositoryBoundaryValidation();
     }
@@ -1221,7 +1221,7 @@ public final class DevicePortalServiceCompatibilityTest {
             assertTrue(fieldName, Modifier.isPrivate(field.getModifiers()));
         }
         for (String caller : Arrays.asList(
-                "PortalBootReceiver.kt", "ShellBridge.kt", "ShellActivity.java")) {
+                "PortalBootReceiver.kt", "ShellBridge.kt", "ShellActivity.kt")) {
             String source = sourceText(caller);
             assertFalse(caller, source.contains("Companion"));
             assertFalse(caller, source.contains("INSTANCE"));

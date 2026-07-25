@@ -18,8 +18,6 @@ COMPAT = (
 )
 BASELINE = ROOT / "apps/SmartisaxShell/lint-baseline.xml"
 FROZEN = {
-    SRC / "ShellActivity.java":
-        "9086655f3031c25647d64aee55540c96c8d0f225ad6610c3c2665cfb5585c478",
     SRC / "DevicePortalService.kt":
         "df38046e5fe4a851187f70ea09b30cc53e6cb8dfbf8b353ffe17ef30cb93fac9",
     SRC / "SmartisaxInputController.kt":
@@ -128,13 +126,13 @@ class SmartisaxTouchMarkerMigrationTest(unittest.TestCase):
         else:
             self.assertFalse(TARGET_JAVA.exists())
             self.assertTrue(TARGET_KOTLIN.is_file())
-            self.assertEqual((1, 217, 31), (
+            self.assertEqual((0, 0, 32), (
                 len(java_files), java_lines, len(kotlin_files)
             ))
 
     def test_behavior_and_caller_contracts(self) -> None:
         callers = {
-            "ShellActivity.java": [
+            "ShellActivity.kt": [
                 "SmartisaxTouchMarker.attach(root)",
                 "SmartisaxTouchMarker.detach()",
             ],
@@ -303,9 +301,13 @@ class SmartisaxTouchMarkerMigrationTest(unittest.TestCase):
         }
         integration_shared = {
             "apps/SmartisaxShell/test/com/smartisax/browser/SmartisaxWebRtcRuntimeCompatibilityTest.java",
+            "apps/SmartisaxShell/test/com/smartisax/browser/DevicePortalServiceCompatibilityTest.java",
+            "apps/SmartisaxShell/src/com/smartisax/browser/ShellActivity.java",
+            "apps/SmartisaxShell/src/com/smartisax/browser/ShellActivity.kt",
             "tests/test_r2_smartisax_accessibility_service_migration.py",
             "tests/test_r2_smartisax_agent_providers_migration.py",
             "tests/test_r2_smartisax_agent_runtime_migration.py",
+            "tests/test_r2_smartisax_shell_activity_migration.py",
             "tests/test_r2_smartisax_device_portal_service_migration.py",
             "tests/test_r2_smartisax_input_controller_migration.py",
             "tests/test_r2_smartisax_kotlin_migration_baseline.py",

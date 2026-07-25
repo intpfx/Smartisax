@@ -172,7 +172,7 @@ class DevicePortalServiceMigrationTest(unittest.TestCase):
         java = sorted(source_root.rglob("*.java"))
         kotlin = sorted(source_root.rglob("*.kt"))
         self.assertEqual(
-            (1, 217, 31),
+            (0, 0, 32),
             (
                 len(java),
                 sum(
@@ -188,7 +188,7 @@ class DevicePortalServiceMigrationTest(unittest.TestCase):
         self.assertEqual(EXPECTED_LEGACY + EXPECTED_SEAMS, names)
         self.assertEqual(53, len(set(names)))
         self.assertEqual(
-            "e589a871801b5741c74bab462ec4ef59bfbbc724085ae969a268a1782305ec76",
+            "04171b0ef406ec570a8ad03af4c7332d1dd5c0843ffd59d5245af5c67c00c04f",
             sha256(TEST),
         )
         for token in (
@@ -360,8 +360,6 @@ class DevicePortalServiceMigrationTest(unittest.TestCase):
                 "8a9952e5485e439317461540d610403389089d4fed4606e9e09885ed79f414d7",
             SRC / "ShellBridge.kt":
                 "b95a18ec3dcf9799bf3160bf1ed6c85c6a950e11ccad17db733415d19ad0cee1",
-            SRC / "ShellActivity.java":
-                "9086655f3031c25647d64aee55540c96c8d0f225ad6610c3c2665cfb5585c478",
             SRC / "SmartisaxWebRtcRuntime.kt":
                 "ec5c994fd6077ba40df00ebb7fc7bdc249f729c9bef727a9244eca0722549d92",
             SRC / "SmartisaxProjectionCapture.kt":
@@ -490,6 +488,18 @@ class DevicePortalServiceMigrationTest(unittest.TestCase):
                 0,
                 4,
             ): "integrated",
+            (
+                "3b4f5b98e814ecb8391ec9944574274abfb5282ba0f15283fa35e45c5e716269",
+                "7a1deaebe311bbb53a037c1da34fa48bee23a2021c8a438eecbb3046bfa5e6d1",
+                0,
+                4,
+            ): "shell_activity_kotlin",
+            (
+                "3b4f5b98e814ecb8391ec9944574274abfb5282ba0f15283fa35e45c5e716269",
+                "e687d4b6e9cc62f144d0b5f548317243d8789dacdd08b8162f5491f3f01f57d7",
+                0,
+                4,
+            ): "shell_activity_kotlin_lifecycle_guard",
         }
         self.assertIn(stage, stages, f"mixed or unknown lint/tool stage: {stage}")
         self.assertEqual(

@@ -327,15 +327,15 @@ class SmartisaxAgentRuntimeMigrationTest(unittest.TestCase):
         self.assertIn("val type = Class.forName(owner)", source)
         self.assertIn('"systemStateJson"', source)
         self.assertIn('"handle"', source)
-        self.assertEqual(1, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.java"))))
+        self.assertEqual(0, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.java"))))
         self.assertEqual(
-            217,
+            0,
             sum(
                 len(path.read_text("utf-8").splitlines())
                 for path in (ROOT / "apps/SmartisaxShell/src").rglob("*.java")
             ),
         )
-        self.assertEqual(31, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.kt"))))
+        self.assertEqual(32, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.kt"))))
 
         runtime_flags, runtime = class_flags("com.smartisax.browser.SmartisaxAgentRuntime")
         self.assertIn("ACC_PUBLIC", runtime_flags)

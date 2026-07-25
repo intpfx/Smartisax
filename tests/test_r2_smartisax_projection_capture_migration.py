@@ -62,15 +62,15 @@ class SmartisaxProjectionCaptureMigrationTest(unittest.TestCase):
     def test_legacy_owner_counts_and_frozen_hashes_match_reviewed_base(self):
         self.assertFalse(TARGET_JAVA.exists())
         self.assertTrue(TARGET_KOTLIN.is_file())
-        self.assertEqual(1, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.java"))))
+        self.assertEqual(0, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.java"))))
         self.assertEqual(
-            217,
+            0,
             sum(
                 len(path.read_text("utf-8").splitlines())
                 for path in (ROOT / "apps/SmartisaxShell/src").rglob("*.java")
             ),
         )
-        self.assertEqual(31, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.kt"))))
+        self.assertEqual(32, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.kt"))))
         for path, expected in FROZEN.items():
             self.assertEqual(expected, hashlib.sha256(path.read_bytes()).hexdigest(), path)
 

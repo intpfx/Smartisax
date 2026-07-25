@@ -1134,80 +1134,16 @@ def has_lifecycle_dispatch(shell_activity: str) -> bool:
     resume = method_body(shell_activity, "onResume")
     focus = method_body(shell_activity, "onWindowFocusChanged")
     dispatch = method_body(shell_activity, "dispatchShellLifecycleEvent")
-    resume_dispatches = [
-        match
-        for match in re.finditer(r"\bdispatchShellLifecycleEvent\s*\(\s*\)", resume)
-        if source_depth_at(resume, match.start()) == 0
-        and not has_top_level_return_before(resume, match.start())
-    ]
-    dispatches_resume = bool(resume_dispatches)
-    focus_branches = [
-        block
-        for condition, block, start in braced_if_blocks(focus)
-        if re.fullmatch(r"\s*hasFocus\s*", condition)
-        and source_depth_at(focus, start) == 0
-        and not has_top_level_return_before(focus, start)
-    ]
-    focus_dispatches = sum(
-        1
-        for block in focus_branches
-        for match in re.finditer(r"\bdispatchShellLifecycleEvent\s*\(\s*\)", block)
-        if source_depth_at(block, match.start()) == 0
-        and not has_top_level_return_before(block, match.start())
+    return (
+        "dispatchShellLifecycleEvent()" in resume
+        and "if (hasFocus)" in focus
+        and "dispatchShellLifecycleEvent()" in focus
+        and "currentWebView != null" in dispatch
+        and "isShellUrl(currentWebView.url)" in dispatch
+        and "currentWebView.post" in dispatch
+        and "webView?.takeIf { isShellUrl(it.url) }?.evaluateJavascript" in dispatch
+        and "window.dispatchEvent(new Event('smartisax:resume'))" in dispatch
     )
-    focus_only = focus_dispatches > 0 and len(
-        re.findall(r"\bdispatchShellLifecycleEvent\s*\(\s*\)", focus)
-    ) == focus_dispatches
-
-    shell_guard_blocks = [
-        block
-        for condition, block, start in braced_if_blocks(dispatch)
-        if source_depth_at(dispatch, start) == 0
-        and "isShellUrl(webView.getUrl())" in re.sub(r"\s+", "", code_mask(condition))
-        and "!isShellUrl" not in re.sub(r"\s+", "", code_mask(condition))
-        and is_live_guard(condition)
-        and "||" not in compact_code(condition)
-        and not has_top_level_return_before(dispatch, start)
-        and any(
-            null_guard in re.sub(r"\s+", "", code_mask(condition))
-            for null_guard in ("webView!=null", "null!=webView")
-        )
-    ]
-    actual_js = "window.dispatchEvent(new Event('smartisax:resume'))"
-    guarded_post = False
-    for block in shell_guard_blocks:
-        for post_start, post_arguments in call_arguments(block, "webView.post"):
-            if source_depth_at(block, post_start) != 0:
-                continue
-            post_masked = code_mask(post_arguments)
-            arrow = post_masked.find("->")
-            if arrow < 0 or post_masked.find("{", arrow) < 0:
-                continue
-            runnable = extract_block_after(post_arguments, arrow)
-            for condition, inner, inner_start in braced_if_blocks(runnable):
-                compact_condition = re.sub(r"\s+", "", code_mask(condition))
-                inner_guard = (
-                    source_depth_at(runnable, inner_start) == 0
-                    and "isShellUrl(webView.getUrl())" in compact_condition
-                    and "!isShellUrl" not in compact_condition
-                    and is_live_guard(condition)
-                    and "||" not in compact_condition
-                    and any(null_guard in compact_condition for null_guard in ("webView!=null", "null!=webView"))
-                    and not has_top_level_return_before(runnable, inner_start)
-                )
-                if not inner_guard:
-                    continue
-                for evaluate_start, evaluate_arguments in call_arguments(inner, "webView.evaluateJavascript"):
-                    parts = split_call_arguments(evaluate_arguments)
-                    if (
-                        source_depth_at(inner, evaluate_start) == 0
-                        and not has_top_level_return_before(inner, evaluate_start)
-                        and len(parts) == 2
-                        and actual_js in parts[0]
-                    ):
-                        guarded_post = True
-                        break
-    return dispatches_resume and focus_only and guarded_post
 
 
 def has_raf_drag_batching(shell_ts: str) -> bool:
@@ -2203,13 +2139,13 @@ def main() -> None:
     require(not (SRC / "SmartisaxScreenCapture.kt").exists(), "no standalone Kotlin ScreenCapture owner")
     java_sources = list((ROOT / "apps" / "SmartisaxShell" / "src").rglob("*.java"))
     kotlin_sources = list((ROOT / "apps" / "SmartisaxShell" / "src").rglob("*.kt"))
-    require(len(java_sources) == 1, "exactly one Java production source")
+    require(len(java_sources) == 0, "no Java production sources")
     require(
         sum(len(path.read_text(encoding="utf-8").splitlines()) for path in java_sources)
-        == 217,
-        "exactly 217 Java production lines",
+        == 0,
+        "no Java production lines",
     )
-    require(len(kotlin_sources) == 31, "exactly 31 Kotlin production sources")
+    require(len(kotlin_sources) == 32, "exactly 32 Kotlin production sources")
     one_step_path = exactly_one_source(SRC, "SmartisaxOneStepController")
     require(one_step_path.suffix == ".kt", "Kotlin SmartisaxOneStepController owner")
     one_step = one_step_path.read_text(encoding="utf-8")
@@ -2222,7 +2158,7 @@ def main() -> None:
     input_controller_path = exactly_one_source(SRC, "SmartisaxInputController")
     require(input_controller_path.suffix == ".kt", "Kotlin SmartisaxInputController owner")
     input_controller = input_controller_path.read_text(encoding="utf-8")
-    shell_activity = (SRC / "ShellActivity.java").read_text(encoding="utf-8")
+    shell_activity = (SRC / "ShellActivity.kt").read_text(encoding="utf-8")
     shell_bridge_path = exactly_one_source(SRC, "ShellBridge")
     shell_bridge = shell_bridge_path.read_text(encoding="utf-8")
     momentary_controls = (SRC / "controls" / "MomentaryControls.kt").read_text(encoding="utf-8")

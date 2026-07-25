@@ -56,9 +56,9 @@ class SmartisaxKotlinMigrationBaselineTest(unittest.TestCase):
             "package": "com.smartisax.browser", "version_name": "0.7.19",
             "version_code": 70, "min_sdk": 30, "target_sdk": 30,
         })
-        self.assertEqual(baseline["java"]["file_count"], 1)
-        self.assertEqual(baseline["java"]["line_count"], 217)
-        self.assertEqual(baseline["kotlin"]["file_count"], 31)
+        self.assertEqual(baseline["java"]["file_count"], 0)
+        self.assertEqual(baseline["java"]["line_count"], 0)
+        self.assertEqual(baseline["kotlin"]["file_count"], 32)
         bridge = shell_bridge_source(ROOT / "apps/SmartisaxShell/src/com/smartisax/browser")
         self.assertEqual(bridge.name, "ShellBridge.kt")
         self.assertFalse(bridge.with_suffix(".java").exists())
@@ -130,7 +130,7 @@ class SmartisaxKotlinMigrationBaselineTest(unittest.TestCase):
         self.assertTrue(legacy.encode("utf-8").startswith(base_provider))
         self.assertEqual(text.count("internal class SmartisaxAgentRuntime private constructor("), 1)
         self.assertFalse((source / "SmartisaxAgentRuntime.java").exists())
-        self.assertEqual(len(list(source.glob("*.java"))), 1)
+        self.assertEqual(len(list(source.glob("*.java"))), 0)
 
     def test_agent_config_and_providers_offline_guard_tracks_co_location(self):
         source = ROOT / "apps/SmartisaxShell/src/com/smartisax/browser"
@@ -144,7 +144,7 @@ class SmartisaxKotlinMigrationBaselineTest(unittest.TestCase):
         self.assertEqual(text.count("internal class SmartisaxAgentConfig"), 1)
         self.assertEqual(text.count("private class SmartisaxAgentProviders"), 1)
         self.assertEqual(text.count("internal class SmartisaxAgentRuntime"), 1)
-        self.assertEqual(len(list(source.glob("*.java"))), 1)
+        self.assertEqual(len(list(source.glob("*.java"))), 0)
         offline = (ROOT / "tools/r2-agent0-offline-tests.py").read_text("utf-8")
         self.assertIn('SRC / "SmartisaxAgentProvider.kt"', offline)
         self.assertIn('not (SRC / "SmartisaxAgentConfig.kt").exists()', offline)

@@ -8,9 +8,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "apps/SmartisaxShell/src/com/smartisax/browser"
 CONTROLS = SOURCE / "controls/MomentaryControls.kt"
 QUICK = SOURCE / "controls/QuickControlsController.kt"
-FROZEN = {
-    "ShellActivity.java": "9086655f3031c25647d64aee55540c96c8d0f225ad6610c3c2665cfb5585c478",
-}
+FROZEN = {}
 
 
 class SmartisaxMomentaryBridgeMigrationTest(unittest.TestCase):
@@ -85,9 +83,9 @@ class SmartisaxMomentaryBridgeMigrationTest(unittest.TestCase):
             self.assertIn(expected, bridge)
         self.assertEqual(1, bridge.count("private val context = context.applicationContext"))
         self.assertIn("internal object SmartisaxAgentConfigFacade", config)
-        self.assertEqual(1, len(list(SOURCE.rglob("*.java"))))
-        self.assertEqual(31, len(list(SOURCE.rglob("*.kt"))))
-        self.assertEqual(217, sum(len(p.read_text("utf-8").splitlines()) for p in SOURCE.rglob("*.java")))
+        self.assertEqual(0, len(list(SOURCE.rglob("*.java"))))
+        self.assertEqual(32, len(list(SOURCE.rglob("*.kt"))))
+        self.assertEqual(0, sum(len(p.read_text("utf-8").splitlines()) for p in SOURCE.rglob("*.java")))
 
     def test_portal_agent_and_heading_source_order_is_frozen(self):
         bridge = (SOURCE / "ShellBridge.kt").read_text("utf-8")

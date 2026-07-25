@@ -16,7 +16,7 @@ def shell_bridge_source(source):
 
 
 SHELL_BRIDGE = shell_bridge_source(SOURCE)
-SHELL_ACTIVITY = SOURCE / "ShellActivity.java"
+SHELL_ACTIVITY = SOURCE / "ShellActivity.kt"
 THEME_HEADING_CONTRACT = SOURCE / "controls/ThemeHeadingContract.kt"
 THEME_CONTROLLER = SOURCE / "controls/ThemeController.kt"
 HEADING_CONTROLLER = SOURCE / "controls/HeadingController.kt"
@@ -116,8 +116,8 @@ class SmartisaxThemeHeadingMigrationTest(unittest.TestCase):
             "shortestHeadingDelta(",
         ):
             self.assertNotIn(removed, bridge)
-        self.assertEqual(1, len(list(SOURCE.rglob("*.java"))))
-        self.assertEqual(31, len(list(SOURCE.rglob("*.kt"))))
+        self.assertEqual(0, len(list(SOURCE.rglob("*.java"))))
+        self.assertEqual(32, len(list(SOURCE.rglob("*.kt"))))
         self.assertLess(bridge.index("fun getHeadingStatus()"), bridge.index("headingController.start()"))
         self.assertLess(bridge.index("headingController.start()"),
                         bridge.index("ShellJsonAdapter.heading(headingController.status())"))
@@ -131,15 +131,6 @@ class SmartisaxThemeHeadingMigrationTest(unittest.TestCase):
         ):
             assert_entire_method_uses_lock(self, controller, signature)
 
-        base_activity = subprocess.run(
-            [
-                "git",
-                "show",
-                "c5046bc:apps/SmartisaxShell/src/com/smartisax/browser/ShellActivity.java",
-            ],
-            cwd=ROOT,
-            check=True,
-            text=True,
-            stdout=subprocess.PIPE,
-        ).stdout
-        self.assertEqual(base_activity, activity)
+        self.assertFalse((SOURCE / "ShellActivity.java").exists())
+        self.assertIn("bridge?.startHeadingProvider()", activity)
+        self.assertIn("bridge?.stopHeadingProvider()", activity)
