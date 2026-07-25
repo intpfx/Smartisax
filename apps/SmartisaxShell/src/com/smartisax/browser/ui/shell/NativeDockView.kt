@@ -95,10 +95,10 @@ internal class NativeDockView(context: Context) : LinearLayout(context) {
             state = NativeDockSheetState.HALF_EXPANDED.toMaterialState()
         }
         searchHeader.setOnClickListener {
-            behavior.state = NativeDockSheetReducer.reduce(
-                behavior.toNativeDockSheetState(),
+            applySheetEvent(
+                behavior,
                 NativeDockSheetEvent.SEARCH_HEADER_REQUESTED,
-            ).toMaterialState()
+            )
         }
         bindDragHandleAccessibility(behavior)
         return behavior
@@ -139,18 +139,15 @@ internal class NativeDockView(context: Context) : LinearLayout(context) {
                     args: android.os.Bundle?,
                 ): Boolean = when (action) {
                     R.id.native_dock_action_collapse -> {
-                        behavior.state = BottomSheetBehavior.STATE_COLLAPSED
-                        updateDragHandleStateDescription(behavior.state)
+                        applySheetEvent(behavior, NativeDockSheetEvent.COLLAPSE_REQUESTED)
                         true
                     }
                     R.id.native_dock_action_half_expand -> {
-                        behavior.state = BottomSheetBehavior.STATE_HALF_EXPANDED
-                        updateDragHandleStateDescription(behavior.state)
+                        applySheetEvent(behavior, NativeDockSheetEvent.HALF_EXPAND_REQUESTED)
                         true
                     }
                     R.id.native_dock_action_expand -> {
-                        behavior.state = BottomSheetBehavior.STATE_EXPANDED
-                        updateDragHandleStateDescription(behavior.state)
+                        applySheetEvent(behavior, NativeDockSheetEvent.EXPAND_REQUESTED)
                         true
                     }
                     else -> super.performAccessibilityAction(host, action, args)
@@ -166,6 +163,17 @@ internal class NativeDockView(context: Context) : LinearLayout(context) {
                 override fun onSlide(bottomSheet: View, slideOffset: Float) = Unit
             },
         )
+        updateDragHandleStateDescription(behavior.state)
+    }
+
+    private fun applySheetEvent(
+        behavior: BottomSheetBehavior<NativeDockView>,
+        event: NativeDockSheetEvent,
+    ) {
+        behavior.state = NativeDockSheetReducer.reduce(
+            behavior.toNativeDockSheetState(),
+            event,
+        ).toMaterialState()
         updateDragHandleStateDescription(behavior.state)
     }
 

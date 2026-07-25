@@ -32,4 +32,29 @@ class NativeDockSheetStateTest {
             ),
         )
     }
+
+    @Test
+    fun explicitSheetRequestsResolveToTheirRequestedStableState() {
+        assertEquals(
+            NativeDockSheetState.COLLAPSED,
+            NativeDockSheetReducer.reduce(
+                NativeDockSheetState.EXPANDED,
+                NativeDockSheetEvent.COLLAPSE_REQUESTED,
+            ),
+        )
+        assertEquals(
+            NativeDockSheetState.HALF_EXPANDED,
+            NativeDockSheetReducer.reduce(
+                NativeDockSheetState.COLLAPSED,
+                NativeDockSheetEvent.HALF_EXPAND_REQUESTED,
+            ),
+        )
+        assertEquals(
+            NativeDockSheetState.EXPANDED,
+            NativeDockSheetReducer.reduce(
+                NativeDockSheetState.HALF_EXPANDED,
+                NativeDockSheetEvent.EXPAND_REQUESTED,
+            ),
+        )
+    }
 }

@@ -8,6 +8,9 @@ internal enum class NativeDockSheetState {
 
 internal enum class NativeDockSheetEvent {
     SEARCH_HEADER_REQUESTED,
+    COLLAPSE_REQUESTED,
+    HALF_EXPAND_REQUESTED,
+    EXPAND_REQUESTED,
 }
 
 internal object NativeDockSheetReducer {
@@ -21,5 +24,8 @@ internal object NativeDockSheetReducer {
             NativeDockSheetState.EXPANDED,
             -> current
         }
+        NativeDockSheetEvent.COLLAPSE_REQUESTED -> NativeDockSheetState.COLLAPSED
+        NativeDockSheetEvent.HALF_EXPAND_REQUESTED -> NativeDockSheetState.HALF_EXPANDED
+        NativeDockSheetEvent.EXPAND_REQUESTED -> NativeDockSheetState.EXPANDED
     }
 }
