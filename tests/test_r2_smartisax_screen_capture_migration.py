@@ -39,7 +39,7 @@ class SmartisaxScreenCaptureMigrationTest(unittest.TestCase):
             sum(len(path.read_text("utf-8").splitlines())
                 for path in (ROOT / "apps/SmartisaxShell/src").rglob("*.java")),
         )
-        self.assertEqual(32, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.kt"))))
+        self.assertEqual(34, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.kt"))))
         for path, expected in FROZEN.items():
             self.assertEqual(expected, sha256(path), path)
 

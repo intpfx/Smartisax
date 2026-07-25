@@ -172,7 +172,7 @@ class DevicePortalServiceMigrationTest(unittest.TestCase):
         java = sorted(source_root.rglob("*.java"))
         kotlin = sorted(source_root.rglob("*.kt"))
         self.assertEqual(
-            (0, 0, 32),
+            (0, 0, 34),
             (
                 len(java),
                 sum(
@@ -500,6 +500,12 @@ class DevicePortalServiceMigrationTest(unittest.TestCase):
                 0,
                 4,
             ): "shell_activity_kotlin_lifecycle_guard",
+            (
+                "3b4f5b98e814ecb8391ec9944574274abfb5282ba0f15283fa35e45c5e716269",
+                "4a60b9b6bd55808280593589503a0ebae05bb09bb3f96aeb6c82f7ea41f14aed",
+                0,
+                4,
+            ): "native_dock_source_baseline",
         }
         self.assertIn(stage, stages, f"mixed or unknown lint/tool stage: {stage}")
         self.assertEqual(

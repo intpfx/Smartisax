@@ -126,7 +126,7 @@ class SmartisaxTouchMarkerMigrationTest(unittest.TestCase):
         else:
             self.assertFalse(TARGET_JAVA.exists())
             self.assertTrue(TARGET_KOTLIN.is_file())
-            self.assertEqual((0, 0, 32), (
+            self.assertEqual((0, 0, 34), (
                 len(java_files), java_lines, len(kotlin_files)
             ))
 
@@ -302,6 +302,7 @@ class SmartisaxTouchMarkerMigrationTest(unittest.TestCase):
         integration_shared = {
             "apps/SmartisaxShell/test/com/smartisax/browser/SmartisaxWebRtcRuntimeCompatibilityTest.java",
             "apps/SmartisaxShell/test/com/smartisax/browser/DevicePortalServiceCompatibilityTest.java",
+            "apps/SmartisaxShell/res/values/strings.xml",
             "apps/SmartisaxShell/src/com/smartisax/browser/ShellActivity.java",
             "apps/SmartisaxShell/src/com/smartisax/browser/ShellActivity.kt",
             "tests/test_r2_smartisax_accessibility_service_migration.py",

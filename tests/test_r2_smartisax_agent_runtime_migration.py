@@ -335,7 +335,7 @@ class SmartisaxAgentRuntimeMigrationTest(unittest.TestCase):
                 for path in (ROOT / "apps/SmartisaxShell/src").rglob("*.java")
             ),
         )
-        self.assertEqual(32, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.kt"))))
+        self.assertEqual(34, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.kt"))))
 
         runtime_flags, runtime = class_flags("com.smartisax.browser.SmartisaxAgentRuntime")
         self.assertIn("ACC_PUBLIC", runtime_flags)

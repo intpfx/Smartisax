@@ -1,11 +1,11 @@
 package com.smartisax.browser
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
-import android.os.Build
 import android.os.Bundle
 import android.view.ViewGroup
 import android.webkit.GeolocationPermissions
@@ -15,6 +15,9 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import androidx.coordinatorlayout.widget.CoordinatorLayout
+import com.smartisax.browser.ui.shell.NativeDockDiagnostic
+import com.smartisax.browser.ui.shell.NativeDockView
 
 class ShellActivity : Activity() {
     private var homeUrl = "file:///android_asset/shell/index.html"
@@ -22,6 +25,7 @@ class ShellActivity : Activity() {
     private var bridge: ShellBridge? = null
     private var nativeBridgeAttached = false
 
+    @SuppressLint("SetJavaScriptEnabled")
     @Suppress("DEPRECATION")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -69,13 +73,32 @@ class ShellActivity : Activity() {
         }
 
         val root = FrameLayout(this)
-        root.addView(
-            view,
-            FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT,
-            ),
-        )
+        if (NativeDockDiagnostic.isEnabled(applicationInfo, intent)) {
+            val content = CoordinatorLayout(this)
+            root.addView(
+                content,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                ),
+            )
+            content.addView(
+                view,
+                CoordinatorLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                ),
+            )
+            NativeDockView(this).attachTo(content)
+        } else {
+            root.addView(
+                view,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                ),
+            )
+        }
         SmartisaxTouchMarker.attach(root)
 
         setContentView(root)
@@ -182,7 +205,6 @@ class ShellActivity : Activity() {
     }
 
     private fun ensureLocationPermission() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
             return
         }
