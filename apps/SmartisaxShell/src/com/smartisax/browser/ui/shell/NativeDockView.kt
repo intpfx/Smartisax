@@ -162,6 +162,11 @@ internal class NativeDockView(context: Context) : LinearLayout(context) {
             wirelessAdbStale = state.wirelessAdbStale,
             wirelessAdbActionSucceeded = state.wirelessAdbActionSucceeded,
             wirelessAdbError = state.wirelessAdbError,
+            portal = state.portal,
+            portalBusy = state.portalBusy,
+            portalStale = state.portalStale,
+            portalActionSucceeded = state.portalActionSucceeded,
+            portalError = state.portalError,
             palette = palette,
         )
         val behavior = attachedBehavior ?: return

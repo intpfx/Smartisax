@@ -56,6 +56,28 @@ class ShellBridgeLegacyBehaviorTest {
         ), gateway.portalEvents)
     }
 
+    @Test fun nativeDockPortalGatewayKeepsTheLegacyActionOrderWithoutProjectingPairingSecrets() {
+        val gateway = FakeLegacyGateway()
+        val portal = ShellBridge(context, gateway).nativeDockPortalGateway()
+
+        assertEquals("http://192.0.2.2:37601/", portal.status().url)
+        assertEquals("start_requested", portal.start().action)
+        assertEquals("stop_requested", portal.stop().action)
+        assertEquals("autostart_enabled", portal.setAutoStartEnabled(true).action)
+        assertEquals("autostart_disabled", portal.setAutoStartEnabled(false).action)
+        assertEquals(listOf("shell_enable", "shell_autostart_enable"), gateway.startReasons)
+        assertEquals(1, gateway.stopCalls)
+        assertEquals(listOf(true, false), gateway.autoStartWrites)
+        assertEquals(listOf(500L, 200L, 500L), gateway.sleeps)
+        assertEquals(listOf(
+            "snapshot", "autoStartRead",
+            "start:shell_enable", "sleep:500", "snapshot", "autoStartRead",
+            "stop", "sleep:200", "snapshot", "autoStartRead",
+            "autoStartWrite:true", "start:shell_autostart_enable", "sleep:500", "snapshot", "autoStartRead",
+            "autoStartWrite:false", "snapshot", "autoStartRead",
+        ), gateway.portalEvents)
+    }
+
     @Test fun AndroidGatewayUsesActionStopAndRestoresInterruptedSleep() {
         val gateway = AndroidLegacyBridgeGateway(context)
         gateway.requestPortalStop()

@@ -116,7 +116,7 @@ class SmartisaxAccessibilityServiceMigrationTest(unittest.TestCase):
                 for path in production.rglob("*.java")),
         )
         self.assertEqual(39, len(list(production.rglob("*.kt"))))
-        self.assertEqual(70, python_test_count())
+        self.assertEqual(71, python_test_count())
         files = list(
             (ROOT / "apps/SmartisaxShell/build/test-results/testDebugUnitTest")
             .glob("TEST-*.xml")

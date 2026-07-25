@@ -3,6 +3,7 @@ package com.smartisax.browser.ui.shell
 import com.smartisax.browser.controls.BrightnessState
 import com.smartisax.browser.controls.ControlAction
 import com.smartisax.browser.controls.LanguageState
+import com.smartisax.browser.controls.PortalState
 import com.smartisax.browser.controls.QuickControlsState
 import com.smartisax.browser.controls.QuickToggleState
 import com.smartisax.browser.controls.ThemeState
@@ -320,6 +321,55 @@ class ShellViewModelTest {
         assertEquals(enabled, viewModel.uiState.value.wirelessAdb)
     }
 
+    @Test
+    fun portalActionsPublishTypedSnapshotsInTheirExistingSerializedOrder() = runTest {
+        val stopped = portalState(running = false, autoStartEnabled = false)
+        val running = portalState(running = true, autoStartEnabled = true, action = "autostart_enabled")
+        val gateway = FakePortalGateway(status = stopped, start = running, autoStart = running)
+        val viewModel = ShellViewModel(
+            quickControls = FakeQuickControlsGateway(),
+            portal = gateway,
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+        )
+
+        viewModel.dispatch(DockIntent.RefreshPortal)
+        viewModel.dispatch(DockIntent.SetPortalEnabled(true))
+        viewModel.dispatch(DockIntent.SetPortalAutoStartEnabled(true))
+        advanceUntilIdle()
+
+        assertEquals(running, viewModel.uiState.value.portal)
+        assertEquals(listOf("status", "start", "auto:true"), gateway.calls)
+        assertEquals(null, viewModel.uiState.value.portalBusy)
+        assertEquals(true, viewModel.uiState.value.portalActionSucceeded)
+    }
+
+    @Test
+    fun failedPortalRefreshRetainsTheLastSuccessfulTypedStateAndKeepsDiagnosticsOutOfUiStateText() = runTest {
+        val successful = portalState(running = true, autoStartEnabled = false)
+        val gateway = FakePortalGateway(status = successful)
+        val viewModel = ShellViewModel(
+            quickControls = FakeQuickControlsGateway(),
+            portal = gateway,
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+        )
+
+        viewModel.dispatch(DockIntent.RefreshPortal)
+        advanceUntilIdle()
+        gateway.statusResult = PortalState(
+            ok = false,
+            running = false,
+            autoStartEnabled = false,
+            url = "",
+            error = "pairing code 123456 and service detail",
+        )
+        viewModel.dispatch(DockIntent.RefreshPortal)
+        advanceUntilIdle()
+
+        assertEquals(successful, viewModel.uiState.value.portal)
+        assertTrue(viewModel.uiState.value.portalStale)
+        assertTrue(viewModel.uiState.value.portalError.isNotEmpty())
+    }
+
     private class FakeQuickControlsGateway(
         private val status: QuickControlsState = quickControlsState(""),
         private val toggleResult: QuickControlsState = quickControlsState(""),
@@ -401,6 +451,22 @@ class ShellViewModelTest {
         override fun openSystemLanguageSettings(): LanguageState = openResult.also { calls += "open" }
     }
 
+    private class FakePortalGateway(
+        private val status: PortalState,
+        private val start: PortalState = status,
+        private val stop: PortalState = status,
+        private val autoStart: PortalState = status,
+    ) : DockPortalGateway {
+        val calls = mutableListOf<String>()
+        var statusResult = status
+
+        override fun status(): PortalState = statusResult.also { calls += "status" }
+        override fun start(): PortalState = start.also { calls += "start" }
+        override fun stop(): PortalState = stop.also { calls += "stop" }
+        override fun setAutoStartEnabled(enabled: Boolean): PortalState =
+            autoStart.also { calls += "auto:$enabled" }
+    }
+
     private companion object {
         fun wirelessAdbState(enabled: Boolean): WirelessAdbState = WirelessAdbState(
             ok = true,
@@ -412,6 +478,18 @@ class ShellViewModelTest {
             rawPort = if (enabled) "5555" else "",
             statusExit = 0,
             log = "",
+        )
+
+        fun portalState(
+            running: Boolean,
+            autoStartEnabled: Boolean,
+            action: String = "",
+        ): PortalState = PortalState(
+            ok = true,
+            running = running,
+            autoStartEnabled = autoStartEnabled,
+            url = if (running) "http://192.0.2.2:37601/" else "",
+            action = action,
         )
 
         fun quickControlsState(actionKey: String): QuickControlsState = QuickControlsState(

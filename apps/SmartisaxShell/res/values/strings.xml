@@ -42,6 +42,14 @@
     <string name="native_dock_language_state_loading">正在准备系统语言状态</string>
     <string name="native_dock_language_refresh_failed">无法刷新系统语言状态</string>
     <string name="native_dock_language_action_requested">正在打开系统语言设置</string>
+    <string name="native_dock_portal">设备 Portal</string>
+    <string name="native_dock_portal_toggle">开启设备 Portal</string>
+    <string name="native_dock_portal_auto_start">自动启动设备 Portal</string>
+    <string name="native_dock_portal_refresh">刷新设备 Portal 状态</string>
+    <string name="native_dock_portal_state_loading">正在准备设备 Portal 状态</string>
+    <string name="native_dock_portal_state_running">设备 Portal 正在运行</string>
+    <string name="native_dock_portal_refresh_failed">无法刷新设备 Portal 状态</string>
+    <string name="native_dock_portal_action_requested">已请求更新设备 Portal</string>
     <string name="native_dock_wireless_adb">无线 ADB</string>
     <string name="native_dock_wireless_adb_refresh">刷新无线 ADB 状态</string>
     <string name="native_dock_wireless_adb_state_loading">正在准备状态</string>

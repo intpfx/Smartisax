@@ -359,7 +359,7 @@ class DevicePortalServiceMigrationTest(unittest.TestCase):
             SRC / "PortalBootReceiver.kt":
                 "8a9952e5485e439317461540d610403389089d4fed4606e9e09885ed79f414d7",
             SRC / "ShellBridge.kt":
-                "854b349b02c8a057fe2707c38aeb6b5999f7aa4c963e3ed15b7b236975b7ca04",
+                "594ad8e05bfa85dca863dff7f2f2391456ba8ab17cedab4404e5d6c50273ebf1",
             SRC / "SmartisaxWebRtcRuntime.kt":
                 "ec5c994fd6077ba40df00ebb7fc7bdc249f729c9bef727a9244eca0722549d92",
             SRC / "SmartisaxProjectionCapture.kt":

@@ -60,6 +60,15 @@ data class LanguageState(
     val error: String = "",
 )
 
+data class PortalState(
+    val ok: Boolean,
+    val running: Boolean,
+    val autoStartEnabled: Boolean,
+    val url: String,
+    val action: String = "",
+    val error: String = "",
+)
+
 data class HeadingState(
     val ok: Boolean,
     val available: Boolean,

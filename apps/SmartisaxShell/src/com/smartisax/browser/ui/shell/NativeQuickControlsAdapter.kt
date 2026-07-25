@@ -17,6 +17,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.smartisax.browser.R
 import com.smartisax.browser.controls.BrightnessState
 import com.smartisax.browser.controls.LanguageState
+import com.smartisax.browser.controls.PortalState
 import com.smartisax.browser.controls.QuickControlsContract
 import com.smartisax.browser.controls.QuickControlsState
 import com.smartisax.browser.controls.QuickToggleState
@@ -128,6 +129,14 @@ private data class NativeLanguagePresentation(
     val refreshFailed: Boolean,
 )
 
+private data class NativePortalPresentation(
+    val state: PortalState?,
+    val busy: DockPortalAction?,
+    val stale: Boolean,
+    val actionSucceeded: Boolean?,
+    val refreshFailed: Boolean,
+)
+
 internal class NativeQuickControlsAdapter(
     private val onIntent: (DockIntent) -> Unit,
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
@@ -137,6 +146,7 @@ internal class NativeQuickControlsAdapter(
     private var themePresentation = NativeThemePresentation(null, false, false, null, false)
     private var languagePresentation = NativeLanguagePresentation(null, false, false, null, false)
     private var wirelessAdbPresentation = NativeWirelessAdbPresentation(null, null, false, null, false)
+    private var portalPresentation = NativePortalPresentation(null, null, false, null, false)
 
     init {
         setHasStableIds(true)
@@ -161,6 +171,11 @@ internal class NativeQuickControlsAdapter(
         wirelessAdbStale: Boolean = false,
         wirelessAdbActionSucceeded: Boolean? = null,
         wirelessAdbError: String = "",
+        portal: PortalState? = null,
+        portalBusy: DockPortalAction? = null,
+        portalStale: Boolean = false,
+        portalActionSucceeded: Boolean? = null,
+        portalError: String = "",
         palette: NativeDockPalette = nativeDockPalette(theme?.mode),
     ) {
         val oldItemCount = itemCount
@@ -188,6 +203,13 @@ internal class NativeQuickControlsAdapter(
             actionSucceeded = wirelessAdbActionSucceeded,
             refreshFailed = wirelessAdbError.isNotEmpty(),
         )
+        portalPresentation = NativePortalPresentation(
+            state = portal,
+            busy = portalBusy,
+            stale = portalStale,
+            actionSucceeded = portalActionSucceeded,
+            refreshFailed = portalError.isNotEmpty(),
+        )
         val newItemCount = itemCount
         when {
             oldItemCount == newItemCount -> notifyItemRangeChanged(0, newItemCount)
@@ -201,12 +223,13 @@ internal class NativeQuickControlsAdapter(
     fun isFullWidth(position: Int): Boolean =
         quickControlsAreLoaded().not() || position == BRIGHTNESS_POSITION ||
             position == themePosition() || position == languagePosition() ||
-                position == wirelessAdbPosition()
+                position == wirelessAdbPosition() || position == portalPosition()
 
     override fun getItemId(position: Int): Long = when {
         !quickControlsAreLoaded() && position == SKELETON_POSITION -> SKELETON_ID
         position == themePosition() -> THEME_ID
         position == languagePosition() -> LANGUAGE_ID
+        position == portalPosition() -> PORTAL_ID
         !quickControlsAreLoaded() -> WIRELESS_ADB_ID
         position == BRIGHTNESS_POSITION -> BRIGHTNESS_ID
         position == wirelessAdbPosition() -> WIRELESS_ADB_ID
@@ -214,7 +237,7 @@ internal class NativeQuickControlsAdapter(
     }
 
     override fun getItemCount(): Int = if (quickControlsAreLoaded()) {
-        TOGGLE_OFFSET + presentation.toggles.size + 3
+        TOGGLE_OFFSET + presentation.toggles.size + 4
     } else {
         INITIAL_ITEM_COUNT
     }
@@ -223,6 +246,7 @@ internal class NativeQuickControlsAdapter(
         !quickControlsAreLoaded() && position == SKELETON_POSITION -> VIEW_TYPE_SKELETON
         position == themePosition() -> VIEW_TYPE_THEME
         position == languagePosition() -> VIEW_TYPE_LANGUAGE
+        position == portalPosition() -> VIEW_TYPE_PORTAL
         !quickControlsAreLoaded() -> VIEW_TYPE_WIRELESS_ADB
         position == BRIGHTNESS_POSITION -> VIEW_TYPE_BRIGHTNESS
         position == wirelessAdbPosition() -> VIEW_TYPE_WIRELESS_ADB
@@ -236,6 +260,7 @@ internal class NativeQuickControlsAdapter(
         VIEW_TYPE_THEME -> ThemeViewHolder(parent.context, onIntent)
         VIEW_TYPE_LANGUAGE -> LanguageViewHolder(parent.context, onIntent)
         VIEW_TYPE_WIRELESS_ADB -> WirelessAdbViewHolder(parent.context, onIntent)
+        VIEW_TYPE_PORTAL -> PortalViewHolder(parent.context, onIntent)
         else -> error("Unknown native quick controls view type: $viewType")
     }
 
@@ -253,6 +278,7 @@ internal class NativeQuickControlsAdapter(
             is ThemeViewHolder -> holder.bind(themePresentation, palette)
             is LanguageViewHolder -> holder.bind(languagePresentation, palette)
             is WirelessAdbViewHolder -> holder.bind(wirelessAdbPresentation, palette)
+            is PortalViewHolder -> holder.bind(portalPresentation, palette)
         }
     }
 
@@ -267,6 +293,8 @@ internal class NativeQuickControlsAdapter(
     private fun languagePosition(): Int = themePosition() + 1
 
     private fun wirelessAdbPosition(): Int = languagePosition() + 1
+
+    private fun portalPosition(): Int = wirelessAdbPosition() + 1
 
     private class SkeletonViewHolder(context: Context) : RecyclerView.ViewHolder(
         TextView(context).apply {
@@ -561,6 +589,119 @@ internal class NativeQuickControlsAdapter(
         }
     }
 
+    private class PortalViewHolder(
+        private val viewContext: Context,
+        private val onIntent: (DockIntent) -> Unit,
+    ) : RecyclerView.ViewHolder(LinearLayout(viewContext).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(
+            dp(viewContext, HORIZONTAL_PADDING_DP),
+            dp(viewContext, 8),
+            dp(viewContext, HORIZONTAL_PADDING_DP),
+            dp(viewContext, 8),
+        )
+    }) {
+        private val root = itemView as LinearLayout
+        private val title = TextView(viewContext).apply {
+            text = viewContext.getString(R.string.native_dock_portal)
+            setTextColor(Color.WHITE)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        private val portalToggle = SwitchCompat(viewContext).apply {
+            text = viewContext.getString(R.string.native_dock_portal_toggle)
+            isAllCaps = false
+            minimumHeight = dp(viewContext, CONTROL_TARGET_MIN_HEIGHT_DP)
+        }
+        private val autoStartToggle = SwitchCompat(viewContext).apply {
+            text = viewContext.getString(R.string.native_dock_portal_auto_start)
+            isAllCaps = false
+            minimumHeight = dp(viewContext, CONTROL_TARGET_MIN_HEIGHT_DP)
+        }
+        private val state = TextView(viewContext).apply {
+            setTextColor(Color.LTGRAY)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        private val refresh = Button(viewContext).apply {
+            text = viewContext.getString(R.string.native_dock_portal_refresh)
+            isAllCaps = false
+            minimumHeight = dp(viewContext, CONTROL_TARGET_MIN_HEIGHT_DP)
+        }
+        private val action = TextView(viewContext).apply { setTextColor(Color.LTGRAY) }
+
+        init {
+            root.addView(title)
+            root.addView(portalToggle, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            root.addView(autoStartToggle, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            root.addView(state, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            root.addView(refresh, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            root.addView(action, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+
+        fun bind(item: NativePortalPresentation, palette: NativeDockPalette) {
+            val source = item.state
+            val stateText = stateText(source, item.busy)
+            val endpoint = source?.takeIf { it.running }?.url?.takeIf(String::isNotEmpty)
+            val stateDescription = listOfNotNull(
+                stateText,
+                item.stale.takeIf { it }?.let { viewContext.getString(R.string.native_dock_state_stale) },
+                endpoint,
+            ).joinToString(", ")
+            val controlsEnabled = source?.ok == true && item.busy == null
+            portalToggle.isChecked = source?.running == true
+            portalToggle.isEnabled = controlsEnabled
+            autoStartToggle.isChecked = source?.autoStartEnabled == true
+            autoStartToggle.isEnabled = controlsEnabled
+            title.setTextColor(palette.primaryText)
+            portalToggle.setTextColor(palette.primaryText)
+            autoStartToggle.setTextColor(palette.primaryText)
+            state.setTextColor(palette.secondaryText)
+            refresh.setTextColor(palette.primaryText)
+            action.setTextColor(palette.secondaryText)
+            portalToggle.contentDescription = viewContext.getString(R.string.native_dock_portal_toggle)
+            autoStartToggle.contentDescription = viewContext.getString(R.string.native_dock_portal_auto_start)
+            ViewCompat.setStateDescription(portalToggle, stateDescription)
+            ViewCompat.setStateDescription(autoStartToggle, stateDescription)
+            portalToggle.setOnClickListener {
+                portalToggle.isChecked = source?.running == true
+                onIntent(DockIntent.SetPortalEnabled(source?.running != true))
+            }
+            autoStartToggle.setOnClickListener {
+                autoStartToggle.isChecked = source?.autoStartEnabled == true
+                onIntent(DockIntent.SetPortalAutoStartEnabled(source?.autoStartEnabled != true))
+            }
+            refresh.isEnabled = item.busy == null
+            refresh.contentDescription = viewContext.getString(R.string.native_dock_portal_refresh)
+            refresh.setOnClickListener { onIntent(DockIntent.RefreshPortal) }
+            state.text = listOfNotNull(
+                stateText,
+                item.stale.takeIf { it }?.let { viewContext.getString(R.string.native_dock_state_stale) },
+                endpoint,
+            ).joinToString("\n")
+            action.text = when {
+                item.busy != null -> ""
+                item.actionSucceeded == true -> viewContext.getString(R.string.native_dock_portal_action_requested)
+                item.actionSucceeded == false -> actionFeedback(
+                    context = viewContext,
+                    label = viewContext.getString(R.string.native_dock_portal),
+                    momentary = false,
+                    succeeded = false,
+                )
+                item.refreshFailed -> viewContext.getString(R.string.native_dock_portal_refresh_failed)
+                else -> ""
+            }
+            action.visibility = if (action.text.isEmpty()) View.GONE else View.VISIBLE
+            action.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+
+        private fun stateText(state: PortalState?, busy: DockPortalAction?): String = when {
+            busy != null -> viewContext.getString(R.string.native_dock_quick_state_busy)
+            state == null -> viewContext.getString(R.string.native_dock_portal_state_loading)
+            !state.ok -> viewContext.getString(R.string.native_dock_quick_state_unavailable)
+            state.running -> viewContext.getString(R.string.native_dock_portal_state_running)
+            else -> viewContext.getString(R.string.native_dock_quick_state_off)
+        }
+    }
+
     private class LanguageViewHolder(
         private val viewContext: Context,
         private val onIntent: (DockIntent) -> Unit,
@@ -750,18 +891,20 @@ internal class NativeQuickControlsAdapter(
         const val BRIGHTNESS_POSITION = 0
         const val TOGGLE_OFFSET = 1
         const val INITIAL_THEME_POSITION = 1
-        const val INITIAL_ITEM_COUNT = 4
+        const val INITIAL_ITEM_COUNT = 5
         const val VIEW_TYPE_SKELETON = 0
         const val VIEW_TYPE_BRIGHTNESS = 1
         const val VIEW_TYPE_TOGGLE = 2
         const val VIEW_TYPE_THEME = 3
         const val VIEW_TYPE_LANGUAGE = 4
         const val VIEW_TYPE_WIRELESS_ADB = 5
+        const val VIEW_TYPE_PORTAL = 6
         const val SKELETON_ID = Long.MIN_VALUE
         const val BRIGHTNESS_ID = Long.MIN_VALUE + 1
         const val THEME_ID = Long.MIN_VALUE + 2
         const val WIRELESS_ADB_ID = Long.MIN_VALUE + 3
         const val LANGUAGE_ID = Long.MIN_VALUE + 4
+        const val PORTAL_ID = Long.MIN_VALUE + 5
         const val SKELETON_MIN_HEIGHT_DP = 160
         const val BRIGHTNESS_MIN_HEIGHT_DP = 48
         const val CONTROL_TARGET_MIN_HEIGHT_DP = 48

@@ -42,6 +42,14 @@
     <string name="native_dock_language_state_loading">Preparing system language status</string>
     <string name="native_dock_language_refresh_failed">Could not refresh system language status</string>
     <string name="native_dock_language_action_requested">Opening system language settings</string>
+    <string name="native_dock_portal">Device Portal</string>
+    <string name="native_dock_portal_toggle">Enable Device Portal</string>
+    <string name="native_dock_portal_auto_start">Auto-start Device Portal</string>
+    <string name="native_dock_portal_refresh">Refresh Device Portal status</string>
+    <string name="native_dock_portal_state_loading">Preparing Device Portal status</string>
+    <string name="native_dock_portal_state_running">Device Portal is running</string>
+    <string name="native_dock_portal_refresh_failed">Could not refresh Device Portal status</string>
+    <string name="native_dock_portal_action_requested">Requested Device Portal update</string>
     <string name="native_dock_wireless_adb">Wireless ADB</string>
     <string name="native_dock_wireless_adb_refresh">Refresh Wireless ADB status</string>
     <string name="native_dock_wireless_adb_state_loading">Preparing status</string>

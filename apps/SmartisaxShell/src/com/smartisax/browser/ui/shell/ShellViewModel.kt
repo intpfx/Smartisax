@@ -6,6 +6,7 @@ import com.smartisax.browser.controls.QuickControlsState
 import com.smartisax.browser.controls.ControlAction
 import com.smartisax.browser.controls.LanguageController
 import com.smartisax.browser.controls.LanguageState
+import com.smartisax.browser.controls.PortalState
 import com.smartisax.browser.controls.ThemeController
 import com.smartisax.browser.controls.ThemeHeadingContract
 import com.smartisax.browser.controls.ThemeState
@@ -51,11 +52,17 @@ internal data class DockUiState(
     val languageStale: Boolean = false,
     val languageActionSucceeded: Boolean? = null,
     val languageError: String = "",
+    val portal: PortalState? = null,
+    val portalBusy: DockPortalAction? = null,
+    val portalStale: Boolean = false,
+    val portalActionSucceeded: Boolean? = null,
+    val portalError: String = "",
 )
 
 internal enum class DockWirelessAdbAction { REFRESH, ENABLE, DISABLE }
 internal enum class DockThemeAction { REFRESH, SET_LIGHT, SET_DARK }
 internal enum class DockLanguageAction { REFRESH, OPEN_SETTINGS }
+internal enum class DockPortalAction { REFRESH, START, STOP, ENABLE_AUTO_START, DISABLE_AUTO_START }
 
 internal sealed interface DockIntent {
     data object SearchHeaderPressed : DockIntent
@@ -72,6 +79,9 @@ internal sealed interface DockIntent {
     data class SetThemeDark(val enabled: Boolean) : DockIntent
     data object RefreshLanguage : DockIntent
     data object OpenSystemLanguageSettings : DockIntent
+    data object RefreshPortal : DockIntent
+    data class SetPortalEnabled(val enabled: Boolean) : DockIntent
+    data class SetPortalAutoStartEnabled(val enabled: Boolean) : DockIntent
 }
 
 internal interface DockQuickControlsGateway {
@@ -106,6 +116,13 @@ internal class ThemeDockGateway(
 internal interface DockLanguageGateway {
     fun status(): LanguageState
     fun openSystemLanguageSettings(): LanguageState
+}
+
+internal interface DockPortalGateway {
+    fun status(): PortalState
+    fun start(): PortalState
+    fun stop(): PortalState
+    fun setAutoStartEnabled(enabled: Boolean): PortalState
 }
 
 internal class LanguageDockGateway(
@@ -203,6 +220,7 @@ internal class ShellViewModel(
     private val wirelessAdb: DockWirelessAdbGateway = UnavailableWirelessAdbGateway,
     private val theme: DockThemeGateway = UnavailableThemeGateway,
     private val language: DockLanguageGateway = UnavailableLanguageGateway,
+    private val portal: DockPortalGateway = UnavailablePortalGateway,
 ) : ViewModel(coroutineScope) {
     private val actionMutex = Mutex()
     private val scheduledQuickControlKeys = ConcurrentHashMap.newKeySet<String>()
@@ -210,6 +228,7 @@ internal class ShellViewModel(
     private val wirelessAdbRequests = Channel<DockWirelessAdbAction>(Channel.UNLIMITED)
     private val themeRequests = Channel<DockThemeAction>(Channel.UNLIMITED)
     private val languageRequests = Channel<DockLanguageAction>(Channel.UNLIMITED)
+    private val portalRequests = Channel<DockPortalAction>(Channel.UNLIMITED)
     private val mutableUiState = MutableStateFlow(DockUiState(sheetState = initialSheetState))
 
     val uiState: StateFlow<DockUiState> = mutableUiState.asStateFlow()
@@ -237,6 +256,11 @@ internal class ShellViewModel(
                 executeLanguage(action)
             }
         }
+        coroutineScope.launch {
+            for (action in portalRequests) {
+                executePortal(action)
+            }
+        }
     }
 
     fun dispatch(intent: DockIntent) {
@@ -261,6 +285,13 @@ internal class ShellViewModel(
             )
             DockIntent.RefreshLanguage -> enqueueLanguage(DockLanguageAction.REFRESH)
             DockIntent.OpenSystemLanguageSettings -> enqueueLanguage(DockLanguageAction.OPEN_SETTINGS)
+            DockIntent.RefreshPortal -> enqueuePortal(DockPortalAction.REFRESH)
+            is DockIntent.SetPortalEnabled -> enqueuePortal(
+                if (intent.enabled) DockPortalAction.START else DockPortalAction.STOP,
+            )
+            is DockIntent.SetPortalAutoStartEnabled -> enqueuePortal(
+                if (intent.enabled) DockPortalAction.ENABLE_AUTO_START else DockPortalAction.DISABLE_AUTO_START,
+            )
         }
     }
 
@@ -274,6 +305,75 @@ internal class ShellViewModel(
 
     private fun enqueueLanguage(action: DockLanguageAction) {
         languageRequests.trySend(action)
+    }
+
+    private fun enqueuePortal(action: DockPortalAction) {
+        portalRequests.trySend(action)
+    }
+
+    private fun executePortal(action: DockPortalAction) {
+        mutableUiState.update {
+            it.copy(
+                portalBusy = action,
+                portalActionSucceeded = null,
+                portalError = "",
+            )
+        }
+        runCatching {
+            when (action) {
+                DockPortalAction.REFRESH -> portal.status()
+                DockPortalAction.START -> portal.start()
+                DockPortalAction.STOP -> portal.stop()
+                DockPortalAction.ENABLE_AUTO_START -> portal.setAutoStartEnabled(true)
+                DockPortalAction.DISABLE_AUTO_START -> portal.setAutoStartEnabled(false)
+            }
+        }.fold(
+            onSuccess = { state -> publishPortalResult(action, state) },
+            onFailure = { publishPortalFailure(action) },
+        )
+    }
+
+    private fun publishPortalResult(action: DockPortalAction, state: PortalState) {
+        mutableUiState.update { current ->
+            if (state.ok) {
+                current.copy(
+                    portal = state,
+                    portalBusy = null,
+                    portalStale = false,
+                    portalActionSucceeded = action.takeIf { it != DockPortalAction.REFRESH }?.let { true },
+                    portalError = "",
+                )
+            } else {
+                val hasSuccessfulSnapshot = current.portal?.ok == true
+                current.copy(
+                    portal = if (hasSuccessfulSnapshot) current.portal else state,
+                    portalBusy = null,
+                    portalStale = hasSuccessfulSnapshot,
+                    portalActionSucceeded = action.takeIf { it != DockPortalAction.REFRESH }?.let { false },
+                    portalError = if (action == DockPortalAction.REFRESH) {
+                        PORTAL_UNAVAILABLE
+                    } else {
+                        PORTAL_ACTION_FAILED
+                    },
+                )
+            }
+        }
+    }
+
+    private fun publishPortalFailure(action: DockPortalAction) {
+        mutableUiState.update { current ->
+            val hasSuccessfulSnapshot = current.portal?.ok == true
+            current.copy(
+                portalBusy = null,
+                portalStale = hasSuccessfulSnapshot,
+                portalActionSucceeded = action.takeIf { it != DockPortalAction.REFRESH }?.let { false },
+                portalError = if (action == DockPortalAction.REFRESH) {
+                    PORTAL_REQUEST_FAILED
+                } else {
+                    PORTAL_ACTION_FAILED
+                },
+            )
+        }
     }
 
     private fun executeLanguage(action: DockLanguageAction) {
@@ -534,6 +634,7 @@ internal class ShellViewModel(
         wirelessAdbRequests.close()
         themeRequests.close()
         languageRequests.close()
+        portalRequests.close()
         coroutineScope.cancel()
     }
 
@@ -549,6 +650,9 @@ internal class ShellViewModel(
         const val LANGUAGE_REQUEST_FAILED = "language_request_failed"
         const val LANGUAGE_UNAVAILABLE = "language_unavailable"
         const val LANGUAGE_SETTINGS_FAILED = "language_settings_failed"
+        const val PORTAL_REQUEST_FAILED = "portal_request_failed"
+        const val PORTAL_UNAVAILABLE = "portal_unavailable"
+        const val PORTAL_ACTION_FAILED = "portal_action_failed"
     }
 }
 
@@ -569,4 +673,12 @@ private object UnavailableLanguageGateway : DockLanguageGateway {
     private fun unavailable(): Nothing = error("Language gateway was not configured")
     override fun status(): LanguageState = unavailable()
     override fun openSystemLanguageSettings(): LanguageState = unavailable()
+}
+
+private object UnavailablePortalGateway : DockPortalGateway {
+    private fun unavailable(): Nothing = error("Portal gateway was not configured")
+    override fun status(): PortalState = unavailable()
+    override fun start(): PortalState = unavailable()
+    override fun stop(): PortalState = unavailable()
+    override fun setAutoStartEnabled(enabled: Boolean): PortalState = unavailable()
 }

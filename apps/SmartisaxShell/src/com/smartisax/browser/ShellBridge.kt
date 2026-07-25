@@ -5,6 +5,7 @@ import android.webkit.JavascriptInterface
 import com.smartisax.browser.controls.HeadingController
 import com.smartisax.browser.controls.LanguageController
 import com.smartisax.browser.controls.MomentaryControlsController
+import com.smartisax.browser.controls.PortalState
 import com.smartisax.browser.controls.QuickControlsController
 import com.smartisax.browser.controls.ShellJsonAdapter
 import com.smartisax.browser.controls.ThemeController
@@ -14,6 +15,7 @@ import com.smartisax.browser.ui.shell.DockQuickControlsGateway
 import com.smartisax.browser.ui.shell.QuickControlsDockGateway
 import com.smartisax.browser.ui.shell.DockThemeGateway
 import com.smartisax.browser.ui.shell.DockLanguageGateway
+import com.smartisax.browser.ui.shell.DockPortalGateway
 import com.smartisax.browser.ui.shell.LanguageDockGateway
 import com.smartisax.browser.ui.shell.ThemeDockGateway
 import com.smartisax.browser.ui.shell.DockWirelessAdbGateway
@@ -75,6 +77,53 @@ internal class AndroidLegacyBridgeGateway(context: Context) : LegacyBridgeGatewa
     override fun saveAgentConfig(json: JSONObject) = SmartisaxAgentConfigFacade.save(context, json)
     override fun startAgent(goal: String?) = SmartisaxAgentRuntime.get(context).start(goal)
     override fun stopAgent() = SmartisaxAgentRuntime.get(context).stop()
+}
+
+internal class LegacyPortalDockGateway(
+    private val legacy: LegacyBridgeGateway,
+) : DockPortalGateway {
+    override fun status(): PortalState = snapshot("")
+
+    override fun start(): PortalState {
+        legacy.requestPortalStart("shell_enable")
+        legacy.sleep(500)
+        return snapshot("start_requested")
+    }
+
+    override fun stop(): PortalState {
+        legacy.requestPortalStop()
+        legacy.sleep(200)
+        return snapshot("stop_requested")
+    }
+
+    override fun setAutoStartEnabled(enabled: Boolean): PortalState {
+        legacy.setPortalAutoStartEnabled(enabled)
+        if (enabled) {
+            legacy.requestPortalStart("shell_autostart_enable")
+            legacy.sleep(500)
+        }
+        return snapshot(if (enabled) "autostart_enabled" else "autostart_disabled")
+    }
+
+    private fun snapshot(action: String): PortalState {
+        val snapshot = legacy.portalSnapshot()
+        return PortalState(
+            ok = snapshot.error.isEmpty(),
+            running = snapshot.running,
+            autoStartEnabled = legacy.isPortalAutoStartEnabled(),
+            url = safeEndpoint(snapshot.url),
+            action = action,
+            error = snapshot.error,
+        )
+    }
+
+    private fun safeEndpoint(url: String): String {
+        val pathSeparator = "/" + "/"
+        return url.takeIf {
+            (it.startsWith("http:" + pathSeparator) || it.startsWith("https:" + pathSeparator)) &&
+                !it.contains("@") && !it.contains("?") && !it.contains("#")
+        }.orEmpty()
+    }
 }
 
 class ShellBridge internal constructor(context: Context, private val legacy: LegacyBridgeGateway) {
@@ -188,6 +237,9 @@ class ShellBridge internal constructor(context: Context, private val legacy: Leg
 
     internal fun nativeDockLanguageGateway(): DockLanguageGateway =
         LanguageDockGateway(languageController)
+
+    internal fun nativeDockPortalGateway(): DockPortalGateway =
+        LegacyPortalDockGateway(legacy)
 
     internal fun close() = wirelessAdbGateway.close()
 

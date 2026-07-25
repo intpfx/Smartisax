@@ -12,6 +12,7 @@ import com.smartisax.browser.R
 import com.smartisax.browser.controls.BrightnessState
 import com.smartisax.browser.controls.ControlAction
 import com.smartisax.browser.controls.LanguageState
+import com.smartisax.browser.controls.PortalState
 import com.smartisax.browser.controls.QuickControlsContract
 import com.smartisax.browser.controls.QuickControlsState
 import com.smartisax.browser.controls.QuickToggleState
@@ -89,7 +90,7 @@ class NativeQuickControlsAdapterTest {
         )
         val parent = FrameLayout(context)
 
-        assertEquals(24, adapter.itemCount)
+        assertEquals(25, adapter.itemCount)
         val wifi = adapter.bindAt(parent, 1)
         val screenshot = adapter.bindAt(parent, 19)
 
@@ -172,7 +173,7 @@ class NativeQuickControlsAdapterTest {
         )
         val parent = FrameLayout(context)
 
-        assertEquals(24, adapter.itemCount)
+        assertEquals(25, adapter.itemCount)
         assertTrue(adapter.isFullWidth(23))
         val card = adapter.bindAt(parent, 23)
         val wirelessSwitch = card.itemView.findFirst(SwitchCompat::class.java)
@@ -219,7 +220,7 @@ class NativeQuickControlsAdapterTest {
             themeError = "sensitive theme request failure",
         )
 
-        assertEquals(4, adapter.itemCount)
+        assertEquals(5, adapter.itemCount)
         assertTrue(adapter.isFullWidth(1))
         val card = adapter.bindAt(FrameLayout(context), 1)
         val themeSwitch = card.itemView.findFirst(SwitchCompat::class.java)
@@ -260,7 +261,7 @@ class NativeQuickControlsAdapterTest {
             languageError = "sensitive locale request failure",
         )
 
-        assertEquals(4, adapter.itemCount)
+        assertEquals(5, adapter.itemCount)
         assertTrue(adapter.isFullWidth(2))
         val card = adapter.bindAt(FrameLayout(context), 2)
         val buttons = card.itemView.visibleButtons()
@@ -340,7 +341,7 @@ class NativeQuickControlsAdapterTest {
             wirelessAdbError = "",
         )
 
-        assertEquals(4, adapter.itemCount)
+        assertEquals(5, adapter.itemCount)
         assertTrue(adapter.isFullWidth(3))
         val card = adapter.bindAt(FrameLayout(context), 3)
 
@@ -386,6 +387,58 @@ class NativeQuickControlsAdapterTest {
         assertFalse(card.itemView.hasTextFragment("sensitive action failure"))
     }
 
+    @Test
+    fun portalCardUsesOnlyTheSafeTypedEndpointAndNeverRendersPairingOrBackendDiagnostics() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val intents = mutableListOf<DockIntent>()
+        val adapter = NativeQuickControlsAdapter(intents::add)
+        adapter.render(
+            quickControls = QuickControlsState(
+                brightness = BrightnessState(level = 40, automatic = false),
+                toggles = emptyList(),
+            ),
+            busyKeys = emptySet(),
+            error = "",
+            portal = PortalState(
+                ok = true,
+                running = true,
+                autoStartEnabled = true,
+                url = "http://192.0.2.2:37601/",
+                error = "pairing code 123456; internal service detail",
+            ),
+            portalStale = true,
+            portalError = "sensitive native request failure",
+        )
+
+        assertEquals(25, adapter.itemCount)
+        assertTrue(adapter.isFullWidth(24))
+        val card = adapter.bindAt(FrameLayout(context), 24)
+        val switches = card.itemView.visibleSwitches()
+        val refresh = card.itemView.findVisibleButton()
+
+        assertEquals(2, switches.size)
+        assertTrue(switches[0].isChecked)
+        assertTrue(switches[1].isChecked)
+        assertTrue(card.itemView.hasTextFragment("http://192.0.2.2:37601/"))
+        assertTrue(card.itemView.hasTextFragment(context.getString(R.string.native_dock_state_stale)))
+        assertTrue(card.itemView.hasText(context.getString(R.string.native_dock_portal_refresh_failed)))
+        assertFalse(card.itemView.hasTextFragment("123456"))
+        assertFalse(card.itemView.hasTextFragment("internal service detail"))
+        assertFalse(card.itemView.hasTextFragment("sensitive native request failure"))
+
+        assertTrue(switches[0].performClick())
+        assertTrue(switches[1].performClick())
+        assertTrue(refresh.performClick())
+        assertEquals(
+            listOf(
+                DockIntent.SetPortalEnabled(false),
+                DockIntent.SetPortalAutoStartEnabled(false),
+                DockIntent.RefreshPortal,
+            ),
+            intents,
+        )
+    }
+
     private fun NativeQuickControlsAdapter.bindAt(
         parent: ViewGroup,
         position: Int,
@@ -428,6 +481,12 @@ class NativeQuickControlsAdapterTest {
     private fun View.visibleButtons(): List<Button> = when {
         this is Button && this !is SwitchCompat && visibility == View.VISIBLE -> listOf(this)
         this is ViewGroup -> (0 until childCount).flatMap { getChildAt(it).visibleButtons() }
+        else -> emptyList()
+    }
+
+    private fun View.visibleSwitches(): List<SwitchCompat> = when {
+        this is SwitchCompat && visibility == View.VISIBLE -> listOf(this)
+        this is ViewGroup -> (0 until childCount).flatMap { getChildAt(it).visibleSwitches() }
         else -> emptyList()
     }
 
