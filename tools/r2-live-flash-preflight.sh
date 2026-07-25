@@ -2,6 +2,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+TOOL_ROOT="${TOOL_ROOT:-${ROOT_DIR}}"
 SERIAL="${SERIAL:-REDACTED_DEVICE_SERIAL}"
 ROOT_HELPER="${ROOT_HELPER:-${ROOT_DIR}/tools/r2-root.sh}"
 
@@ -218,6 +219,7 @@ Variants:
   v0.agent0.16.1-portal-stop-status v0.agent0.16 correction rendering a normal Portal disable as Stopped instead of Error
   v0.kg2-keyguard-noop-on-agent016 KeyguardSmartisan original-certificate no-op boundary gate on live-proven agent0.16.1
   v0.kg2-torch-observer-null-guard KeyguardViewManager torch-observer null guard on live-proven kg2 no-op
+  v0.kg2-native-dock-phase1 Kotlin Native Dock Phase 1 candidate on the accepted kg2 Keyguard baseline
   v0.media1-qcom-extractor-fallback disable public QCOM extractor plugin names while retaining byte-identical .no rollback payloads
   v0.24-cleaner-apk-only-locale-prune latest eleven APK-only language-prune candidate
   v0.25-settings-noop-on-v0.24  SettingsSmartisan no-op gate rebased on live-verified v0.24
@@ -1556,6 +1558,20 @@ case "$variant" in
     live_verify="tools/r2-verify-v0.kg2-torch-observer-null-guard.sh --read-only"
     gate_note="First Keyguard behavior candidate on top of the live-accepted v0.kg2 no-op. It changes only classes2.dex KeyguardViewManager\$4.onChange(Z)V, adding a null guard before setTorchState, while retaining the original Smartisan certificate shell, held stock inode, package/shared-UID identity, and every unrelated payload. Flash only after its independent exact B-slot confirmation."
     ;;
+  v0.kg2-native-dock|v0.kg2-native-dock-phase1)
+    variant="v0.kg2-native-dock-phase1"
+    image="${ROOT_DIR}/hard-rom/build/super-otatrust-v0.kg2-native-dock-phase1.sparse.img"
+    image_hash="a11ceca7664860f5261fced38738d438862dc4ca50fe1116862bc361a7c80ce6"
+    verifier="${ROOT_DIR}/tools/r2-verify-v0.kg2-native-dock-phase1.sh"
+    report_dir="${ROOT_DIR}/hard-rom/inspect/v0.kg2-native-dock-phase1"
+    report_pattern="verify-v0.kg2-native-dock-phase1-offline-image-*.txt"
+    report_required_regex='result=PASS_OFFLINE_IMAGE_V0KG2_NATIVE_DOCK_PHASE1'
+    report_required_regex_extra='smartisax_native_dock_apk=ok'
+    report_required_regex_extra2='frozen_kg2_retained_partitions=ok'
+    report_required_regex_extra3='raw_layout=ok'
+    live_verify="tools/r2-verify-v0.kg2-native-dock-phase1-device.sh --read-only"
+    gate_note="Kotlin Native Dock Phase 1 candidate built from the accepted v0.kg2 Keyguard baseline. It retains the frozen kg2 payloads, the original Smartisax signer, a hidden held stock inode, and four WebRTC ABIs. This preflight is read-only; flash requires a separate exact B-slot confirmation and the post-flash verifier."
+    ;;
   v0.media1|v0.media1-qcom-extractor-fallback)
     variant="v0.media1-qcom-extractor-fallback"
     image="${ROOT_DIR}/hard-rom/build/super-otatrust-v0.media1-qcom-extractor-fallback.sparse.img"
@@ -1646,7 +1662,7 @@ case "$variant" in
     ;;
 esac
 
-rollback="${ROOT_DIR}/hard-rom/build/super-otatrust-v0.4-debloat-exact-current.sparse.img"
+rollback="${TOOL_ROOT}/hard-rom/build/super-otatrust-v0.4-debloat-exact-current.sparse.img"
 rollback_hash="313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5"
 
 echo "# R2 live flash preflight"

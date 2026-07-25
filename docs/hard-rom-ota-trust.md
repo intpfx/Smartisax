@@ -47191,3 +47191,103 @@ Final state, evidence, and rollback:
     fallback requires separate authorization and was not performed. Integrating
     this repair into a new `super` image and flashing it is likewise a separate
     gated experiment requiring exact confirmation.
+
+### 2026-07-26: v0.kg2 Native Dock Phase 1 Offline Candidate PASS
+
+Scope and safety boundary:
+
+  - This is an offline-only hard-ROM candidate built from the accepted
+    `v0.kg2-torch-observer-null-guard` B-slot baseline. No USB/ADB/fastboot
+    command, device preflight, flash, reboot, `misc` erase, or `/data` mutation
+    occurred in this experiment.
+  - The physical B-slot image remains `v0.kg2-torch-observer-null-guard`.
+    The Native Dock candidate is not yet device-preflighted or flashed.
+
+Build inputs and immutable identities:
+
+  - Source `system_b`:
+    `hard-rom/build/system-otatrust-v0.kg2-torch-observer-null-guard.img`,
+    SHA-256 `0efd2006a2569e1ddc4350aa18de162dfdb37d56ba3353557a5edb8b6771fffa`.
+  - Source sparse super:
+    `hard-rom/build/super-otatrust-v0.kg2-torch-observer-null-guard.sparse.img`,
+    SHA-256 `160ce0055b33517db545e0c653d456b313f92c4449d0d22d9df56ccb50806362`.
+  - Native Dock release APK is reproducible across two clean offline builds and
+    a third clean build without the configuration cache. Its SHA-256 is
+    `2530b995fc2d0d17ea55a92e0d9bb71b4d9ea3ef1c06208aec19acb402c2f137`;
+    the single v3 signer SHA-256 is
+    `78d0cf96562b267e3498594278a9db14bdaa6d8e0b381a996f3b5729008af060`.
+    The candidate path is `/system/priv-app/SmartisaxShell/SmartisaxShell.apk`;
+    the non-scan-visible held stock inode remains SHA-256
+    `328ba67a238131bb22fa01521206df589fd86459e976735214b3b3e6ddd488a2`.
+
+Offline build and verification:
+
+  - The builder was run with the accepted source paths:
+
+    ```bash
+    TOOL_ROOT=${HOME}/Documents/Smartisax \
+    SOURCE_SYSTEM_B=${HOME}/Documents/Smartisax/hard-rom/build/system-otatrust-v0.kg2-torch-observer-null-guard.img \
+    SOURCE_SPARSE=${HOME}/Documents/Smartisax/hard-rom/build/super-otatrust-v0.kg2-torch-observer-null-guard.sparse.img \
+    tools/r2-hardrom-build-v0.kg2-native-dock-phase1.sh
+    ```
+
+    It returned `PASS_BUILD_V0KG2_NATIVE_DOCK_PHASE1` in
+    `hard-rom/inspect/v0.kg2-native-dock-phase1/build-v0.kg2-native-dock-phase1-20260726-013423.txt`.
+  - Candidate `system_b` is
+    `hard-rom/build/system-otatrust-v0.kg2-native-dock-phase1.img`, SHA-256
+    `425ed265e0ad7b8e50e25e4d804e6145a35bccad35cde5e4ef27492e2c0114bc`.
+    It retains 8,031 ext4 free blocks after the 64 MiB growth.
+  - Candidate sparse super is
+    `hard-rom/build/super-otatrust-v0.kg2-native-dock-phase1.sparse.img`,
+    SHA-256 `a11ceca7664860f5261fced38738d438862dc4ca50fe1116862bc361a7c80ce6`.
+    Its raw-super SHA-256 is
+    `1490f24cf88be239f531982e1a66d76e8231c00980a768f65783d884075fd5f1`.
+  - The final offline verifier was run with the same source paths:
+
+    ```bash
+    TOOL_ROOT=${HOME}/Documents/Smartisax \
+    SOURCE_SYSTEM_B=${HOME}/Documents/Smartisax/hard-rom/build/system-otatrust-v0.kg2-torch-observer-null-guard.img \
+    SOURCE_SPARSE=${HOME}/Documents/Smartisax/hard-rom/build/super-otatrust-v0.kg2-torch-observer-null-guard.sparse.img \
+    tools/r2-verify-v0.kg2-native-dock-phase1.sh --offline-image
+    ```
+
+    It returned `PASS_OFFLINE_IMAGE_V0KG2_NATIVE_DOCK_PHASE1` in
+    `hard-rom/inspect/v0.kg2-native-dock-phase1/verify-v0.kg2-native-dock-phase1-offline-image-20260726-014533.txt`.
+    The verifier confirms clean ext4 fsck, AVB/FEC, v3 single-signer APK
+    identity, ZIP and four-ABI presence, frozen retained kg2 payloads,
+    `PASS_AGENT0_OFFLINE_TESTS`, Native Dock source semantics, both lpdumps,
+    the raw `system_b` slice, and equality of every frozen retained partition
+    between candidate and source super.
+
+Status and next gate:
+
+  - This candidate is offline-ready only. Fresh independent specification and
+    quality reviews approved the offline candidate with no Critical or
+    Important findings.
+  - The read-only preflight registry now recognizes
+    `v0.kg2-native-dock-phase1` and requires the candidate sparse hash plus the
+    final offline PASS, Native Dock APK, frozen-payload, and raw-layout markers.
+    Its local TDD contract uses fake `adb`/`fastboot` and controlled `shasum`
+    responses while requiring the real candidate and retained rollback files;
+    it validates registry selection, evidence requirements, and fail-closed
+    negative paths without contacting a device. The full real-image hash proof
+    remains in the offline verifier; a later connected preflight recomputes
+    those real hashes. From this isolated candidate worktree, the retained v0.4 rollback
+    lives in the canonical checkout, so the later connected preflight must use:
+
+    ```bash
+    TOOL_ROOT=${HOME}/Documents/Smartisax \
+    tools/r2-live-flash-preflight.sh v0.kg2-native-dock-phase1
+    ```
+
+  - The exact-confirmation flash wrapper and separate post-flash read-only
+    verifier now exist but have not been invoked. The wrapper resolves the
+    canonical rollback checkout automatically when launched from this phase
+    worktree (and still permits an explicit `TOOL_ROOT` override). The verifier
+    fails closed unless the device is booted on `_b`, rooted/SELinux Enforcing,
+    has Smartisax ShellActivity both as HOME and foreground, is not showing
+    Keyguard, and has the exact system-path APK/v3 signer/four-ABI identity.
+    The only remaining gate before requesting an exact B-slot flash phrase is
+    the connected read-only preflight above. A separate exact user confirmation
+    is still required before any B-slot flash, `misc` erase, reboot, or live
+    verification.
