@@ -273,6 +273,30 @@ KeyguardSmartisan stock, no-op, and torch-null-guard APKs
 all scripts, manifests, lpdump files, and text evidence
 ```
 
+## 2026-07-25 v0.media1 Candidate Retirement
+
+After explicit user authorization, the two locally retained binary outputs for
+the functionally rejected `v0.media1-qcom-extractor-fallback` candidate were
+retired to restore local build headroom. No device, USB, ADB, or fastboot
+operation was performed.
+
+```text
+removed:
+  hard-rom/build/super-otatrust-v0.media1-qcom-extractor-fallback.sparse.img
+    8,751,973,764 bytes
+    sha256 ba8e92b30ed2176bc397edab9a43ce02c8a64863d66ecf9bc8c9a1288b8e2906
+  hard-rom/build/system-ext-otatrust-v0.media1-qcom-extractor-fallback.img
+    296,116,224 bytes
+    sha256 fbf05504cd20ab3c47b4652b8bd4c55adc40cd437b2f36cc08cbbc77780433ff
+
+retained evidence:
+  v0.media1 SHA256SUMS files, lpdump files, scripts, manifests, inspect reports,
+  the accepted v0.kg2 sparse/system_b baseline, and the v0.4 rollback sparse
+```
+
+The candidate remains reproducible from its retained evidence but is no longer
+a local direct-flash target.
+
 Removed as superseded or reproducible:
 
 ```text
