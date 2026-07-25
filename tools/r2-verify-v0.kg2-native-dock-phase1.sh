@@ -42,7 +42,7 @@ HELD_STOCK_PATH="${PACKAGE_DIR}/.SmartisaxShell.apk.smartisax-v0kg2-native-dock-
 TEMP_APK_PATH="${PACKAGE_DIR}/.SmartisaxShell.apk.smartisax-v0kg2-native-dock-phase1-tmp"
 PACKAGE_DIR_MTIME_HEX="0x6a64dd80"
 EXPECTED_STOCK_SMARTISAX_SHA256="328ba67a238131bb22fa01521206df589fd86459e976735214b3b3e6ddd488a2"
-EXPECTED_SMARTISAX_APK_SHA256="ce93004c403ab09a29ba3d049e6cf388ab7e50760d27819466432c7e82ab979f"
+EXPECTED_SMARTISAX_APK_SHA256="2530b995fc2d0d17ea55a92e0d9bb71b4d9ea3ef1c06208aec19acb402c2f137"
 EXPECTED_SMARTISAX_SIGNER_SHA256="78d0cf96562b267e3498594278a9db14bdaa6d8e0b381a996f3b5729008af060"
 EXPECTED_KEYGUARD_SHA256="e149b8b7ea7addad48d6df08484e4aff5fb9dcd5f407824667cb30e2b592d980"
 EXPECTED_KEYGUARD_HELD_SHA256="a6d0763133926055d3703f4e9fcb7a2a0b7e73c88486e53e5f564bf906d7e051"
@@ -118,7 +118,11 @@ verify_smartisax_identity() {
   local apk="$1" label="$2" certificate_report
   require_hash "$apk" "$EXPECTED_SMARTISAX_APK_SHA256"
   certificate_report="${VERIFY_WORK_DIR}/${label}-apksigner.txt"
-  PATH="$(dirname "$JAVA"):${PATH}" "$APKSIGNER" verify --print-certs --min-sdk-version 30 "$apk" > "$certificate_report"
+  PATH="$(dirname "$JAVA"):${PATH}" "$APKSIGNER" verify --verbose --print-certs --min-sdk-version 30 "$apk" > "$certificate_report"
+  grep -Fq 'Verified using v3 scheme (APK Signature Scheme v3): true' "$certificate_report" \
+    || die "Smartisax APK is not verified with v3: ${label}"
+  grep -Fq 'Number of signers: 1' "$certificate_report" \
+    || die "Smartisax APK does not have exactly one signer: ${label}"
   grep -Fq "Signer #1 certificate SHA-256 digest: ${EXPECTED_SMARTISAX_SIGNER_SHA256}" "$certificate_report" \
     || die "Smartisax signer certificate mismatch: ${label}"
 }

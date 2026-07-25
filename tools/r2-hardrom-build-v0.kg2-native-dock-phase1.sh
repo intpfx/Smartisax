@@ -31,7 +31,7 @@ SOURCE_SPARSE="${SOURCE_SPARSE:-${ROOT_DIR}/hard-rom/build/super-otatrust-v0.kg2
 SOURCE_SPARSE_SHA256="160ce0055b33517db545e0c653d456b313f92c4449d0d22d9df56ccb50806362"
 SOURCE_SYSTEM_B_EXTENT="system_b=8306688:6217336"
 SOURCE_SMARTISAX_APK_SHA256="328ba67a238131bb22fa01521206df589fd86459e976735214b3b3e6ddd488a2"
-EXPECTED_SMARTISAX_APK_SHA256="ce93004c403ab09a29ba3d049e6cf388ab7e50760d27819466432c7e82ab979f"
+EXPECTED_SMARTISAX_APK_SHA256="2530b995fc2d0d17ea55a92e0d9bb71b4d9ea3ef1c06208aec19acb402c2f137"
 EXPECTED_SMARTISAX_SIGNER_SHA256="78d0cf96562b267e3498594278a9db14bdaa6d8e0b381a996f3b5729008af060"
 
 OUT_DIR="${ROOT_DIR}/hard-rom/build"
@@ -136,7 +136,11 @@ verify_smartisax_identity() {
   local apk="$1" label="$2" certificate_report
   require_hash "$apk" "$EXPECTED_SMARTISAX_APK_SHA256"
   certificate_report="${WORK_DIR}/${label}-apksigner.txt"
-  PATH="$(dirname "$JAVA"):${PATH}" "$APKSIGNER" verify --print-certs --min-sdk-version 30 "$apk" > "$certificate_report"
+  PATH="$(dirname "$JAVA"):${PATH}" "$APKSIGNER" verify --verbose --print-certs --min-sdk-version 30 "$apk" > "$certificate_report"
+  grep -Fq 'Verified using v3 scheme (APK Signature Scheme v3): true' "$certificate_report" \
+    || die "Smartisax APK is not verified with v3: ${label}"
+  grep -Fq 'Number of signers: 1' "$certificate_report" \
+    || die "Smartisax APK does not have exactly one signer: ${label}"
   grep -Fq "Signer #1 certificate SHA-256 digest: ${EXPECTED_SMARTISAX_SIGNER_SHA256}" "$certificate_report" \
     || die "Smartisax signer certificate mismatch: ${label}"
 }

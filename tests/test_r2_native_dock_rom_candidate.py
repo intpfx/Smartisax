@@ -5,9 +5,22 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 BUILD_SCRIPT = ROOT / "tools/r2-hardrom-build-v0.kg2-native-dock-phase1.sh"
 VERIFY_SCRIPT = ROOT / "tools/r2-verify-v0.kg2-native-dock-phase1.sh"
+GRADLE_PROPERTIES = ROOT / "gradle.properties"
+GRADLE_BUILD_SCRIPT = ROOT / "tools/r2-build-smartisax-shell-gradle.sh"
 
 
 class NativeDockRomCandidateContractTest(unittest.TestCase):
+    def test_release_apk_excludes_non_deterministic_sdk_dependency_metadata(self):
+        properties = GRADLE_PROPERTIES.read_text("utf-8")
+
+        self.assertIn("android.includeDependencyInfoInApks=false", properties)
+
+    def test_release_builder_requires_the_reviewed_keystore(self):
+        build = GRADLE_BUILD_SCRIPT.read_text("utf-8")
+
+        self.assertIn('[ -f "$KEYSTORE" ] || { echo "error: missing release keystore: ${KEYSTORE}" >&2; exit 1; }', build)
+        self.assertNotIn("-genkeypair", build)
+
     def test_candidate_preserves_the_accepted_kg2_baseline_and_expands_capacity_safely(self):
         build = BUILD_SCRIPT.read_text("utf-8")
 
@@ -27,9 +40,11 @@ class NativeDockRomCandidateContractTest(unittest.TestCase):
         self.assertIn('raw_super_sha256=${raw_super_hash}', build)
         self.assertIn('dd if="$RAW_SUPER" bs=512', build)
         self.assertIn('r2-build-smartisax-shell-gradle.sh', build)
-        self.assertIn('EXPECTED_SMARTISAX_APK_SHA256="ce93004c403ab09a29ba3d049e6cf388ab7e50760d27819466432c7e82ab979f"', build)
+        self.assertIn('EXPECTED_SMARTISAX_APK_SHA256="2530b995fc2d0d17ea55a92e0d9bb71b4d9ea3ef1c06208aec19acb402c2f137"', build)
         self.assertIn('EXPECTED_SMARTISAX_SIGNER_SHA256="78d0cf96562b267e3498594278a9db14bdaa6d8e0b381a996f3b5729008af060"', build)
-        self.assertIn('verify --print-certs', build)
+        self.assertIn('verify --verbose --print-certs', build)
+        self.assertIn('Verified using v3 scheme (APK Signature Scheme v3): true', build)
+        self.assertIn('Number of signers: 1', build)
         self.assertIn('verify_raw_retained_partition_hashes', build)
         self.assertIn('source_partition_hashes.tsv', build)
         self.assertIn('raw_retained_partition_hashes.tsv', build)
@@ -63,9 +78,11 @@ class NativeDockRomCandidateContractTest(unittest.TestCase):
         self.assertIn('raw_system_b_slice_sha256', verify)
         self.assertIn('raw_super_sha256', verify)
         self.assertIn('dd if="$RAW_VERIFY_SUPER" bs=512', verify)
-        self.assertIn('EXPECTED_SMARTISAX_APK_SHA256="ce93004c403ab09a29ba3d049e6cf388ab7e50760d27819466432c7e82ab979f"', verify)
+        self.assertIn('EXPECTED_SMARTISAX_APK_SHA256="2530b995fc2d0d17ea55a92e0d9bb71b4d9ea3ef1c06208aec19acb402c2f137"', verify)
         self.assertIn('EXPECTED_SMARTISAX_SIGNER_SHA256="78d0cf96562b267e3498594278a9db14bdaa6d8e0b381a996f3b5729008af060"', verify)
-        self.assertIn('verify --print-certs', verify)
+        self.assertIn('verify --verbose --print-certs', verify)
+        self.assertIn('Verified using v3 scheme (APK Signature Scheme v3): true', verify)
+        self.assertIn('Number of signers: 1', verify)
         self.assertIn('verify_raw_retained_partition_hashes', verify)
         self.assertIn('product_b', verify)
         self.assertIn('source_${name}_sha256', verify)
