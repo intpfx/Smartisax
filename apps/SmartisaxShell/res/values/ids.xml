@@ -2,4 +2,7 @@
 <resources>
     <item name="native_dock_search_header" type="id" />
     <item name="native_dock_content_list" type="id" />
+    <item name="native_dock_action_collapse" type="id" />
+    <item name="native_dock_action_half_expand" type="id" />
+    <item name="native_dock_action_expand" type="id" />
 </resources>

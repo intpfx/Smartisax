@@ -9,4 +9,10 @@
     <string name="native_dock_handle">Dock 拖动柄</string>
     <string name="native_dock_preview">原生 Dock 预览</string>
     <string name="native_dock_loading">正在准备原生 Dock 控制项</string>
+    <string name="native_dock_action_collapse">收起 Dock</string>
+    <string name="native_dock_action_half_expand">展开至半屏</string>
+    <string name="native_dock_action_expand">完全展开 Dock</string>
+    <string name="native_dock_state_collapsed">Dock 已收起</string>
+    <string name="native_dock_state_half_expanded">Dock 已展开至半屏</string>
+    <string name="native_dock_state_expanded">Dock 已完全展开</string>
 </resources>

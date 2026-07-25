@@ -9,12 +9,22 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.coordinatorlayout.widget.CoordinatorLayout
+import androidx.core.view.AccessibilityDelegateCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.smartisax.browser.R
 
 internal class NativeDockView(context: Context) : LinearLayout(context) {
+    private val dragHandle = TextView(context).apply {
+        contentDescription = context.getString(R.string.native_dock_handle)
+        gravity = Gravity.CENTER
+        minimumHeight = dp(HANDLE_MIN_HEIGHT_DP)
+        text = context.getString(R.string.native_dock_handle)
+        setTextColor(Color.WHITE)
+    }
     private val searchHeader = TextView(context).apply {
         id = R.id.native_dock_search_header
         gravity = Gravity.CENTER_VERTICAL
@@ -43,13 +53,7 @@ internal class NativeDockView(context: Context) : LinearLayout(context) {
         elevation = dp(ELEVATION_DP).toFloat()
 
         addView(
-            TextView(context).apply {
-                contentDescription = context.getString(R.string.native_dock_handle)
-                gravity = Gravity.CENTER
-                minimumHeight = dp(HANDLE_MIN_HEIGHT_DP)
-                text = context.getString(R.string.native_dock_handle)
-                setTextColor(Color.WHITE)
-            },
+            dragHandle,
             LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(HANDLE_MIN_HEIGHT_DP)),
         )
         addView(
@@ -96,7 +100,82 @@ internal class NativeDockView(context: Context) : LinearLayout(context) {
                 NativeDockSheetEvent.SEARCH_HEADER_REQUESTED,
             ).toMaterialState()
         }
+        bindDragHandleAccessibility(behavior)
         return behavior
+    }
+
+    private fun bindDragHandleAccessibility(behavior: BottomSheetBehavior<NativeDockView>) {
+        ViewCompat.setAccessibilityDelegate(
+            dragHandle,
+            object : AccessibilityDelegateCompat() {
+                override fun onInitializeAccessibilityNodeInfo(
+                    host: View,
+                    info: AccessibilityNodeInfoCompat,
+                ) {
+                    super.onInitializeAccessibilityNodeInfo(host, info)
+                    info.addAction(
+                        AccessibilityNodeInfoCompat.AccessibilityActionCompat(
+                            R.id.native_dock_action_collapse,
+                            context.getString(R.string.native_dock_action_collapse),
+                        ),
+                    )
+                    info.addAction(
+                        AccessibilityNodeInfoCompat.AccessibilityActionCompat(
+                            R.id.native_dock_action_half_expand,
+                            context.getString(R.string.native_dock_action_half_expand),
+                        ),
+                    )
+                    info.addAction(
+                        AccessibilityNodeInfoCompat.AccessibilityActionCompat(
+                            R.id.native_dock_action_expand,
+                            context.getString(R.string.native_dock_action_expand),
+                        ),
+                    )
+                }
+
+                override fun performAccessibilityAction(
+                    host: View,
+                    action: Int,
+                    args: android.os.Bundle?,
+                ): Boolean = when (action) {
+                    R.id.native_dock_action_collapse -> {
+                        behavior.state = BottomSheetBehavior.STATE_COLLAPSED
+                        updateDragHandleStateDescription(behavior.state)
+                        true
+                    }
+                    R.id.native_dock_action_half_expand -> {
+                        behavior.state = BottomSheetBehavior.STATE_HALF_EXPANDED
+                        updateDragHandleStateDescription(behavior.state)
+                        true
+                    }
+                    R.id.native_dock_action_expand -> {
+                        behavior.state = BottomSheetBehavior.STATE_EXPANDED
+                        updateDragHandleStateDescription(behavior.state)
+                        true
+                    }
+                    else -> super.performAccessibilityAction(host, action, args)
+                }
+            },
+        )
+        behavior.addBottomSheetCallback(
+            object : BottomSheetBehavior.BottomSheetCallback() {
+                override fun onStateChanged(bottomSheet: View, newState: Int) {
+                    updateDragHandleStateDescription(newState)
+                }
+
+                override fun onSlide(bottomSheet: View, slideOffset: Float) = Unit
+            },
+        )
+        updateDragHandleStateDescription(behavior.state)
+    }
+
+    private fun updateDragHandleStateDescription(state: Int) {
+        val description = when (state) {
+            BottomSheetBehavior.STATE_EXPANDED -> R.string.native_dock_state_expanded
+            BottomSheetBehavior.STATE_COLLAPSED -> R.string.native_dock_state_collapsed
+            else -> R.string.native_dock_state_half_expanded
+        }
+        ViewCompat.setStateDescription(dragHandle, context.getString(description))
     }
 
     private fun dp(value: Int): Int =
