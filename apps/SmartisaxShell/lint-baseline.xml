@@ -2,83 +2,6 @@
 <issues format="6" by="lint 8.13.2" type="baseline" client="gradle" dependencies="false" name="AGP (8.13.2)" variant="all" version="8.13.2">
 
     <issue
-        id="MissingPermission"
-        message="Call requires permission which may be rejected by user: code should explicitly check to see if permission is available (with `checkPermission`) or explicitly handle a potential `SecurityException`"
-        errorLine1="        boolean accepted = enabled ? adapter.enable() : adapter.disable();"
-        errorLine2="                                     ~~~~~~~~~~~~~~~~">
-        <location
-            file="src/com/smartisax/browser/ShellBridge.java"
-            line="785"
-            column="38"/>
-    </issue>
-
-    <issue
-        id="MissingPermission"
-        message="Call requires permission which may be rejected by user: code should explicitly check to see if permission is available (with `checkPermission`) or explicitly handle a potential `SecurityException`"
-        errorLine1="        boolean accepted = enabled ? adapter.enable() : adapter.disable();"
-        errorLine2="                                                        ~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/com/smartisax/browser/ShellBridge.java"
-            line="785"
-            column="57"/>
-    </issue>
-
-    <issue
-        id="MissingPermission"
-        message="Missing permissions required by BluetoothAdapter.disable: android.permission.BLUETOOTH_CONNECT"
-        errorLine1="        boolean accepted = enabled ? adapter.enable() : adapter.disable();"
-        errorLine2="                                                        ~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/com/smartisax/browser/ShellBridge.java"
-            line="785"
-            column="57"/>
-    </issue>
-
-    <issue
-        id="MissingPermission"
-        message="Missing permissions required by BluetoothAdapter.enable: android.permission.BLUETOOTH_CONNECT"
-        errorLine1="        boolean accepted = enabled ? adapter.enable() : adapter.disable();"
-        errorLine2="                                     ~~~~~~~~~~~~~~~~">
-        <location
-            file="src/com/smartisax/browser/ShellBridge.java"
-            line="785"
-            column="38"/>
-    </issue>
-
-    <issue
-        id="BlockedPrivateApi"
-        message="Reflective access to isRotationLocked is forbidden when targeting API 30 and above"
-        errorLine1="            Method method = policy.getDeclaredMethod(&quot;isRotationLocked&quot;, Context.class);"
-        errorLine2="                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/com/smartisax/browser/ShellBridge.java"
-            line="803"
-            column="29"/>
-    </issue>
-
-    <issue
-        id="BlockedPrivateApi"
-        message="Reflective access to setRotationLock is forbidden when targeting API 30 and above"
-        errorLine1="            Method method = policy.getDeclaredMethod(&quot;setRotationLock&quot;, Context.class, boolean.class);"
-        errorLine2="                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/com/smartisax/browser/ShellBridge.java"
-            line="815"
-            column="29"/>
-    </issue>
-
-    <issue
-        id="DefaultLocale"
-        message="Implicitly using the default locale is a common source of bugs: Use `toLowerCase(Locale)` instead. For strings meant to be internal use `Locale.ROOT`, otherwise `Locale.getDefault()`."
-        errorLine1="                    !request.goal.lowercase(Locale.getDefault()).contains(&quot;finish&quot;)"
-        errorLine2="                                  ~~~~~~~~~">
-        <location
-            file="src/com/smartisax/browser/SmartisaxAgentProvider.kt"
-            line="487"
-            column="35"/>
-    </issue>
-
-    <issue
         id="DefaultLocale"
         message="Implicitly using the default locale is a common source of bugs: Use `toLowerCase(Locale)` instead. For strings meant to be internal use `Locale.ROOT`, otherwise `Locale.getDefault()`."
         errorLine1="        val value = error.orEmpty().toLowerCase()"
@@ -92,45 +15,45 @@
     <issue
         id="DefaultLocale"
         message="Implicitly using the default locale is a common source of bugs: Use `toLowerCase(Locale)` instead. For strings meant to be internal use `Locale.ROOT`, otherwise `Locale.getDefault()`."
-        errorLine1="            boolean isMoveChannel = label.toLowerCase().contains(&quot;move&quot;);"
-        errorLine2="                                          ~~~~~~~~~~~">
+        errorLine1="            val isMoveChannel = label.toLowerCase().contains(&quot;move&quot;)"
+        errorLine2="                                      ~~~~~~~~~~~">
         <location
-            file="src/com/smartisax/browser/SmartisaxWebRtcRuntime.java"
-            line="931"
-            column="43"/>
-    </issue>
-
-    <issue
-        id="DiscouragedPrivateApi"
-        message="Reflective access to getInstance, which is not part of the public SDK and therefore likely to change in future Android releases"
-        errorLine1="        Method getInstance = inputManagerClass.getDeclaredMethod(&quot;getInstance&quot;);"
-        errorLine2="                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/com/smartisax/browser/ShellBridge.java"
-            line="1313"
-            column="30"/>
-    </issue>
-
-    <issue
-        id="DiscouragedPrivateApi"
-        message="Reflective access to injectInputEvent, which is not part of the public SDK and therefore likely to change in future Android releases"
-        errorLine1="        Method inject = inputManagerClass.getDeclaredMethod(&quot;injectInputEvent&quot;, InputEvent.class, int.class);"
-        errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/com/smartisax/browser/ShellBridge.java"
-            line="1315"
-            column="25"/>
+            file="src/com/smartisax/browser/SmartisaxWebRtcRuntime.kt"
+            line="1232"
+            column="39"/>
     </issue>
 
     <issue
         id="DiscouragedPrivateApi"
         message="Reflective access to getService, which is not part of the public SDK and therefore likely to change in future Android releases"
-        errorLine1="        java.lang.reflect.Method getService = serviceManagerClass.getDeclaredMethod(&quot;getService&quot;, String.class);"
-        errorLine2="                                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        errorLine1="        val getService = serviceManager.getDeclaredMethod(&quot;getService&quot;, String::class.java)"
+        errorLine2="                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/com/smartisax/browser/ShellBridge.java"
-            line="1539"
-            column="47"/>
+            file="src/com/smartisax/browser/platform/AdbBinderGateway.kt"
+            line="93"
+            column="26"/>
+    </issue>
+
+    <issue
+        id="DiscouragedPrivateApi"
+        message="Reflective access to getInstance, which is not part of the public SDK and therefore likely to change in future Android releases"
+        errorLine1="        val getInstance = inputManagerClass.getDeclaredMethod(&quot;getInstance&quot;)"
+        errorLine2="                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/com/smartisax/browser/platform/MomentaryControlsGateway.kt"
+            line="42"
+            column="27"/>
+    </issue>
+
+    <issue
+        id="DiscouragedPrivateApi"
+        message="Reflective access to injectInputEvent, which is not part of the public SDK and therefore likely to change in future Android releases"
+        errorLine1="        val inject = inputManagerClass.getDeclaredMethod("
+        errorLine2="                     ^">
+        <location
+            file="src/com/smartisax/browser/platform/MomentaryControlsGateway.kt"
+            line="44"
+            column="22"/>
     </issue>
 
     <issue
@@ -169,67 +92,78 @@
     <issue
         id="DiscouragedPrivateApi"
         message="Reflective access to getService, which is not part of the public SDK and therefore likely to change in future Android releases"
-        errorLine1="        Method getService = serviceManager.getDeclaredMethod(&quot;getService&quot;, String.class);"
-        errorLine2="                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        errorLine1="            val getService = serviceManager.getDeclaredMethod(&quot;getService&quot;, String::class.java)"
+        errorLine2="                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/com/smartisax/browser/SmartisaxProjectionCapture.java"
+            file="src/com/smartisax/browser/SmartisaxProjectionCapture.kt"
+            line="107"
+            column="30"/>
+    </issue>
+
+    <issue
+        id="PrivateApi"
+        message="Accessing internal APIs via reflection is not supported and may not work on all devices or in the future"
+        errorLine1="        val serviceManager = Class.forName(&quot;android.os.ServiceManager&quot;)"
+        errorLine2="                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/com/smartisax/browser/platform/AdbBinderGateway.kt"
+            line="92"
+            column="30"/>
+    </issue>
+
+    <issue
+        id="PrivateApi"
+        message="Accessing internal APIs via reflection is not supported and may not work on all devices or in the future"
+        errorLine1="                val graphicBufferClass = Class.forName(&quot;android.graphics.GraphicBuffer&quot;)"
+        errorLine2="                                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/com/smartisax/browser/DevicePortalService.kt"
+            line="1724"
+            column="42"/>
+    </issue>
+
+    <issue
+        id="PrivateApi"
+        message="Accessing internal APIs via reflection is not supported and may not work on all devices or in the future"
+        errorLine1="            val callbackClass = Class.forName(QuickControlsContract.HOTSPOT_CALLBACK_CLASS)"
+        errorLine2="                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/com/smartisax/browser/platform/QuickControlsHardwareGateway.kt"
+            line="113"
+            column="33"/>
+    </issue>
+
+    <issue
+        id="PrivateApi"
+        message="Accessing internal APIs via reflection is not supported and may not work on all devices or in the future"
+        errorLine1="        val policy = Class.forName(QuickControlsContract.ROTATION_POLICY_CLASS)"
+        errorLine2="                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/com/smartisax/browser/platform/QuickControlsHardwareGateway.kt"
             line="122"
+            column="22"/>
+    </issue>
+
+    <issue
+        id="PrivateApi"
+        message="Accessing internal APIs via reflection is not supported and may not work on all devices or in the future"
+        errorLine1="        val policy = Class.forName(QuickControlsContract.ROTATION_POLICY_CLASS)"
+        errorLine2="                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/com/smartisax/browser/platform/QuickControlsHardwareGateway.kt"
+            line="129"
+            column="22"/>
+    </issue>
+
+    <issue
+        id="PrivateApi"
+        message="Accessing internal APIs via reflection is not supported and may not work on all devices or in the future"
+        errorLine1="                            Class.forName(&quot;android.graphics.GraphicBuffer&quot;)"
+        errorLine2="                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/com/smartisax/browser/SmartisaxAgentProvider.kt"
+            line="979"
             column="29"/>
-    </issue>
-
-    <issue
-        id="PrivateApi"
-        message="Accessing internal APIs via reflection is not supported and may not work on all devices or in the future"
-        errorLine1="                Class&lt;?> graphicBufferClass = Class.forName(&quot;android.graphics.GraphicBuffer&quot;);"
-        errorLine2="                                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/com/smartisax/browser/DevicePortalService.java"
-            line="1542"
-            column="47"/>
-    </issue>
-
-    <issue
-        id="PrivateApi"
-        message="Accessing internal APIs via reflection is not supported and may not work on all devices or in the future"
-        errorLine1="            Class&lt;?> policy = Class.forName(ROTATION_POLICY_CLASS);"
-        errorLine2="                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/com/smartisax/browser/ShellBridge.java"
-            line="802"
-            column="31"/>
-    </issue>
-
-    <issue
-        id="PrivateApi"
-        message="Accessing internal APIs via reflection is not supported and may not work on all devices or in the future"
-        errorLine1="            Class&lt;?> policy = Class.forName(ROTATION_POLICY_CLASS);"
-        errorLine2="                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/com/smartisax/browser/ShellBridge.java"
-            line="814"
-            column="31"/>
-    </issue>
-
-    <issue
-        id="PrivateApi"
-        message="Accessing internal APIs via reflection is not supported and may not work on all devices or in the future"
-        errorLine1="                Method method = method(wifiManager.getClass(), &quot;startTetheredHotspot&quot;, Class.forName(&quot;android.net.TetheringManager$StartTetheringCallback&quot;));"
-        errorLine2="                                                                                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/com/smartisax/browser/ShellBridge.java"
-            line="870"
-            column="88"/>
-    </issue>
-
-    <issue
-        id="PrivateApi"
-        message="Accessing internal APIs via reflection is not supported and may not work on all devices or in the future"
-        errorLine1="        Class&lt;?> serviceManagerClass = Class.forName(&quot;android.os.ServiceManager&quot;);"
-        errorLine2="                                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/com/smartisax/browser/ShellBridge.java"
-            line="1538"
-            column="40"/>
     </issue>
 
     <issue
@@ -246,45 +180,23 @@
     <issue
         id="PrivateApi"
         message="Accessing internal APIs via reflection is not supported and may not work on all devices or in the future"
-        errorLine1="        Class&lt;?> serviceManager = Class.forName(&quot;android.os.ServiceManager&quot;);"
-        errorLine2="                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        errorLine1="            val serviceManager = Class.forName(&quot;android.os.ServiceManager&quot;)"
+        errorLine2="                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/com/smartisax/browser/SmartisaxProjectionCapture.java"
-            line="121"
-            column="35"/>
+            file="src/com/smartisax/browser/SmartisaxProjectionCapture.kt"
+            line="106"
+            column="34"/>
     </issue>
 
     <issue
-        id="PrivateApi"
-        message="Accessing internal APIs via reflection is not supported and may not work on all devices or in the future"
-        errorLine1="                            Class.forName(&quot;android.graphics.GraphicBuffer&quot;)"
-        errorLine2="                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        id="TrimLambda"
+        message="The lambda argument (`{ it &lt;= &apos; &apos; }`) is unnecessary"
+        errorLine1="                value.replace(&apos;\n&apos;, &apos; &apos;).replace(&apos;\r&apos;, &apos; &apos;).trim { it &lt;= &apos; &apos; }"
+        errorLine2="                                                                 ~~~~~~~~~~~~~">
         <location
-            file="src/com/smartisax/browser/SmartisaxAgentProvider.kt"
-            line="977"
-            column="29"/>
-    </issue>
-
-    <issue
-        id="WrongConstant"
-        message="Must be one of: Context.POWER_SERVICE, Context.WINDOW_SERVICE, Context.LAYOUT_INFLATER_SERVICE, Context.ACCOUNT_SERVICE, Context.ACTIVITY_SERVICE, Context.ALARM_SERVICE, Context.NOTIFICATION_SERVICE, Context.ACCESSIBILITY_SERVICE, Context.CAPTIONING_SERVICE, Context.KEYGUARD_SERVICE, Context.LOCATION_SERVICE, Context.HEALTHCONNECT_SERVICE, Context.SEARCH_SERVICE, Context.SENSOR_SERVICE, Context.STORAGE_SERVICE, Context.STORAGE_STATS_SERVICE, Context.WALLPAPER_SERVICE, Context.VIBRATOR_MANAGER_SERVICE, Context.VIBRATOR_SERVICE, Context.CONNECTIVITY_SERVICE, Context.IPSEC_SERVICE, Context.VPN_MANAGEMENT_SERVICE, Context.NETWORK_STATS_SERVICE, Context.WIFI_SERVICE, Context.WIFI_AWARE_SERVICE, Context.WIFI_P2P_SERVICE, Context.WIFI_RTT_RANGING_SERVICE, Context.NSD_SERVICE, Context.AUDIO_SERVICE, Context.FINGERPRINT_SERVICE, Context.BIOMETRIC_SERVICE, Context.MEDIA_ROUTER_SERVICE, Context.TELEPHONY_SERVICE, Context.TELEPHONY_SUBSCRIPTION_SERVICE, Context.CARRIER_CONFIG_SERVICE, Context.EUICC_SERVICE, Context.TELECOM_SERVICE, Context.CLIPBOARD_SERVICE, Context.INPUT_METHOD_SERVICE, Context.TEXT_SERVICES_MANAGER_SERVICE, Context.TEXT_CLASSIFICATION_SERVICE, Context.APPWIDGET_SERVICE, Context.DROPBOX_SERVICE, Context.DEVICE_POLICY_SERVICE, Context.UI_MODE_SERVICE, Context.DOWNLOAD_SERVICE, Context.NFC_SERVICE, Context.BLUETOOTH_SERVICE, Context.USB_SERVICE, Context.LAUNCHER_APPS_SERVICE, Context.INPUT_SERVICE, Context.DISPLAY_SERVICE, Context.USER_SERVICE, Context.RESTRICTIONS_SERVICE, Context.APP_OPS_SERVICE, Context.ROLE_SERVICE, Context.CAMERA_SERVICE, Context.PRINT_SERVICE, Context.CONSUMER_IR_SERVICE, Context.TV_INTERACTIVE_APP_SERVICE, Context.TV_INPUT_SERVICE, Context.USAGE_STATS_SERVICE, Context.MEDIA_SESSION_SERVICE, Context.MEDIA_COMMUNICATION_SERVICE, Context.BATTERY_SERVICE, Context.JOB_SCHEDULER_SERVICE, Context.PERSISTENT_DATA_BLOCK_SERVICE, Context.MEDIA_PROJECTION_SERVICE, Context.MIDI_SERVICE, Context.HARDWARE_PROPERTIES_SERVICE, Context.SHORTCUT_SERVICE, Context.SYSTEM_HEALTH_SERVICE, Context.COMPANION_DEVICE_SERVICE, Context.VIRTUAL_DEVICE_SERVICE, Context.CROSS_PROFILE_APPS_SERVICE, Context.LOCALE_SERVICE, Context.MEDIA_METRICS_SERVICE, Context.DISPLAY_HASH_SERVICE, Context.CREDENTIAL_SERVICE, Context.DEVICE_LOCK_SERVICE, Context.GRAMMATICAL_INFLECTION_SERVICE, Context.SECURITY_STATE_SERVICE, Context.CONTACT_KEYS_SERVICE"
-        errorLine1="            DisplayManager displayManager = (DisplayManager) context.getSystemService(DISPLAY_MANAGER_SERVICE);"
-        errorLine2="                                                                                      ~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/com/smartisax/browser/ShellBridge.java"
-            line="836"
-            column="87"/>
-    </issue>
-
-    <issue
-        id="WrongConstant"
-        message="Must be one of: Context.POWER_SERVICE, Context.WINDOW_SERVICE, Context.LAYOUT_INFLATER_SERVICE, Context.ACCOUNT_SERVICE, Context.ACTIVITY_SERVICE, Context.ALARM_SERVICE, Context.NOTIFICATION_SERVICE, Context.ACCESSIBILITY_SERVICE, Context.CAPTIONING_SERVICE, Context.KEYGUARD_SERVICE, Context.LOCATION_SERVICE, Context.HEALTHCONNECT_SERVICE, Context.SEARCH_SERVICE, Context.SENSOR_SERVICE, Context.STORAGE_SERVICE, Context.STORAGE_STATS_SERVICE, Context.WALLPAPER_SERVICE, Context.VIBRATOR_MANAGER_SERVICE, Context.VIBRATOR_SERVICE, Context.CONNECTIVITY_SERVICE, Context.IPSEC_SERVICE, Context.VPN_MANAGEMENT_SERVICE, Context.NETWORK_STATS_SERVICE, Context.WIFI_SERVICE, Context.WIFI_AWARE_SERVICE, Context.WIFI_P2P_SERVICE, Context.WIFI_RTT_RANGING_SERVICE, Context.NSD_SERVICE, Context.AUDIO_SERVICE, Context.FINGERPRINT_SERVICE, Context.BIOMETRIC_SERVICE, Context.MEDIA_ROUTER_SERVICE, Context.TELEPHONY_SERVICE, Context.TELEPHONY_SUBSCRIPTION_SERVICE, Context.CARRIER_CONFIG_SERVICE, Context.EUICC_SERVICE, Context.TELECOM_SERVICE, Context.CLIPBOARD_SERVICE, Context.INPUT_METHOD_SERVICE, Context.TEXT_SERVICES_MANAGER_SERVICE, Context.TEXT_CLASSIFICATION_SERVICE, Context.APPWIDGET_SERVICE, Context.DROPBOX_SERVICE, Context.DEVICE_POLICY_SERVICE, Context.UI_MODE_SERVICE, Context.DOWNLOAD_SERVICE, Context.NFC_SERVICE, Context.BLUETOOTH_SERVICE, Context.USB_SERVICE, Context.LAUNCHER_APPS_SERVICE, Context.INPUT_SERVICE, Context.DISPLAY_SERVICE, Context.USER_SERVICE, Context.RESTRICTIONS_SERVICE, Context.APP_OPS_SERVICE, Context.ROLE_SERVICE, Context.CAMERA_SERVICE, Context.PRINT_SERVICE, Context.CONSUMER_IR_SERVICE, Context.TV_INTERACTIVE_APP_SERVICE, Context.TV_INPUT_SERVICE, Context.USAGE_STATS_SERVICE, Context.MEDIA_SESSION_SERVICE, Context.MEDIA_COMMUNICATION_SERVICE, Context.BATTERY_SERVICE, Context.JOB_SCHEDULER_SERVICE, Context.PERSISTENT_DATA_BLOCK_SERVICE, Context.MEDIA_PROJECTION_SERVICE, Context.MIDI_SERVICE, Context.HARDWARE_PROPERTIES_SERVICE, Context.SHORTCUT_SERVICE, Context.SYSTEM_HEALTH_SERVICE, Context.COMPANION_DEVICE_SERVICE, Context.VIRTUAL_DEVICE_SERVICE, Context.CROSS_PROFILE_APPS_SERVICE, Context.LOCALE_SERVICE, Context.MEDIA_METRICS_SERVICE, Context.DISPLAY_HASH_SERVICE, Context.CREDENTIAL_SERVICE, Context.DEVICE_LOCK_SERVICE, Context.GRAMMATICAL_INFLECTION_SERVICE, Context.SECURITY_STATE_SERVICE, Context.CONTACT_KEYS_SERVICE"
-        errorLine1="            DisplayManager displayManager = (DisplayManager) context.getSystemService(DISPLAY_MANAGER_SERVICE);"
-        errorLine2="                                                                                      ~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/com/smartisax/browser/ShellBridge.java"
-            line="1001"
-            column="87"/>
+            file="src/com/smartisax/browser/SmartisaxAccessibilityService.kt"
+            line="660"
+            column="66"/>
     </issue>
 
     <issue
@@ -420,58 +332,14 @@
     </issue>
 
     <issue
-        id="AndroidGradlePluginVersion"
-        message="A newer version of Gradle than 8.13 is available: 8.14.5"
-        errorLine1="distributionUrl=https\://services.gradle.org/distributions/gradle-8.13-bin.zip"
-        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="$HOME/Documents/Smartisax/.worktrees/smartisax-bugfix-staged/gradle/wrapper/gradle-wrapper.properties"
-            line="3"
-            column="17"/>
-    </issue>
-
-    <issue
         id="GradleDependency"
         message="A newer version of `compileSdkVersion` than 35 is available: 36"
         errorLine1="    compileSdk = 35"
         errorLine2="    ~~~~~~~~~~~~~~~">
         <location
             file="build.gradle.kts"
-            line="13"
+            line="14"
             column="5"/>
-    </issue>
-
-    <issue
-        id="GradleDependency"
-        message="A newer version of androidx.core:core-ktx than 1.16.0 is available: 1.19.0"
-        errorLine1="core = &quot;1.16.0&quot;"
-        errorLine2="       ~~~~~~~~">
-        <location
-            file="$HOME/Documents/Smartisax/.worktrees/smartisax-bugfix-staged/gradle/libs.versions.toml"
-            line="6"
-            column="8"/>
-    </issue>
-
-    <issue
-        id="GradleDependency"
-        message="A newer version of androidx.lifecycle:lifecycle-runtime-ktx than 2.9.4 is available: 2.11.0"
-        errorLine1="lifecycle = &quot;2.9.4&quot;"
-        errorLine2="            ~~~~~~~">
-        <location
-            file="$HOME/Documents/Smartisax/.worktrees/smartisax-bugfix-staged/gradle/libs.versions.toml"
-            line="7"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="GradleDependency"
-        message="A newer version of androidx.lifecycle:lifecycle-viewmodel-ktx than 2.9.4 is available: 2.11.0"
-        errorLine1="lifecycle = &quot;2.9.4&quot;"
-        errorLine2="            ~~~~~~~">
-        <location
-            file="$HOME/Documents/Smartisax/.worktrees/smartisax-bugfix-staged/gradle/libs.versions.toml"
-            line="7"
-            column="13"/>
     </issue>
 
     <issue
@@ -494,17 +362,6 @@
             file="AndroidManifest.xml"
             line="9"
             column="9"/>
-    </issue>
-
-    <issue
-        id="NewerVersionAvailable"
-        message="A newer version of org.jetbrains.kotlin.android than 2.3.21 is available: 2.4.10"
-        errorLine1="kotlin = &quot;2.3.21&quot;"
-        errorLine2="         ~~~~~~~~">
-        <location
-            file="$HOME/Documents/Smartisax/.worktrees/smartisax-bugfix-staged/gradle/libs.versions.toml"
-            line="3"
-            column="10"/>
     </issue>
 
     <issue
@@ -558,7 +415,7 @@
         errorLine2="        ~~~~~~~~~~~~~~">
         <location
             file="build.gradle.kts"
-            line="17"
+            line="18"
             column="9"/>
     </issue>
 
@@ -568,8 +425,8 @@
         errorLine1="                    if (Build.VERSION.SDK_INT >= 29) {"
         errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/com/smartisax/browser/DevicePortalService.java"
-            line="752"
+            file="src/com/smartisax/browser/DevicePortalService.kt"
+            line="1443"
             column="25"/>
     </issue>
 
@@ -581,17 +438,6 @@
         <location
             file="src/com/smartisax/browser/ShellActivity.java"
             line="205"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="StaticFieldLeak"
-        message="Do not place Android context classes in static fields (static reference to `PortalServer` which has field `service` pointing to `Service`); this is a memory leak"
-        errorLine1="    private static PortalServer server;"
-        errorLine2="            ~~~~~~">
-        <location
-            file="src/com/smartisax/browser/DevicePortalService.java"
-            line="67"
             column="13"/>
     </issue>
 
@@ -651,14 +497,80 @@
     </issue>
 
     <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="            context.applicationContext"
+        errorLine2="            ^">
+        <location
+            file="src/com/smartisax/browser/DevicePortalService.kt"
+            line="237"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `Bitmap.scale` instead?"
+        errorLine1="        ): Bitmap = Bitmap.createScaledBitmap(bitmap, width, height, filter)"
+        errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/com/smartisax/browser/DevicePortalService.kt"
+            line="349"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `String.toUri` instead?"
+        errorLine1="                Uri.parse(QuickControlsContract.READ_MODE_URI),"
+        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/com/smartisax/browser/platform/QuickControlsSystemGateway.kt"
+            line="85"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="            val editor = preferences.edit()"
+        errorLine2="                         ~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/com/smartisax/browser/SmartisaxAgentProvider.kt"
+            line="99"
+            column="26"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="            val editor = preferences.edit()"
+        errorLine2="                         ~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/com/smartisax/browser/SmartisaxAgentProvider.kt"
+            line="99"
+            column="26"/>
+    </issue>
+
+    <issue
         id="RtlHardcoded"
         message="Use &quot;`Gravity.START`&quot; instead of &quot;`Gravity.LEFT`&quot; to ensure correct behavior in right-to-left locales"
-        errorLine1="        params.gravity = Gravity.TOP | Gravity.LEFT;"
-        errorLine2="                                               ~~~~">
+        errorLine1="            params.gravity = Gravity.TOP or Gravity.LEFT"
+        errorLine2="                                                    ~~~~">
         <location
-            file="src/com/smartisax/browser/SmartisaxTouchMarker.java"
-            line="64"
-            column="48"/>
+            file="src/com/smartisax/browser/SmartisaxTouchMarker.kt"
+            line="322"
+            column="53"/>
+    </issue>
+
+    <issue
+        id="RtlHardcoded"
+        message="Use &quot;`Gravity.START`&quot; instead of &quot;`Gravity.LEFT`&quot; to ensure correct behavior in right-to-left locales"
+        errorLine1="            params.gravity = Gravity.TOP or Gravity.LEFT"
+        errorLine2="                                                    ~~~~">
+        <location
+            file="src/com/smartisax/browser/SmartisaxTouchMarker.kt"
+            line="322"
+            column="53"/>
     </issue>
 
 </issues>

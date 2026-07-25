@@ -54,7 +54,7 @@ class PortalBootReceiverMigrationTest(unittest.TestCase):
         java = sorted(source_root.rglob("*.java"))
         kotlin = sorted(source_root.rglob("*.kt"))
         self.assertEqual(
-            (5, 2406, 28),
+            (1, 217, 31),
             (
                 len(java),
                 sum(len(path.read_text("utf-8").splitlines()) for path in java),

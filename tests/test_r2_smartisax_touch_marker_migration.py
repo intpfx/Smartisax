@@ -20,14 +20,14 @@ BASELINE = ROOT / "apps/SmartisaxShell/lint-baseline.xml"
 FROZEN = {
     SRC / "ShellActivity.java":
         "9086655f3031c25647d64aee55540c96c8d0f225ad6610c3c2665cfb5585c478",
-    SRC / "DevicePortalService.java":
-        "7fd2bcc982e408759d97119b079521e2986d6fef32bbf81e66356d8dfaa863a3",
+    SRC / "DevicePortalService.kt":
+        "df38046e5fe4a851187f70ea09b30cc53e6cb8dfbf8b353ffe17ef30cb93fac9",
     SRC / "SmartisaxInputController.kt":
-        "0c51a676a5a4806913c45ab59ba91c76a971d69e67d3c271f4647e73134ccfe2",
-    SRC / "SmartisaxWebRtcRuntime.java":
-        "0d5e03251d8f8d5af4971845ffcf75af9836ff33aaa027c908c11528df9b6daf",
+        "d049144c0ef78577d788d1927788972f5f4cb0ccd03e6b96473b0bbbc74d6b49",
+    SRC / "SmartisaxWebRtcRuntime.kt":
+        "ec5c994fd6077ba40df00ebb7fc7bdc249f729c9bef727a9244eca0722549d92",
     SRC / "SmartisaxAgentProvider.kt":
-        "c8b035a7187458378310674c6736ffd72daaeef5d8e5ab36ade702e19af0d09a",
+        "972f07ec4007d06bf789f2eb8927002945a5b77989d5469c9ea9e81135b5a79d",
     ROOT / "apps/SmartisaxShell/AndroidManifest.xml":
         "652b6b7493038815829a2f18f7402b3f168cd3ef98f9b9603f194ceb8d90a22a",
     ROOT / "apps/SmartisaxShell/build.gradle.kts":
@@ -128,7 +128,7 @@ class SmartisaxTouchMarkerMigrationTest(unittest.TestCase):
         else:
             self.assertFalse(TARGET_JAVA.exists())
             self.assertTrue(TARGET_KOTLIN.is_file())
-            self.assertEqual((8, 6616, 25), (
+            self.assertEqual((1, 217, 31), (
                 len(java_files), java_lines, len(kotlin_files)
             ))
 
@@ -138,7 +138,7 @@ class SmartisaxTouchMarkerMigrationTest(unittest.TestCase):
                 "SmartisaxTouchMarker.attach(root)",
                 "SmartisaxTouchMarker.detach()",
             ],
-            "DevicePortalService.java": [
+            "DevicePortalService.kt": [
                 "SmartisaxTouchMarker.statusJson()",
                 "SmartisaxTouchMarker.MODE",
             ],
@@ -146,9 +146,10 @@ class SmartisaxTouchMarkerMigrationTest(unittest.TestCase):
                 "SmartisaxTouchMarker.flash(",
                 "SmartisaxTouchMarker.statusJson()",
             ],
-            "SmartisaxWebRtcRuntime.java": [
-                "requestUrgentInputFrameBoost(String reason)",
-                "requestInputFrameBoostBurst(String reason, int frameCount)",
+            "SmartisaxWebRtcRuntime.kt": [
+                "fun requestUrgentInputFrameBoost(reason: String?)",
+                "fun requestInputFrameBoostBurst(",
+                "frameCount: Int",
             ],
         }
         for name, needles in callers.items():
@@ -233,7 +234,7 @@ class SmartisaxTouchMarkerMigrationTest(unittest.TestCase):
             self.assertTrue(marker_records[0][1].attrib["file"].endswith(".java"))
         else:
             self.assertTrue(TARGET_KOTLIN.is_file())
-            self.assertEqual(61, len(records))
+            self.assertEqual(52, len(records))
             self.assertEqual(2, len(marker_records))
             self.assertTrue(all(
                 location.attrib["file"].endswith(".kt")
@@ -300,8 +301,34 @@ class SmartisaxTouchMarkerMigrationTest(unittest.TestCase):
             "apps/SmartisaxShell/lint-baseline.xml",
             "tools/r2-agent0-offline-tests.py",
         }
+        integration_shared = {
+            "apps/SmartisaxShell/test/com/smartisax/browser/SmartisaxWebRtcRuntimeCompatibilityTest.java",
+            "tests/test_r2_smartisax_accessibility_service_migration.py",
+            "tests/test_r2_smartisax_agent_providers_migration.py",
+            "tests/test_r2_smartisax_agent_runtime_migration.py",
+            "tests/test_r2_smartisax_device_portal_service_migration.py",
+            "tests/test_r2_smartisax_input_controller_migration.py",
+            "tests/test_r2_smartisax_kotlin_migration_baseline.py",
+            "tests/test_r2_smartisax_momentary_bridge_migration.py",
+            "tests/test_r2_smartisax_one_step_controller_migration.py",
+            "tests/test_r2_smartisax_platform_controls_migration.py",
+            "tests/test_r2_smartisax_portal_boot_receiver_migration.py",
+            "tests/test_r2_smartisax_projection_capture_migration.py",
+            "tests/test_r2_smartisax_quick_controls_migration.py",
+            "tests/test_r2_smartisax_screen_capture_migration.py",
+            "tests/test_r2_smartisax_theme_heading_migration.py",
+            "tests/test_r2_smartisax_touch_marker_migration.py",
+            "tests/test_r2_smartisax_webrtc_runtime_migration.py",
+            "tests/test_r2_smartisax_wireless_adb_migration.py",
+            "apps/SmartisaxShell/lint-baseline.xml",
+            "tools/r2-agent0-offline-tests.py",
+        }
         actual = set(changed)
-        permitted = allowed | shared if actual & shared else allowed
+        permitted = (
+            allowed | shared | integration_shared
+            if actual & integration_shared
+            else allowed
+        )
         self.assertTrue(actual.issubset(permitted), changed)
 
 

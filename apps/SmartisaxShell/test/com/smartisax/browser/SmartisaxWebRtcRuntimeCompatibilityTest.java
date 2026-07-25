@@ -192,11 +192,15 @@ public final class SmartisaxWebRtcRuntimeCompatibilityTest {
     @Test
     public void callerSitesStayOuterInvokestatic() throws Exception {
         String portal = javap("com.smartisax.browser.DevicePortalService$PortalServer");
-        String touch = javap("com.smartisax.browser.SmartisaxTouchMarker$MarkerView$1")
-                + javap("com.smartisax.browser.SmartisaxTouchMarker$MarkerView$2")
-                + javap("com.smartisax.browser.SmartisaxTouchMarker$MarkerView$3")
-                + javap("com.smartisax.browser.SmartisaxTouchMarker$MarkerView$3$1")
-                + javap("com.smartisax.browser.SmartisaxTouchMarker$MarkerView$4");
+        boolean kotlinTouch = classExists(
+                "com.smartisax.browser.SmartisaxTouchMarker$MarkerView$armDrawSyncedBoost$1");
+        String touch = kotlinTouch
+                ? javap("com.smartisax.browser.SmartisaxTouchMarker$MarkerView$armDrawSyncedBoost$1")
+                : javap("com.smartisax.browser.SmartisaxTouchMarker$MarkerView$1")
+                        + javap("com.smartisax.browser.SmartisaxTouchMarker$MarkerView$2")
+                        + javap("com.smartisax.browser.SmartisaxTouchMarker$MarkerView$3")
+                        + javap("com.smartisax.browser.SmartisaxTouchMarker$MarkerView$3$1")
+                        + javap("com.smartisax.browser.SmartisaxTouchMarker$MarkerView$4");
         String input = javap("com.smartisax.browser.SmartisaxInputController$Companion");
         PortalCallerStage portalStage =
                 classExists("com.smartisax.browser.DevicePortalService$Companion")
@@ -205,7 +209,19 @@ public final class SmartisaxWebRtcRuntimeCompatibilityTest {
         assertPortalRuntimeCallerAbi(portal, devicePortalSource(), portalStage);
         assertPortalRuntimeCallerOracleRejectsInvalidShapes();
 
-        assertEquals(2, countLines(touch, "invokestatic", "SmartisaxWebRtcRuntime."));
+        int legacyTouch = countLines(touch, "invokestatic", "SmartisaxWebRtcRuntime.");
+        int kotlinTouchCalls = countLines(
+                touch,
+                "invokevirtual",
+                "SmartisaxWebRtcRuntime$Companion.");
+        assertTrue(
+                "touch linkage must be exact legacy Java-owner or reviewed Kotlin-owner form",
+                (legacyTouch == 2 && kotlinTouchCalls == 0)
+                        || (legacyTouch == 0 && kotlinTouchCalls == 2));
+        assertEquals(kotlinTouchCalls, countLines(
+                touch,
+                "getstatic",
+                "SmartisaxWebRtcRuntime.Companion"));
         int legacyInput = countLines(input, "invokestatic", "SmartisaxWebRtcRuntime.");
         int kotlinInput = countLines(
                 input,
@@ -216,7 +232,7 @@ public final class SmartisaxWebRtcRuntimeCompatibilityTest {
                 (legacyInput == 2 && kotlinInput == 0)
                         || (legacyInput == 0 && kotlinInput == 2));
         assertEquals(kotlinInput, countLines(input, "getstatic", "SmartisaxWebRtcRuntime.Companion"));
-        assertFalse(touch.contains("SmartisaxWebRtcRuntime$Companion"));
+        assertEquals(kotlinTouch, touch.contains("SmartisaxWebRtcRuntime$Companion"));
         assertFalse(portal.contains("SmartisaxWebRtcRuntimeKt"));
         assertFalse(touch.contains("SmartisaxWebRtcRuntimeKt"));
         assertFalse(input.contains("SmartisaxWebRtcRuntimeKt"));

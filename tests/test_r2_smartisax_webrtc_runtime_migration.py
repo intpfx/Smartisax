@@ -91,7 +91,7 @@ class SmartisaxWebRtcRuntimeMigrationTest(unittest.TestCase):
         source_root = ROOT / "apps/SmartisaxShell/src"
         java = sorted(source_root.rglob("*.java"))
         kotlin = sorted(source_root.rglob("*.kt"))
-        self.assertEqual((7, 4276, 26), (
+        self.assertEqual((1, 217, 31), (
             len(java),
             sum(len(path.read_text("utf-8").splitlines()) for path in java),
             len(kotlin),
@@ -114,20 +114,20 @@ class SmartisaxWebRtcRuntimeMigrationTest(unittest.TestCase):
 
     def test_portal_projection_touch_activity_manifest_sdk_callers_are_frozen(self) -> None:
         expected = {
-            SRC / "DevicePortalService.java":
-                "7fd2bcc982e408759d97119b079521e2986d6fef32bbf81e66356d8dfaa863a3",
-            SRC / "SmartisaxTouchMarker.java":
-                "7aacc6fea710fb5b9fe763cecbb3868d817dfb91d97d503246a696bf06e4af1e",
+            SRC / "DevicePortalService.kt":
+                "df38046e5fe4a851187f70ea09b30cc53e6cb8dfbf8b353ffe17ef30cb93fac9",
+            SRC / "SmartisaxTouchMarker.kt":
+                "ff5d8cf4edd8c2e6e5af237de1fe0a135af944615de75cf0c20e69f4bb632b78",
             SRC / "SmartisaxInputController.kt":
-                "0c51a676a5a4806913c45ab59ba91c76a971d69e67d3c271f4647e73134ccfe2",
+                "d049144c0ef78577d788d1927788972f5f4cb0ccd03e6b96473b0bbbc74d6b49",
             SRC / "ShellActivity.java":
                 "9086655f3031c25647d64aee55540c96c8d0f225ad6610c3c2665cfb5585c478",
             SRC / "ShellBridge.kt":
                 "b95a18ec3dcf9799bf3160bf1ed6c85c6a950e11ccad17db733415d19ad0cee1",
-            SRC / "PortalBootReceiver.java":
-                "7cced1c5e53a1172a5cc4f833c8fb226401af959dd3faec432b99f8d666c91a7",
+            SRC / "PortalBootReceiver.kt":
+                "8a9952e5485e439317461540d610403389089d4fed4606e9e09885ed79f414d7",
             SRC / "SmartisaxAgentProvider.kt":
-                "c8b035a7187458378310674c6736ffd72daaeef5d8e5ab36ade702e19af0d09a",
+                "972f07ec4007d06bf789f2eb8927002945a5b77989d5469c9ea9e81135b5a79d",
             ROOT / "apps/SmartisaxShell/AndroidManifest.xml":
                 "652b6b7493038815829a2f18f7402b3f168cd3ef98f9b9603f194ceb8d90a22a",
             ROOT / "apps/SmartisaxShell/src/gradle/AndroidManifest.xml":
@@ -147,6 +147,7 @@ class SmartisaxWebRtcRuntimeMigrationTest(unittest.TestCase):
                 "3550107d6ab8d96d488ef38b949c08da2f6e7dee0bd2478d29ff355cb2157bdd",
                 "d4fac4acf262565de428ca304d8d3bd6e7d421c1a522da8d5c7c0cd942fa7c83",
                 "ea0dfaba04abb7157ccdb67d8e009fc296007a28c36cf4d12e4bc4f8d0a16143",
+                "e0161747b3b749f4801992c8794fd203849a064f2940fadf6f751a7ece5c8e21",
             },
         )
         self.assertEqual(
@@ -167,7 +168,7 @@ class SmartisaxWebRtcRuntimeMigrationTest(unittest.TestCase):
         self.assertEqual(EXPECTED_LEGACY + EXPECTED_SEAMS, names)
         self.assertEqual(42, len(set(names)))
         self.assertEqual(
-            "e3e4cf3a43a27a2818409f3538622ad9ad9282890725831f278b7f07b5ef00ac",
+            "1c1b3c30b6f4e1f412b2a330788cee470bf20c9326bd5252c17381c26bd1ee6e",
             sha256(TEST),
         )
         source = KOTLIN_OWNER.read_text("utf-8")
@@ -202,6 +203,7 @@ class SmartisaxWebRtcRuntimeMigrationTest(unittest.TestCase):
             {
                 "b9c488c0fa0d51d389a686673b2e141ad2ef56f7670ed0af1a3c637dd8e94fbe",
                 "9a35538db0ab1fcd24422f6a500e9e4bd336f98539cd376d1c90cdcdffc98978",
+                "3b4f5b98e814ecb8391ec9944574274abfb5282ba0f15283fa35e45c5e716269",
             },
         )
 

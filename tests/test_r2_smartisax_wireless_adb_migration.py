@@ -78,8 +78,8 @@ class SmartisaxWirelessAdbMigrationTest(unittest.TestCase):
         momentary = (SOURCE / "controls/MomentaryControls.kt").read_text("utf-8")
         self.assertIn("root(MomentaryControlsContract.ROOT_POWER_SCRIPT)", momentary)
         self.assertNotIn('rootCommandRunner.execute("input keyevent 26")', bridge)
-        self.assertEqual(6, len(list(SOURCE.rglob("*.java"))))
-        self.assertEqual(26, len(list(SOURCE.rglob("*.kt"))))
+        self.assertEqual(1, len(list(SOURCE.rglob("*.java"))))
+        self.assertEqual(31, len(list(SOURCE.rglob("*.kt"))))
 
 
 if __name__ == "__main__":

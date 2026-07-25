@@ -12,9 +12,9 @@ TARGET = SRC / "SmartisaxAgentProvider.kt"
 JVM_TEST = ROOT / "apps/SmartisaxShell/test/com/smartisax/browser/SmartisaxAgentProvidersCompatibilityTest.java"
 BASELINE = ROOT / "apps/SmartisaxShell/lint-baseline.xml"
 FROZEN = {
-    SRC / "DevicePortalService.java": "7fd2bcc982e408759d97119b079521e2986d6fef32bbf81e66356d8dfaa863a3",
+    SRC / "DevicePortalService.kt": "df38046e5fe4a851187f70ea09b30cc53e6cb8dfbf8b353ffe17ef30cb93fac9",
     SRC / "ShellBridge.kt": "b95a18ec3dcf9799bf3160bf1ed6c85c6a950e11ccad17db733415d19ad0cee1",
-    SRC / "SmartisaxInputController.kt": "0c51a676a5a4806913c45ab59ba91c76a971d69e67d3c271f4647e73134ccfe2",
+    SRC / "SmartisaxInputController.kt": "d049144c0ef78577d788d1927788972f5f4cb0ccd03e6b96473b0bbbc74d6b49",
     ROOT / "apps/SmartisaxShell/AndroidManifest.xml": "652b6b7493038815829a2f18f7402b3f168cd3ef98f9b9603f194ceb8d90a22a",
 }
 TEST_NAMES = (
@@ -68,9 +68,9 @@ class SmartisaxAgentProvidersMigrationTest(unittest.TestCase):
         ]
         self.assertEqual(1, providers.count("companion object"))
         self.assertRegex(source, r"@JvmStatic\s+@Throws\(IOException::class\)\s+fun create\(id: String\?\)")
-        self.assertEqual(6, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.java"))))
-        self.assertEqual(5133, sum(len(path.read_text("utf-8").splitlines()) for path in (ROOT / "apps/SmartisaxShell/src").rglob("*.java")))
-        self.assertEqual(26, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.kt"))))
+        self.assertEqual(1, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.java"))))
+        self.assertEqual(217, sum(len(path.read_text("utf-8").splitlines()) for path in (ROOT / "apps/SmartisaxShell/src").rglob("*.java")))
+        self.assertEqual(31, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.kt"))))
         runtime = source[source.index("internal class SmartisaxAgentRuntime private constructor("):]
         self.assertEqual(1, runtime.count("SmartisaxAgentProviders.create("))
 
@@ -126,27 +126,25 @@ class SmartisaxAgentProvidersMigrationTest(unittest.TestCase):
         self.assertNotIn(".invalid", test)
         self.assertNotIn("https://api.", test)
         root = ET.parse(BASELINE).getroot()
-        self.assertEqual(60, len(root.findall("issue")))
+        self.assertEqual(52, len(root.findall("issue")))
         provider = []
         for issue in root.findall("issue"):
             location = issue.find("location")
             if (issue.attrib.get("id") == "DefaultLocale" and location is not None
                     and location.attrib.get("file", "").endswith("SmartisaxAgentProvider.kt")
                     and issue.attrib.get("errorLine1")
-                    == '                    !request.goal.lowercase(Locale.getDefault()).contains("finish")'):
+                    == "        val value = error.orEmpty().toLowerCase()"):
                 provider.append((issue, location))
         self.assertEqual(1, len(provider))
         issue, location = provider[0]
-        legacy_target = target.replace("import android.graphics.Point\n", "", 1)
-        legacy_target = legacy_target.replace("import android.os.SystemClock\n", "", 1)
-        lines = legacy_target.splitlines()
+        lines = target.splitlines()
         matches = [(number, line) for number, line in enumerate(lines, 1)
-                   if 'request.goal.lowercase(Locale.getDefault()).contains("finish")' in line]
+                   if "val value = error.orEmpty().toLowerCase()" in line]
         self.assertEqual(1, len(matches))
         number, line = matches[0]
-        column = line.index("lowercase") + 1
+        column = line.index("toLowerCase") + 1
         self.assertEqual(str(number), location.attrib["line"])
         self.assertEqual(str(column), location.attrib["column"])
         self.assertEqual(line, issue.attrib["errorLine1"])
-        self.assertEqual(" " * (column - 1) + "~" * len("lowercase"), issue.attrib["errorLine2"])
+        self.assertEqual(" " * (column - 1) + "~" * len("toLowerCase"), issue.attrib["errorLine2"])
         self.assertNotIn("SmartisaxAgentProviders.java", BASELINE.read_text("utf-8"))

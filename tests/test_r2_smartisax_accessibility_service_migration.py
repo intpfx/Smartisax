@@ -48,7 +48,7 @@ FROZEN = {
     ROOT / "apps/SmartisaxShell/build.gradle.kts":
         "b3e4c2edd38ad923b3237fe13842a2fdd60b8f6165fd0f5e03712d36e8a28327",
     BASELINE:
-        "b0559f6ca4153a400f94efc5b94d096072a56d23b89eb153476b6180ad0881fa",
+        "3b4f5b98e814ecb8391ec9944574274abfb5282ba0f15283fa35e45c5e716269",
 }
 
 
@@ -109,19 +109,19 @@ class SmartisaxAccessibilityServiceMigrationTest(unittest.TestCase):
 
     def test_final_counts_and_repository_totals_are_exact(self):
         production = ROOT / "apps/SmartisaxShell/src"
-        self.assertEqual(6, len(list(production.rglob("*.java"))))
+        self.assertEqual(1, len(list(production.rglob("*.java"))))
         self.assertEqual(
-            5133,
+            217,
             sum(len(path.read_text("utf-8").splitlines())
                 for path in production.rglob("*.java")),
         )
-        self.assertEqual(26, len(list(production.rglob("*.kt"))))
-        self.assertEqual(52, python_test_count())
+        self.assertEqual(31, len(list(production.rglob("*.kt"))))
+        self.assertEqual(67, python_test_count())
         files = list(
             (ROOT / "apps/SmartisaxShell/build/test-results/testDebugUnitTest")
             .glob("TEST-*.xml")
         )
-        self.assertEqual(32, len(files))
+        self.assertEqual(37, len(files))
 
     def test_kotlin_abi_runtime_manifest_xml_lint_and_frozen_files_are_exact(self):
         self.assertTrue(TARGET_KOTLIN.is_file())
@@ -140,8 +140,24 @@ class SmartisaxAccessibilityServiceMigrationTest(unittest.TestCase):
         self.assertEqual(
             1, runtime.count("SmartisaxAccessibilityService.targetSummaryJson(context)")
         )
-        self.assertEqual(60, len(ET.parse(BASELINE).getroot().findall("issue")))
-        self.assertNotIn("SmartisaxAccessibilityService", BASELINE.read_text("utf-8"))
+        self.assertEqual(52, len(ET.parse(BASELINE).getroot().findall("issue")))
+        accessibility_lint = [
+            (issue, issue.find("location"))
+            for issue in ET.parse(BASELINE).getroot().findall("issue")
+            if issue.attrib.get("id") == "TrimLambda"
+            and issue.find("location") is not None
+            and issue.find("location").attrib.get("file", "").endswith(
+                "SmartisaxAccessibilityService.kt"
+            )
+        ]
+        self.assertEqual(1, len(accessibility_lint))
+        issue, location = accessibility_lint[0]
+        self.assertEqual("660", location.attrib["line"])
+        self.assertEqual("66", location.attrib["column"])
+        self.assertEqual(
+            "                value.replace('\\n', ' ').replace('\\r', ' ').trim { it <= ' ' }",
+            issue.attrib["errorLine1"],
+        )
         manifest = (ROOT / "apps/SmartisaxShell/AndroidManifest.xml").read_text("utf-8")
         config = (
             ROOT / "apps/SmartisaxShell/res/xml/smartisax_accessibility_service.xml"

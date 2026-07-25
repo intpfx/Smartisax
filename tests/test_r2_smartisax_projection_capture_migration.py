@@ -15,12 +15,12 @@ COMPAT = ROOT / (
 )
 BASELINE = ROOT / "apps/SmartisaxShell/lint-baseline.xml"
 FROZEN = {
-    SRC / "SmartisaxWebRtcRuntime.java":
-        "0d5e03251d8f8d5af4971845ffcf75af9836ff33aaa027c908c11528df9b6daf",
-    SRC / "DevicePortalService.java":
-        "7fd2bcc982e408759d97119b079521e2986d6fef32bbf81e66356d8dfaa863a3",
+    SRC / "SmartisaxWebRtcRuntime.kt":
+        "ec5c994fd6077ba40df00ebb7fc7bdc249f729c9bef727a9244eca0722549d92",
+    SRC / "DevicePortalService.kt":
+        "df38046e5fe4a851187f70ea09b30cc53e6cb8dfbf8b353ffe17ef30cb93fac9",
     SRC / "SmartisaxAgentProvider.kt":
-        "c8b035a7187458378310674c6736ffd72daaeef5d8e5ab36ade702e19af0d09a",
+        "972f07ec4007d06bf789f2eb8927002945a5b77989d5469c9ea9e81135b5a79d",
     ROOT / "apps/SmartisaxShell/AndroidManifest.xml":
         "652b6b7493038815829a2f18f7402b3f168cd3ef98f9b9603f194ceb8d90a22a",
     ROOT / "apps/SmartisaxShell/privapp-permissions-com.smartisax.browser.xml":
@@ -62,21 +62,21 @@ class SmartisaxProjectionCaptureMigrationTest(unittest.TestCase):
     def test_legacy_owner_counts_and_frozen_hashes_match_reviewed_base(self):
         self.assertFalse(TARGET_JAVA.exists())
         self.assertTrue(TARGET_KOTLIN.is_file())
-        self.assertEqual(8, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.java"))))
+        self.assertEqual(1, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.java"))))
         self.assertEqual(
-            6755,
+            217,
             sum(
                 len(path.read_text("utf-8").splitlines())
                 for path in (ROOT / "apps/SmartisaxShell/src").rglob("*.java")
             ),
         )
-        self.assertEqual(25, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.kt"))))
+        self.assertEqual(31, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.kt"))))
         for path, expected in FROZEN.items():
             self.assertEqual(expected, hashlib.sha256(path.read_bytes()).hexdigest(), path)
 
     def test_callers_binder_intent_probe_and_math_contract_are_frozen(self):
         owner = TARGET_KOTLIN.read_text("utf-8")
-        webrtc = (SRC / "SmartisaxWebRtcRuntime.java").read_text("utf-8")
+        webrtc = (SRC / "SmartisaxWebRtcRuntime.kt").read_text("utf-8")
         self.assertEqual(1, webrtc.count("SmartisaxProjectionCapture.probe("))
         self.assertEqual(1, webrtc.count("SmartisaxProjectionCapture.createMediaProjection("))
         self.assertNotIn("SmartisaxProjectionCapture$Companion", webrtc)
@@ -129,7 +129,7 @@ class SmartisaxProjectionCaptureMigrationTest(unittest.TestCase):
         )
         self.assertEqual(
             1,
-            owner.count("private class SmartisaxProjectionCapture private constructor()"),
+            owner.count("internal class SmartisaxProjectionCapture private constructor()"),
         )
         self.assertEqual(1, owner.count("companion object"))
         for token in (
@@ -186,7 +186,7 @@ class SmartisaxProjectionCaptureMigrationTest(unittest.TestCase):
         self.assertEqual(list(LEGACY_TEST_NAMES + SEAM_TEST_NAMES), names)
         self.assertEqual(22, len(names))
         issues = ET.parse(BASELINE).getroot().findall("issue")
-        self.assertEqual(60, len(issues))
+        self.assertEqual(52, len(issues))
         projection = []
         for issue in issues:
             location = issue.find("location")

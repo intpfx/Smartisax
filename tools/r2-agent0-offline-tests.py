@@ -2203,13 +2203,13 @@ def main() -> None:
     require(not (SRC / "SmartisaxScreenCapture.kt").exists(), "no standalone Kotlin ScreenCapture owner")
     java_sources = list((ROOT / "apps" / "SmartisaxShell" / "src").rglob("*.java"))
     kotlin_sources = list((ROOT / "apps" / "SmartisaxShell" / "src").rglob("*.kt"))
-    require(len(java_sources) == 6, "exactly six Java production sources")
+    require(len(java_sources) == 1, "exactly one Java production source")
     require(
         sum(len(path.read_text(encoding="utf-8").splitlines()) for path in java_sources)
-        == 5133,
-        "exactly 5133 Java production lines",
+        == 217,
+        "exactly 217 Java production lines",
     )
-    require(len(kotlin_sources) == 26, "exactly 26 Kotlin production sources")
+    require(len(kotlin_sources) == 31, "exactly 31 Kotlin production sources")
     one_step_path = exactly_one_source(SRC, "SmartisaxOneStepController")
     require(one_step_path.suffix == ".kt", "Kotlin SmartisaxOneStepController owner")
     one_step = one_step_path.read_text(encoding="utf-8")
@@ -2244,7 +2244,9 @@ def main() -> None:
     settings_gateway = (SRC / "platform" / "SettingsGateway.kt").read_text(encoding="utf-8")
     adb_binder_gateway = (SRC / "platform" / "AdbBinderGateway.kt").read_text(encoding="utf-8")
     wireless_network_gateway = (SRC / "platform" / "WirelessNetworkGateway.kt").read_text(encoding="utf-8")
-    device_portal = (SRC / "DevicePortalService.java").read_text(encoding="utf-8")
+    device_portal_path = exactly_one_source(SRC, "DevicePortalService")
+    require(device_portal_path.suffix == ".kt", "Kotlin DevicePortalService owner")
+    device_portal = device_portal_path.read_text(encoding="utf-8")
     smartisax_manifest = (ROOT / "apps" / "SmartisaxShell" / "AndroidManifest.xml").read_text(encoding="utf-8")
     shell_ts = (ROOT / "apps" / "SmartisaxShell" / "assets-src" / "shell.ts").read_text(encoding="utf-8")
     shell_html = (ROOT / "apps" / "SmartisaxShell" / "assets" / "shell" / "index.html").read_text(encoding="utf-8")
@@ -2335,9 +2337,9 @@ def main() -> None:
     require("paused_provider_error" in runtime, "provider error transcript pause")
     require("provider_network_guard" in runtime, "provider network guard marker")
     require("providerRequestGuard" in runtime, "provider request guard policy marker")
-    stop_portal = extract_block_after(device_portal, device_portal.index("private static void stopPortal()"))
+    stop_portal = extract_block_after(device_portal, device_portal.index("private fun stopPortal()"))
     require(
-        'PortalSnapshot.stopped("")' in stop_portal,
+        'state.snapshotStopped("")' in stop_portal,
         "normal Portal disable must not publish an error",
     )
     version_name = re.search(r'android:versionName="([^"]+)"', smartisax_manifest)

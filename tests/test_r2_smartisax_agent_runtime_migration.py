@@ -48,19 +48,19 @@ FROZEN = {
     SRC / "SmartisaxAccessibilityService.kt":
         "de76a45235882874d7d7e84d8b48f32c2a6946ba932ecadd31487515323520e1",
     SRC / "SmartisaxInputController.kt":
-        "0c51a676a5a4806913c45ab59ba91c76a971d69e67d3c271f4647e73134ccfe2",
+        "d049144c0ef78577d788d1927788972f5f4cb0ccd03e6b96473b0bbbc74d6b49",
     SRC / "ShellBridge.kt":
         "b95a18ec3dcf9799bf3160bf1ed6c85c6a950e11ccad17db733415d19ad0cee1",
-    SRC / "DevicePortalService.java":
-        "7fd2bcc982e408759d97119b079521e2986d6fef32bbf81e66356d8dfaa863a3",
-    SRC / "SmartisaxProjectionCapture.java":
-        "cd9111d2cbbe92504925dbd195bfa1eb39a866d1b42bb1311d11b6fc8f40417e",
-    SRC / "SmartisaxWebRtcRuntime.java":
-        "0d5e03251d8f8d5af4971845ffcf75af9836ff33aaa027c908c11528df9b6daf",
-    SRC / "SmartisaxTouchMarker.java":
-        "7aacc6fea710fb5b9fe763cecbb3868d817dfb91d97d503246a696bf06e4af1e",
-    SRC / "PortalBootReceiver.java":
-        "7cced1c5e53a1172a5cc4f833c8fb226401af959dd3faec432b99f8d666c91a7",
+    SRC / "DevicePortalService.kt":
+        "df38046e5fe4a851187f70ea09b30cc53e6cb8dfbf8b353ffe17ef30cb93fac9",
+    SRC / "SmartisaxProjectionCapture.kt":
+        "90a31e59263d896fb3af40008339eb71c2cda127d5cea98cda09273e80b515b8",
+    SRC / "SmartisaxWebRtcRuntime.kt":
+        "ec5c994fd6077ba40df00ebb7fc7bdc249f729c9bef727a9244eca0722549d92",
+    SRC / "SmartisaxTouchMarker.kt":
+        "ff5d8cf4edd8c2e6e5af237de1fe0a135af944615de75cf0c20e69f4bb632b78",
+    SRC / "PortalBootReceiver.kt":
+        "8a9952e5485e439317461540d610403389089d4fed4606e9e09885ed79f414d7",
     ROOT / "apps/SmartisaxShell/AndroidManifest.xml":
         "652b6b7493038815829a2f18f7402b3f168cd3ef98f9b9603f194ceb8d90a22a",
     ROOT / "apps/SmartisaxShell/res/xml/smartisax_accessibility_service.xml":
@@ -327,15 +327,15 @@ class SmartisaxAgentRuntimeMigrationTest(unittest.TestCase):
         self.assertIn("val type = Class.forName(owner)", source)
         self.assertIn('"systemStateJson"', source)
         self.assertIn('"handle"', source)
-        self.assertEqual(6, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.java"))))
+        self.assertEqual(1, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.java"))))
         self.assertEqual(
-            5133,
+            217,
             sum(
                 len(path.read_text("utf-8").splitlines())
                 for path in (ROOT / "apps/SmartisaxShell/src").rglob("*.java")
             ),
         )
-        self.assertEqual(26, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.kt"))))
+        self.assertEqual(31, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.kt"))))
 
         runtime_flags, runtime = class_flags("com.smartisax.browser.SmartisaxAgentRuntime")
         self.assertIn("ACC_PUBLIC", runtime_flags)
@@ -378,10 +378,11 @@ class SmartisaxAgentRuntimeMigrationTest(unittest.TestCase):
             "com.smartisax.browser.SmartisaxAgentAction",
             "com.smartisax.browser.SmartisaxAgentProviders",
             "com.smartisax.browser.SmartisaxOneStepController",
-            "com.smartisax.browser.SmartisaxInputController",
         ):
             flags, _ = class_flags(name)
             self.assertNotIn("ACC_PUBLIC", flags, name)
+        input_flags, _ = class_flags("com.smartisax.browser.SmartisaxInputController")
+        self.assertIn("ACC_PUBLIC", input_flags)
         for name, expected in PUBLIC_MEMBERS.items():
             self.assertEqual(expected, public_members(name), name)
 
@@ -450,7 +451,7 @@ class SmartisaxAgentRuntimeMigrationTest(unittest.TestCase):
         portal = javap(
             "com.smartisax.browser.DevicePortalService$PortalServer", "-p", "-c", "-s"
         )
-        self.assertEqual(2, portal.count("SmartisaxAgentRuntime.get:"))
+        self.assertEqual(2, portal.count("SmartisaxAgentRuntime$Companion.get:"))
         self.assertEqual(2, portal.count("SmartisaxAgentRuntime.statusJson:"))
         bridge = javap("com.smartisax.browser.AndroidLegacyBridgeGateway", "-p", "-c", "-s")
         self.assertEqual(3, bridge.count("SmartisaxAgentRuntime$Companion.get:"))
@@ -460,7 +461,7 @@ class SmartisaxAgentRuntimeMigrationTest(unittest.TestCase):
 
     def test_final_counts_lint_and_abi_surface_are_exact(self):
         root = ET.parse(BASELINE).getroot()
-        self.assertEqual(60, len(root.findall("issue")))
+        self.assertEqual(52, len(root.findall("issue")))
         runtime_records = []
         for issue in root.findall("issue"):
             location = issue.find("location")

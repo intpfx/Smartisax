@@ -14,12 +14,12 @@ COMPAT = TEST_SRC / "SmartisaxOneStepControllerCompatibilityTest.java"
 BASELINE = ROOT / "apps/SmartisaxShell/lint-baseline.xml"
 PLAN = ROOT / "docs/superpowers/plans/2026-07-23-smartisax-kotlin-one-step.md"
 FROZEN = {
-    SRC / "SmartisaxInputController.kt": "0c51a676a5a4806913c45ab59ba91c76a971d69e67d3c271f4647e73134ccfe2",
+    SRC / "SmartisaxInputController.kt": "d049144c0ef78577d788d1927788972f5f4cb0ccd03e6b96473b0bbbc74d6b49",
     SRC / "SmartisaxAccessibilityService.kt": "de76a45235882874d7d7e84d8b48f32c2a6946ba932ecadd31487515323520e1",
-    SRC / "DevicePortalService.java": "7fd2bcc982e408759d97119b079521e2986d6fef32bbf81e66356d8dfaa863a3",
-    SRC / "SmartisaxProjectionCapture.java": "cd9111d2cbbe92504925dbd195bfa1eb39a866d1b42bb1311d11b6fc8f40417e",
-    SRC / "SmartisaxTouchMarker.java": "7aacc6fea710fb5b9fe763cecbb3868d817dfb91d97d503246a696bf06e4af1e",
-    SRC / "SmartisaxWebRtcRuntime.java": "0d5e03251d8f8d5af4971845ffcf75af9836ff33aaa027c908c11528df9b6daf",
+    SRC / "DevicePortalService.kt": "df38046e5fe4a851187f70ea09b30cc53e6cb8dfbf8b353ffe17ef30cb93fac9",
+    SRC / "SmartisaxProjectionCapture.kt": "90a31e59263d896fb3af40008339eb71c2cda127d5cea98cda09273e80b515b8",
+    SRC / "SmartisaxTouchMarker.kt": "ff5d8cf4edd8c2e6e5af237de1fe0a135af944615de75cf0c20e69f4bb632b78",
+    SRC / "SmartisaxWebRtcRuntime.kt": "ec5c994fd6077ba40df00ebb7fc7bdc249f729c9bef727a9244eca0722549d92",
     ROOT / "apps/SmartisaxShell/AndroidManifest.xml": "652b6b7493038815829a2f18f7402b3f168cd3ef98f9b9603f194ceb8d90a22a",
     ROOT / "apps/SmartisaxShell/build.gradle.kts": "b3e4c2edd38ad923b3237fe13842a2fdd60b8f6165fd0f5e03712d36e8a28327",
 }
@@ -66,12 +66,12 @@ class SmartisaxOneStepControllerMigrationTest(unittest.TestCase):
         ))
         self.assertEqual(LEGACY_TEST_NAMES | SEAM_TEST_NAMES, methods)
         self.assertEqual(22, len(methods))
-        self.assertEqual(6, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.java"))))
-        self.assertEqual(5133, sum(
+        self.assertEqual(1, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.java"))))
+        self.assertEqual(217, sum(
             len(path.read_text("utf-8").splitlines())
             for path in (ROOT / "apps/SmartisaxShell/src").rglob("*.java")
         ))
-        self.assertEqual(26, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.kt"))))
+        self.assertEqual(31, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.kt"))))
 
     def test_runtime_input_and_ten_neighbors_are_frozen(self):
         for path, expected in FROZEN.items():
@@ -168,7 +168,7 @@ class SmartisaxOneStepControllerMigrationTest(unittest.TestCase):
         )
     def test_kotlin_lint_lineage_is_exact(self):
         issues = ET.parse(BASELINE).getroot().findall("issue")
-        self.assertEqual(60, len(issues))
+        self.assertEqual(52, len(issues))
         found = []
         for issue in issues:
             location = issue.find("location")

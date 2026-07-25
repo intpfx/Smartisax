@@ -35,9 +35,9 @@ KEYSTORE = (
 )
 REVIEWED_APK = (
     ROOT
-    / ".superpowers/sdd/artifacts"
-    / "SmartisaxShell-post-webrtc-13a8cfd.apk"
+    / "hard-rom/build/apk/SmartisaxShell.apk"
 )
+BUILD_MANIFEST = ROOT / "hard-rom/build/apk/SmartisaxShell.SHA256SUMS.txt"
 
 EXPECTED_LEGACY = [
     "outerAndSnapshotJavaAbiStayExact",
@@ -123,7 +123,7 @@ AGENT_CONFIG_STAGES = {
         False,
     ),
     "integrated27": (
-        "e21cea00baecf906767f17b355c85a32f8b0a7cc846a8765db1bb62ceef7e76f",
+        "972f07ec4007d06bf789f2eb8927002945a5b77989d5469c9ea9e81135b5a79d",
         "e5cd0965abf7f1e7d732cd5733b65ab80b68f91d0048a84073e065bd16027cd4",
         True,
         True,
@@ -172,7 +172,7 @@ class DevicePortalServiceMigrationTest(unittest.TestCase):
         java = sorted(source_root.rglob("*.java"))
         kotlin = sorted(source_root.rglob("*.kt"))
         self.assertEqual(
-            (5, 2406, 28),
+            (1, 217, 31),
             (
                 len(java),
                 sum(
@@ -373,10 +373,10 @@ class DevicePortalServiceMigrationTest(unittest.TestCase):
                     else
                     "0c51a676a5a4806913c45ab59ba91c76a971d69e67d3c271f4647e73134ccfe2"
                 ),
-            SRC / "SmartisaxAgentRuntime.java":
-                "9cb61ab450ddf463d856d376f85cd51712066ab98a459a185a67d205d48e208f",
-            SRC / "SmartisaxTouchMarker.java":
-                "7aacc6fea710fb5b9fe763cecbb3868d817dfb91d97d503246a696bf06e4af1e",
+            SRC / "SmartisaxAgentProvider.kt":
+                "972f07ec4007d06bf789f2eb8927002945a5b77989d5469c9ea9e81135b5a79d",
+            SRC / "SmartisaxTouchMarker.kt":
+                "ff5d8cf4edd8c2e6e5af237de1fe0a135af944615de75cf0c20e69f4bb632b78",
             ROOT / "apps/SmartisaxShell/assets/portal/index.html":
                 "f20374194317204b04ed4c07dcae892f727d5e7ccf6d5ddb1a5b9617ab3ca7bb",
             ROOT / "apps/SmartisaxShell/AndroidManifest.xml":
@@ -458,7 +458,7 @@ class DevicePortalServiceMigrationTest(unittest.TestCase):
         baseline_sha = sha256(BASELINE)
         agent_sha = sha256(ROOT / "tools/r2-agent0-offline-tests.py")
         issues = ET.parse(BASELINE).getroot().findall("issue")
-        self.assertEqual(60, len(issues))
+        self.assertEqual(52, len(issues))
         java_locations = [
             location
             for issue in issues
@@ -485,10 +485,10 @@ class DevicePortalServiceMigrationTest(unittest.TestCase):
                 0,
             ): "lane",
             (
-                "c6a5d8ebfabd975a1ca489d26746bb25dcec7d3bed578c998b5281c31e73c82a",
-                "723c6ca55cc8c92f9a6dc8d401231762872a0fbe84729286242bedc2b401fc0f",
+                "3b4f5b98e814ecb8391ec9944574274abfb5282ba0f15283fa35e45c5e716269",
+                "e0161747b3b749f4801992c8794fd203849a064f2940fadf6f751a7ece5c8e21",
                 0,
-                3,
+                4,
             ): "integrated",
         }
         self.assertIn(stage, stages, f"mixed or unknown lint/tool stage: {stage}")
@@ -502,10 +502,26 @@ class DevicePortalServiceMigrationTest(unittest.TestCase):
         )
         self.assertTrue(REVIEWED_APK.is_file())
         self.assertFalse(REVIEWED_APK.is_symlink())
-        self.assertEqual(33_458_871, REVIEWED_APK.stat().st_size)
+        self.assertTrue(BUILD_MANIFEST.is_file())
+        build_manifest = dict(
+            line.split("=", 1)
+            for line in BUILD_MANIFEST.read_text("utf-8").splitlines()
+            if line
+        )
+        self.assertEqual("smartisax-shell-build-v1", build_manifest["manifest.format"])
+        self.assertEqual("gradle", build_manifest["identity.build-backend"])
+        self.assertEqual("v1,v2,v3", build_manifest["identity.signing-schemes"])
+        self.assertEqual(sha256(REVIEWED_APK), build_manifest["sha256.apk"])
         self.assertEqual(
-            "13a8cfdc7f1752db6077ac79b2d61f71fbe33167b8af7cb37d1f6616714815da",
-            sha256(REVIEWED_APK),
+            sha256(BASELINE),
+            build_manifest["sha256.repo/apps/SmartisaxShell/lint-baseline.xml"],
+        )
+        self.assertEqual(
+            sha256(AAR),
+            build_manifest[
+                "sha256.repo/third_party/webrtc-sdk/android/125.6422.07/"
+                "webrtc-sdk-android-125.6422.07.aar"
+            ],
         )
         with zipfile.ZipFile(AAR) as archive:
             abis = sorted(
@@ -519,6 +535,16 @@ class DevicePortalServiceMigrationTest(unittest.TestCase):
             ["arm64-v8a", "armeabi-v7a", "x86", "x86_64"],
             abis,
         )
+        with zipfile.ZipFile(REVIEWED_APK) as archive:
+            apk_abis = sorted(
+                {
+                    name.split("/")[1]
+                    for name in archive.namelist()
+                    if name.startswith("lib/")
+                    and name.endswith("/libjingle_peerconnection_so.so")
+                }
+            )
+        self.assertEqual(["arm64-v8a", "armeabi-v7a", "x86", "x86_64"], apk_abis)
 
 
 if __name__ == "__main__":

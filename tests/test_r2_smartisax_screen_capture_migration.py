@@ -13,12 +13,12 @@ TARGET_KOTLIN = SRC / "SmartisaxScreenCapture.kt"
 PROVIDER_KOTLIN = SRC / "SmartisaxAgentProvider.kt"
 COMPAT = ROOT / "apps/SmartisaxShell/test/com/smartisax/browser/SmartisaxScreenCaptureCompatibilityTest.java"
 BASELINE = ROOT / "apps/SmartisaxShell/lint-baseline.xml"
-EXPECTED_LINT_LINE = "977"
+EXPECTED_LINT_LINE = "979"
 EXPECTED_LINT_COLUMN = "29"
 FROZEN = {
-    SRC / "SmartisaxProjectionCapture.java": "cd9111d2cbbe92504925dbd195bfa1eb39a866d1b42bb1311d11b6fc8f40417e",
-    SRC / "DevicePortalService.java": "7fd2bcc982e408759d97119b079521e2986d6fef32bbf81e66356d8dfaa863a3",
-    SRC / "SmartisaxWebRtcRuntime.java": "0d5e03251d8f8d5af4971845ffcf75af9836ff33aaa027c908c11528df9b6daf",
+    SRC / "SmartisaxProjectionCapture.kt": "90a31e59263d896fb3af40008339eb71c2cda127d5cea98cda09273e80b515b8",
+    SRC / "DevicePortalService.kt": "df38046e5fe4a851187f70ea09b30cc53e6cb8dfbf8b353ffe17ef30cb93fac9",
+    SRC / "SmartisaxWebRtcRuntime.kt": "ec5c994fd6077ba40df00ebb7fc7bdc249f729c9bef727a9244eca0722549d92",
     ROOT / "apps/SmartisaxShell/AndroidManifest.xml": "652b6b7493038815829a2f18f7402b3f168cd3ef98f9b9603f194ceb8d90a22a",
     ROOT / "apps/SmartisaxShell/build.gradle.kts": "b3e4c2edd38ad923b3237fe13842a2fdd60b8f6165fd0f5e03712d36e8a28327",
 }
@@ -33,22 +33,22 @@ class SmartisaxScreenCaptureMigrationTest(unittest.TestCase):
         self.assertFalse(TARGET_JAVA.exists(), f"deleted Java owner still present: {TARGET_JAVA}")
         self.assertFalse(TARGET_KOTLIN.exists(), f"standalone Kotlin owner is forbidden: {TARGET_KOTLIN}")
         self.assertTrue(PROVIDER_KOTLIN.is_file(), f"co-located Kotlin container missing: {PROVIDER_KOTLIN}")
-        self.assertEqual(6, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.java"))))
+        self.assertEqual(1, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.java"))))
         self.assertEqual(
-            5133,
+            217,
             sum(len(path.read_text("utf-8").splitlines())
                 for path in (ROOT / "apps/SmartisaxShell/src").rglob("*.java")),
         )
-        self.assertEqual(26, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.kt"))))
+        self.assertEqual(31, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.kt"))))
         for path, expected in FROZEN.items():
             self.assertEqual(expected, sha256(path), path)
 
     def test_direct_call_graph_projection_split_and_no_reflection_caller_are_frozen(self):
         runtime = PROVIDER_KOTLIN.read_text("utf-8")
         runtime = runtime[runtime.index("internal class SmartisaxAgentRuntime private constructor("):]
-        portal = (SRC / "DevicePortalService.java").read_text("utf-8")
-        webrtc = (SRC / "SmartisaxWebRtcRuntime.java").read_text("utf-8")
-        projection = (SRC / "SmartisaxProjectionCapture.java").read_text("utf-8")
+        portal = (SRC / "DevicePortalService.kt").read_text("utf-8")
+        webrtc = (SRC / "SmartisaxWebRtcRuntime.kt").read_text("utf-8")
+        projection = (SRC / "SmartisaxProjectionCapture.kt").read_text("utf-8")
         owner = PROVIDER_KOTLIN.read_text("utf-8")
         for token in (
             "SmartisaxScreenCapture.captureForAgent(context)",
@@ -63,15 +63,15 @@ class SmartisaxScreenCaptureMigrationTest(unittest.TestCase):
             "SmartisaxScreenCapture.displayRotation(service)",
             "SmartisaxScreenCapture.capturePng(service)",
             "SmartisaxScreenCapture.captureBitmap(service)",
-            "new SmartisaxWebRtcRuntime.FrameProvider()",
-            "return screenshotBitmap();",
+            "object : SmartisaxWebRtcRuntime.FrameProvider",
+            "override fun capture(): Bitmap = screenshotBitmap()",
         ):
             self.assertIn(token, portal)
-        self.assertIn("new ScreenFramePump(frameProvider", webrtc)
+        self.assertIn("ScreenFramePump(frameProvider", webrtc)
         self.assertIn("SmartisaxProjectionCapture.createMediaProjection(context)", webrtc)
         self.assertIn('CAPTURE_BACKEND_AUTO = "projection-auto"', webrtc)
         self.assertIn('CAPTURE_BACKEND_BITMAP = "bitmap-i420"', webrtc)
-        self.assertIn("static MediaProjection createMediaProjection(Context context)", projection)
+        self.assertIn("fun createMediaProjection(context: Context?): MediaProjection", projection)
         self.assertNotIn("SmartisaxScreenCapture", projection)
         self.assertNotIn("PixelCopy", owner)
         self.assertNotIn("MediaProjection", owner)
@@ -218,7 +218,7 @@ class SmartisaxScreenCaptureMigrationTest(unittest.TestCase):
         )
 
         issues = ET.parse(BASELINE).getroot().findall("issue")
-        self.assertEqual(60, len(issues))
+        self.assertEqual(52, len(issues))
         screen = []
         for issue in issues:
             location = issue.find("location")

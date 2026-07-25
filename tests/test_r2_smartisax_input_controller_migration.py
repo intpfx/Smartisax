@@ -11,10 +11,10 @@ TEST_SOURCE = ROOT / "apps/SmartisaxShell/test/com/smartisax/browser"
 FROZEN = {
     "ShellActivity.java": "9086655f3031c25647d64aee55540c96c8d0f225ad6610c3c2665cfb5585c478",
     "ShellBridge.kt": "b95a18ec3dcf9799bf3160bf1ed6c85c6a950e11ccad17db733415d19ad0cee1",
-    "DevicePortalService.java": "7fd2bcc982e408759d97119b079521e2986d6fef32bbf81e66356d8dfaa863a3",
-    "SmartisaxProjectionCapture.java": "cd9111d2cbbe92504925dbd195bfa1eb39a866d1b42bb1311d11b6fc8f40417e",
-    "SmartisaxTouchMarker.java": "7aacc6fea710fb5b9fe763cecbb3868d817dfb91d97d503246a696bf06e4af1e",
-    "SmartisaxWebRtcRuntime.java": "0d5e03251d8f8d5af4971845ffcf75af9836ff33aaa027c908c11528df9b6daf",
+    "DevicePortalService.kt": "df38046e5fe4a851187f70ea09b30cc53e6cb8dfbf8b353ffe17ef30cb93fac9",
+    "SmartisaxProjectionCapture.kt": "90a31e59263d896fb3af40008339eb71c2cda127d5cea98cda09273e80b515b8",
+    "SmartisaxTouchMarker.kt": "ff5d8cf4edd8c2e6e5af237de1fe0a135af944615de75cf0c20e69f4bb632b78",
+    "SmartisaxWebRtcRuntime.kt": "ec5c994fd6077ba40df00ebb7fc7bdc249f729c9bef727a9244eca0722549d92",
 }
 TEST_NAMES = {
     "staticJavaHandleAbiAndPrivateConstructionStayCompatible",
@@ -60,7 +60,7 @@ class SmartisaxInputControllerMigrationTest(unittest.TestCase):
         self.assertTrue(kotlin.is_file())
         for name, expected in FROZEN.items():
             self.assertEqual(expected, hashlib.sha256((SOURCE / name).read_bytes()).hexdigest(), name)
-        for caller in ("DevicePortalService.java",):
+        for caller in ("DevicePortalService.kt",):
             text = (SOURCE / caller).read_text("utf-8")
             self.assertIn("SmartisaxInputController.handle(", text)
             self.assertNotIn("InputControllerGateway", text)
@@ -89,7 +89,7 @@ class SmartisaxInputControllerMigrationTest(unittest.TestCase):
 
     def test_task2_source_contract_freezes_actions_state_json_timing_and_errors(self):
         source = (SOURCE / "SmartisaxInputController.kt").read_text("utf-8")
-        self.assertEqual(1, len(re.findall(r"(?m)^private class SmartisaxInputController private constructor\(\)", source)))
+        self.assertEqual(1, len(re.findall(r"(?m)^internal class SmartisaxInputController private constructor\(\)", source)))
         self.assertEqual(1, len(re.findall(r"(?m)^\s*companion object\s*\{", source)))
         self.assertEqual(1, source.count("private class MoveResult"))
         self.assertEqual(1, source.count("@JvmStatic"))
@@ -240,7 +240,7 @@ class SmartisaxInputControllerMigrationTest(unittest.TestCase):
         self.assertIn("thread.join(1)", text)
         lint = ROOT / "apps/SmartisaxShell/lint-baseline.xml"
         lint_text = lint.read_text("utf-8")
-        self.assertEqual(60, len(ET.parse(lint).getroot().findall("issue")))
+        self.assertEqual(52, len(ET.parse(lint).getroot().findall("issue")))
         controller_issues = re.findall(
             r'<issue\s+id="DiscouragedPrivateApi"(?:(?!</issue>).)*SmartisaxInputController\.(?:java|kt)(?:(?!</issue>).)*</issue>',
             lint_text,
@@ -256,9 +256,9 @@ class SmartisaxInputControllerMigrationTest(unittest.TestCase):
         messages = "\n".join(controller_issues)
         self.assertIn("Reflective access to getInstance", messages)
         self.assertIn("Reflective access to injectInputEvent", messages)
-        self.assertEqual(6, len(list(SOURCE.rglob("*.java"))))
-        self.assertEqual(26, len(list(SOURCE.rglob("*.kt"))))
-        self.assertEqual(5133, sum(len(path.read_text("utf-8").splitlines()) for path in SOURCE.rglob("*.java")))
+        self.assertEqual(1, len(list(SOURCE.rglob("*.java"))))
+        self.assertEqual(31, len(list(SOURCE.rglob("*.kt"))))
+        self.assertEqual(217, sum(len(path.read_text("utf-8").splitlines()) for path in SOURCE.rglob("*.java")))
 
 
 if __name__ == "__main__":
