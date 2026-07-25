@@ -36,6 +36,12 @@
     <string name="native_dock_theme_state_loading">正在准备外观状态</string>
     <string name="native_dock_theme_refresh_failed">无法刷新外观状态</string>
     <string name="native_dock_theme_action_requested">已请求更新外观</string>
+    <string name="native_dock_language">系统语言</string>
+    <string name="native_dock_language_open_settings">打开系统语言设置</string>
+    <string name="native_dock_language_refresh">刷新系统语言状态</string>
+    <string name="native_dock_language_state_loading">正在准备系统语言状态</string>
+    <string name="native_dock_language_refresh_failed">无法刷新系统语言状态</string>
+    <string name="native_dock_language_action_requested">正在打开系统语言设置</string>
     <string name="native_dock_wireless_adb">无线 ADB</string>
     <string name="native_dock_wireless_adb_refresh">刷新无线 ADB 状态</string>
     <string name="native_dock_wireless_adb_state_loading">正在准备状态</string>

@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import com.smartisax.browser.controls.QuickControlsController
 import com.smartisax.browser.controls.QuickControlsState
 import com.smartisax.browser.controls.ControlAction
+import com.smartisax.browser.controls.LanguageController
+import com.smartisax.browser.controls.LanguageState
 import com.smartisax.browser.controls.ThemeController
 import com.smartisax.browser.controls.ThemeHeadingContract
 import com.smartisax.browser.controls.ThemeState
@@ -44,10 +46,16 @@ internal data class DockUiState(
     val themeStale: Boolean = false,
     val themeActionSucceeded: Boolean? = null,
     val themeError: String = "",
+    val language: LanguageState? = null,
+    val languageBusy: Boolean = false,
+    val languageStale: Boolean = false,
+    val languageActionSucceeded: Boolean? = null,
+    val languageError: String = "",
 )
 
 internal enum class DockWirelessAdbAction { REFRESH, ENABLE, DISABLE }
 internal enum class DockThemeAction { REFRESH, SET_LIGHT, SET_DARK }
+internal enum class DockLanguageAction { REFRESH, OPEN_SETTINGS }
 
 internal sealed interface DockIntent {
     data object SearchHeaderPressed : DockIntent
@@ -62,6 +70,8 @@ internal sealed interface DockIntent {
     data class SetWirelessAdbEnabled(val enabled: Boolean) : DockIntent
     data object RefreshTheme : DockIntent
     data class SetThemeDark(val enabled: Boolean) : DockIntent
+    data object RefreshLanguage : DockIntent
+    data object OpenSystemLanguageSettings : DockIntent
 }
 
 internal interface DockQuickControlsGateway {
@@ -91,6 +101,19 @@ internal class ThemeDockGateway(
     override fun status(): ThemeState = controller.status()
 
     override fun setMode(mode: String): ThemeState = controller.setMode(mode)
+}
+
+internal interface DockLanguageGateway {
+    fun status(): LanguageState
+    fun openSystemLanguageSettings(): LanguageState
+}
+
+internal class LanguageDockGateway(
+    private val controller: LanguageController,
+) : DockLanguageGateway {
+    override fun status(): LanguageState = controller.status()
+
+    override fun openSystemLanguageSettings(): LanguageState = controller.openSystemLanguageSettings()
 }
 
 internal interface DockWirelessAdbGateway {
@@ -179,12 +202,14 @@ internal class ShellViewModel(
     private val coroutineScope: CoroutineScope = CoroutineScope(SupervisorJob() + ioDispatcher),
     private val wirelessAdb: DockWirelessAdbGateway = UnavailableWirelessAdbGateway,
     private val theme: DockThemeGateway = UnavailableThemeGateway,
+    private val language: DockLanguageGateway = UnavailableLanguageGateway,
 ) : ViewModel(coroutineScope) {
     private val actionMutex = Mutex()
     private val scheduledQuickControlKeys = ConcurrentHashMap.newKeySet<String>()
     private val brightnessRequests = Channel<String>(Channel.CONFLATED)
     private val wirelessAdbRequests = Channel<DockWirelessAdbAction>(Channel.UNLIMITED)
     private val themeRequests = Channel<DockThemeAction>(Channel.UNLIMITED)
+    private val languageRequests = Channel<DockLanguageAction>(Channel.UNLIMITED)
     private val mutableUiState = MutableStateFlow(DockUiState(sheetState = initialSheetState))
 
     val uiState: StateFlow<DockUiState> = mutableUiState.asStateFlow()
@@ -205,6 +230,11 @@ internal class ShellViewModel(
         coroutineScope.launch {
             for (action in themeRequests) {
                 executeTheme(action)
+            }
+        }
+        coroutineScope.launch {
+            for (action in languageRequests) {
+                executeLanguage(action)
             }
         }
     }
@@ -229,6 +259,8 @@ internal class ShellViewModel(
             is DockIntent.SetThemeDark -> enqueueTheme(
                 if (intent.enabled) DockThemeAction.SET_DARK else DockThemeAction.SET_LIGHT,
             )
+            DockIntent.RefreshLanguage -> enqueueLanguage(DockLanguageAction.REFRESH)
+            DockIntent.OpenSystemLanguageSettings -> enqueueLanguage(DockLanguageAction.OPEN_SETTINGS)
         }
     }
 
@@ -238,6 +270,75 @@ internal class ShellViewModel(
 
     private fun enqueueTheme(action: DockThemeAction) {
         themeRequests.trySend(action)
+    }
+
+    private fun enqueueLanguage(action: DockLanguageAction) {
+        languageRequests.trySend(action)
+    }
+
+    private fun executeLanguage(action: DockLanguageAction) {
+        mutableUiState.update {
+            it.copy(
+                languageBusy = true,
+                languageActionSucceeded = null,
+                languageError = "",
+            )
+        }
+        runCatching {
+            when (action) {
+                DockLanguageAction.REFRESH -> language.status()
+                DockLanguageAction.OPEN_SETTINGS -> language.openSystemLanguageSettings()
+            }
+        }.fold(
+            onSuccess = { state -> publishLanguageResult(action, state) },
+            onFailure = { publishLanguageFailure(action) },
+        )
+    }
+
+    private fun publishLanguageResult(
+        action: DockLanguageAction,
+        state: LanguageState,
+    ) {
+        mutableUiState.update { current ->
+            if (state.ok) {
+                current.copy(
+                    language = state,
+                    languageBusy = false,
+                    languageStale = false,
+                    languageActionSucceeded = action.takeIf { it != DockLanguageAction.REFRESH }?.let { true },
+                    languageError = "",
+                )
+            } else {
+                val hasSuccessfulSnapshot = current.language?.ok == true
+                current.copy(
+                    language = if (hasSuccessfulSnapshot) current.language else state,
+                    languageBusy = false,
+                    languageStale = hasSuccessfulSnapshot,
+                    languageActionSucceeded = action.takeIf { it != DockLanguageAction.REFRESH }?.let { false },
+                    languageError = if (action == DockLanguageAction.REFRESH) {
+                        LANGUAGE_UNAVAILABLE
+                    } else {
+                        LANGUAGE_SETTINGS_FAILED
+                    },
+                )
+            }
+        }
+    }
+
+    private fun publishLanguageFailure(action: DockLanguageAction) {
+        mutableUiState.update { current ->
+            val hasSuccessfulSnapshot = current.language?.ok == true
+            current.copy(
+                languageBusy = false,
+                languageStale = hasSuccessfulSnapshot,
+                languageActionSucceeded = action.takeIf { it != DockLanguageAction.REFRESH }?.let { false },
+                languageError = if (action == DockLanguageAction.REFRESH) {
+                    LANGUAGE_REQUEST_FAILED
+                } else {
+                    LANGUAGE_SETTINGS_FAILED
+                },
+            )
+        }
     }
 
     private fun executeTheme(action: DockThemeAction) {
@@ -432,6 +533,7 @@ internal class ShellViewModel(
         brightnessRequests.close()
         wirelessAdbRequests.close()
         themeRequests.close()
+        languageRequests.close()
         coroutineScope.cancel()
     }
 
@@ -444,6 +546,9 @@ internal class ShellViewModel(
         const val THEME_REQUEST_FAILED = "theme_request_failed"
         const val THEME_UNAVAILABLE = "theme_unavailable"
         const val THEME_ACTION_FAILED = "theme_action_failed"
+        const val LANGUAGE_REQUEST_FAILED = "language_request_failed"
+        const val LANGUAGE_UNAVAILABLE = "language_unavailable"
+        const val LANGUAGE_SETTINGS_FAILED = "language_settings_failed"
     }
 }
 
@@ -458,4 +563,10 @@ private object UnavailableThemeGateway : DockThemeGateway {
     private fun unavailable(): Nothing = error("Theme gateway was not configured")
     override fun status(): ThemeState = unavailable()
     override fun setMode(mode: String): ThemeState = unavailable()
+}
+
+private object UnavailableLanguageGateway : DockLanguageGateway {
+    private fun unavailable(): Nothing = error("Language gateway was not configured")
+    override fun status(): LanguageState = unavailable()
+    override fun openSystemLanguageSettings(): LanguageState = unavailable()
 }

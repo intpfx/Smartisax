@@ -9,7 +9,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "apps/SmartisaxShell/src/com/smartisax/browser"
 TEST_SOURCE = ROOT / "apps/SmartisaxShell/test/com/smartisax/browser"
 FROZEN = {
-    "ShellBridge.kt": "8842d288a170c1b87f5d887944b7fffa9d33490e48ba0fd9d0ee2e5f187709af",
+    "ShellBridge.kt": "854b349b02c8a057fe2707c38aeb6b5999f7aa4c963e3ed15b7b236975b7ca04",
     "DevicePortalService.kt": "df38046e5fe4a851187f70ea09b30cc53e6cb8dfbf8b353ffe17ef30cb93fac9",
     "SmartisaxProjectionCapture.kt": "90a31e59263d896fb3af40008339eb71c2cda127d5cea98cda09273e80b515b8",
     "SmartisaxTouchMarker.kt": "ff5d8cf4edd8c2e6e5af237de1fe0a135af944615de75cf0c20e69f4bb632b78",
@@ -256,7 +256,7 @@ class SmartisaxInputControllerMigrationTest(unittest.TestCase):
         self.assertIn("Reflective access to getInstance", messages)
         self.assertIn("Reflective access to injectInputEvent", messages)
         self.assertEqual(0, len(list(SOURCE.rglob("*.java"))))
-        self.assertEqual(37, len(list(SOURCE.rglob("*.kt"))))
+        self.assertEqual(39, len(list(SOURCE.rglob("*.kt"))))
         self.assertEqual(0, sum(len(path.read_text("utf-8").splitlines()) for path in SOURCE.rglob("*.java")))
 
 

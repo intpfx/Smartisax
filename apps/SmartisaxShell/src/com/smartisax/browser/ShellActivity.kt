@@ -108,6 +108,7 @@ class ShellActivity : Activity() {
                 quickControls = bridge!!.nativeDockQuickControlsGateway(),
                 wirelessAdb = bridge!!.nativeDockWirelessAdbGateway(),
                 theme = bridge!!.nativeDockThemeGateway(),
+                language = bridge!!.nativeDockLanguageGateway(),
                 initialSheetState = savedDockSheetState(savedInstanceState),
             )
             val dock = NativeDockView(this, viewModel::dispatch)
@@ -119,6 +120,7 @@ class ShellActivity : Activity() {
             viewModel.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshQuickControls)
             viewModel.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshWirelessAdb)
             viewModel.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshTheme)
+            viewModel.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshLanguage)
         } else {
             root.addView(
                 view,
@@ -141,12 +143,14 @@ class ShellActivity : Activity() {
         nativeDockViewModel?.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshQuickControls)
         nativeDockViewModel?.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshWirelessAdb)
         nativeDockViewModel?.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshTheme)
+        nativeDockViewModel?.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshLanguage)
         dispatchShellLifecycleEvent()
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         nativeDockViewModel?.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshTheme)
+        nativeDockViewModel?.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshLanguage)
         dispatchShellLifecycleEvent()
         val nextNightMode = nightMode(newConfig)
         if (nextNightMode != renderedNightMode) {

@@ -16,6 +16,7 @@ import androidx.core.view.ViewCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.smartisax.browser.R
 import com.smartisax.browser.controls.BrightnessState
+import com.smartisax.browser.controls.LanguageState
 import com.smartisax.browser.controls.QuickControlsContract
 import com.smartisax.browser.controls.QuickControlsState
 import com.smartisax.browser.controls.QuickToggleState
@@ -119,6 +120,14 @@ private data class NativeThemePresentation(
     val refreshFailed: Boolean,
 )
 
+private data class NativeLanguagePresentation(
+    val state: LanguageState?,
+    val busy: Boolean,
+    val stale: Boolean,
+    val actionSucceeded: Boolean?,
+    val refreshFailed: Boolean,
+)
+
 internal class NativeQuickControlsAdapter(
     private val onIntent: (DockIntent) -> Unit,
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
@@ -126,6 +135,7 @@ internal class NativeQuickControlsAdapter(
     private var quickControlsRefreshFailed = false
     private var palette = nativeDockPalette(null)
     private var themePresentation = NativeThemePresentation(null, false, false, null, false)
+    private var languagePresentation = NativeLanguagePresentation(null, false, false, null, false)
     private var wirelessAdbPresentation = NativeWirelessAdbPresentation(null, null, false, null, false)
 
     init {
@@ -141,6 +151,11 @@ internal class NativeQuickControlsAdapter(
         themeStale: Boolean = false,
         themeActionSucceeded: Boolean? = null,
         themeError: String = "",
+        language: LanguageState? = null,
+        languageBusy: Boolean = false,
+        languageStale: Boolean = false,
+        languageActionSucceeded: Boolean? = null,
+        languageError: String = "",
         wirelessAdb: WirelessAdbState? = null,
         wirelessAdbBusy: DockWirelessAdbAction? = null,
         wirelessAdbStale: Boolean = false,
@@ -158,6 +173,13 @@ internal class NativeQuickControlsAdapter(
             stale = themeStale,
             actionSucceeded = themeActionSucceeded,
             refreshFailed = themeError.isNotEmpty(),
+        )
+        languagePresentation = NativeLanguagePresentation(
+            state = language,
+            busy = languageBusy,
+            stale = languageStale,
+            actionSucceeded = languageActionSucceeded,
+            refreshFailed = languageError.isNotEmpty(),
         )
         wirelessAdbPresentation = NativeWirelessAdbPresentation(
             state = wirelessAdb,
@@ -178,11 +200,13 @@ internal class NativeQuickControlsAdapter(
 
     fun isFullWidth(position: Int): Boolean =
         quickControlsAreLoaded().not() || position == BRIGHTNESS_POSITION ||
-            position == themePosition() || position == wirelessAdbPosition()
+            position == themePosition() || position == languagePosition() ||
+                position == wirelessAdbPosition()
 
     override fun getItemId(position: Int): Long = when {
         !quickControlsAreLoaded() && position == SKELETON_POSITION -> SKELETON_ID
         position == themePosition() -> THEME_ID
+        position == languagePosition() -> LANGUAGE_ID
         !quickControlsAreLoaded() -> WIRELESS_ADB_ID
         position == BRIGHTNESS_POSITION -> BRIGHTNESS_ID
         position == wirelessAdbPosition() -> WIRELESS_ADB_ID
@@ -190,7 +214,7 @@ internal class NativeQuickControlsAdapter(
     }
 
     override fun getItemCount(): Int = if (quickControlsAreLoaded()) {
-        TOGGLE_OFFSET + presentation.toggles.size + 2
+        TOGGLE_OFFSET + presentation.toggles.size + 3
     } else {
         INITIAL_ITEM_COUNT
     }
@@ -198,6 +222,7 @@ internal class NativeQuickControlsAdapter(
     override fun getItemViewType(position: Int): Int = when {
         !quickControlsAreLoaded() && position == SKELETON_POSITION -> VIEW_TYPE_SKELETON
         position == themePosition() -> VIEW_TYPE_THEME
+        position == languagePosition() -> VIEW_TYPE_LANGUAGE
         !quickControlsAreLoaded() -> VIEW_TYPE_WIRELESS_ADB
         position == BRIGHTNESS_POSITION -> VIEW_TYPE_BRIGHTNESS
         position == wirelessAdbPosition() -> VIEW_TYPE_WIRELESS_ADB
@@ -209,6 +234,7 @@ internal class NativeQuickControlsAdapter(
         VIEW_TYPE_BRIGHTNESS -> BrightnessViewHolder(parent.context, onIntent)
         VIEW_TYPE_TOGGLE -> ToggleViewHolder(parent.context, onIntent)
         VIEW_TYPE_THEME -> ThemeViewHolder(parent.context, onIntent)
+        VIEW_TYPE_LANGUAGE -> LanguageViewHolder(parent.context, onIntent)
         VIEW_TYPE_WIRELESS_ADB -> WirelessAdbViewHolder(parent.context, onIntent)
         else -> error("Unknown native quick controls view type: $viewType")
     }
@@ -225,6 +251,7 @@ internal class NativeQuickControlsAdapter(
             )
             is ToggleViewHolder -> holder.bind(presentation.toggles[position - TOGGLE_OFFSET], palette)
             is ThemeViewHolder -> holder.bind(themePresentation, palette)
+            is LanguageViewHolder -> holder.bind(languagePresentation, palette)
             is WirelessAdbViewHolder -> holder.bind(wirelessAdbPresentation, palette)
         }
     }
@@ -237,7 +264,9 @@ internal class NativeQuickControlsAdapter(
         INITIAL_THEME_POSITION
     }
 
-    private fun wirelessAdbPosition(): Int = themePosition() + 1
+    private fun languagePosition(): Int = themePosition() + 1
+
+    private fun wirelessAdbPosition(): Int = languagePosition() + 1
 
     private class SkeletonViewHolder(context: Context) : RecyclerView.ViewHolder(
         TextView(context).apply {
@@ -532,6 +561,96 @@ internal class NativeQuickControlsAdapter(
         }
     }
 
+    private class LanguageViewHolder(
+        private val viewContext: Context,
+        private val onIntent: (DockIntent) -> Unit,
+    ) : RecyclerView.ViewHolder(LinearLayout(viewContext).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(
+            dp(viewContext, HORIZONTAL_PADDING_DP),
+            dp(viewContext, 8),
+            dp(viewContext, HORIZONTAL_PADDING_DP),
+            dp(viewContext, 8),
+        )
+    }) {
+        private val root = itemView as LinearLayout
+        private val title = TextView(viewContext).apply {
+            text = viewContext.getString(R.string.native_dock_language)
+            setTextColor(Color.WHITE)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        private val state = TextView(viewContext).apply {
+            setTextColor(Color.LTGRAY)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        private val openSettings = Button(viewContext).apply {
+            text = viewContext.getString(R.string.native_dock_language_open_settings)
+            isAllCaps = false
+            minimumHeight = dp(viewContext, CONTROL_TARGET_MIN_HEIGHT_DP)
+        }
+        private val refresh = Button(viewContext).apply {
+            text = viewContext.getString(R.string.native_dock_language_refresh)
+            isAllCaps = false
+            minimumHeight = dp(viewContext, CONTROL_TARGET_MIN_HEIGHT_DP)
+        }
+        private val action = TextView(viewContext).apply { setTextColor(Color.LTGRAY) }
+
+        init {
+            root.addView(title)
+            root.addView(state, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            root.addView(openSettings, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            root.addView(refresh, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            root.addView(action, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+
+        fun bind(item: NativeLanguagePresentation, palette: NativeDockPalette) {
+            val source = item.state
+            val stateText = stateText(source, item.busy)
+            val stateDescription = listOfNotNull(
+                stateText,
+                item.stale.takeIf { it }?.let { viewContext.getString(R.string.native_dock_state_stale) },
+            ).joinToString(", ")
+            title.setTextColor(palette.primaryText)
+            state.setTextColor(palette.secondaryText)
+            openSettings.setTextColor(palette.primaryText)
+            refresh.setTextColor(palette.primaryText)
+            action.setTextColor(palette.secondaryText)
+            openSettings.isEnabled = source?.ok == true && !item.busy
+            openSettings.contentDescription = viewContext.getString(R.string.native_dock_language_open_settings)
+            ViewCompat.setStateDescription(openSettings, stateDescription)
+            openSettings.setOnClickListener { onIntent(DockIntent.OpenSystemLanguageSettings) }
+            refresh.isEnabled = !item.busy
+            refresh.contentDescription = viewContext.getString(R.string.native_dock_language_refresh)
+            refresh.setOnClickListener { onIntent(DockIntent.RefreshLanguage) }
+            state.text = listOfNotNull(
+                stateText,
+                item.stale.takeIf { it }?.let { viewContext.getString(R.string.native_dock_state_stale) },
+            ).joinToString("\n")
+            action.text = when {
+                item.busy -> ""
+                item.actionSucceeded == true -> viewContext.getString(R.string.native_dock_language_action_requested)
+                item.actionSucceeded == false -> actionFeedback(
+                    context = viewContext,
+                    label = viewContext.getString(R.string.native_dock_language),
+                    momentary = false,
+                    succeeded = false,
+                )
+                item.refreshFailed -> viewContext.getString(R.string.native_dock_language_refresh_failed)
+                else -> ""
+            }
+            action.visibility = if (action.text.isEmpty()) View.GONE else View.VISIBLE
+            action.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+
+        private fun stateText(state: LanguageState?, busy: Boolean): String = when {
+            busy -> viewContext.getString(R.string.native_dock_quick_state_busy)
+            state == null -> viewContext.getString(R.string.native_dock_language_state_loading)
+            !state.ok -> viewContext.getString(R.string.native_dock_quick_state_unavailable)
+            state.primaryTag.isEmpty() -> viewContext.getString(R.string.native_dock_quick_state_unavailable)
+            else -> state.primaryTag
+        }
+    }
+
     private class ThemeViewHolder(
         private val viewContext: Context,
         private val onIntent: (DockIntent) -> Unit,
@@ -631,16 +750,18 @@ internal class NativeQuickControlsAdapter(
         const val BRIGHTNESS_POSITION = 0
         const val TOGGLE_OFFSET = 1
         const val INITIAL_THEME_POSITION = 1
-        const val INITIAL_ITEM_COUNT = 3
+        const val INITIAL_ITEM_COUNT = 4
         const val VIEW_TYPE_SKELETON = 0
         const val VIEW_TYPE_BRIGHTNESS = 1
         const val VIEW_TYPE_TOGGLE = 2
         const val VIEW_TYPE_THEME = 3
-        const val VIEW_TYPE_WIRELESS_ADB = 4
+        const val VIEW_TYPE_LANGUAGE = 4
+        const val VIEW_TYPE_WIRELESS_ADB = 5
         const val SKELETON_ID = Long.MIN_VALUE
         const val BRIGHTNESS_ID = Long.MIN_VALUE + 1
         const val THEME_ID = Long.MIN_VALUE + 2
         const val WIRELESS_ADB_ID = Long.MIN_VALUE + 3
+        const val LANGUAGE_ID = Long.MIN_VALUE + 4
         const val SKELETON_MIN_HEIGHT_DP = 160
         const val BRIGHTNESS_MIN_HEIGHT_DP = 48
         const val CONTROL_TARGET_MIN_HEIGHT_DP = 48

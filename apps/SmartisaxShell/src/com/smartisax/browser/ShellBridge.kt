@@ -3,6 +3,7 @@ package com.smartisax.browser
 import android.content.Context
 import android.webkit.JavascriptInterface
 import com.smartisax.browser.controls.HeadingController
+import com.smartisax.browser.controls.LanguageController
 import com.smartisax.browser.controls.MomentaryControlsController
 import com.smartisax.browser.controls.QuickControlsController
 import com.smartisax.browser.controls.ShellJsonAdapter
@@ -12,6 +13,8 @@ import com.smartisax.browser.platform.RootCommandRunner
 import com.smartisax.browser.ui.shell.DockQuickControlsGateway
 import com.smartisax.browser.ui.shell.QuickControlsDockGateway
 import com.smartisax.browser.ui.shell.DockThemeGateway
+import com.smartisax.browser.ui.shell.DockLanguageGateway
+import com.smartisax.browser.ui.shell.LanguageDockGateway
 import com.smartisax.browser.ui.shell.ThemeDockGateway
 import com.smartisax.browser.ui.shell.DockWirelessAdbGateway
 import com.smartisax.browser.ui.shell.WirelessAdbDockGateway
@@ -82,6 +85,7 @@ class ShellBridge internal constructor(context: Context, private val legacy: Leg
     private val momentaryControlsController = MomentaryControlsController.create(context, rootCommandRunner)
     private val quickControlsController = QuickControlsController.create(context, momentaryControlsController)
     private val themeController = ThemeController.create(context)
+    private val languageController = LanguageController.create(context)
     private val headingController = HeadingController.create(context)
 
     @JavascriptInterface
@@ -181,6 +185,9 @@ class ShellBridge internal constructor(context: Context, private val legacy: Leg
 
     internal fun nativeDockThemeGateway(): DockThemeGateway =
         ThemeDockGateway(themeController)
+
+    internal fun nativeDockLanguageGateway(): DockLanguageGateway =
+        LanguageDockGateway(languageController)
 
     internal fun close() = wirelessAdbGateway.close()
 

@@ -50,7 +50,7 @@ FROZEN = {
     SRC / "SmartisaxInputController.kt":
         "d049144c0ef78577d788d1927788972f5f4cb0ccd03e6b96473b0bbbc74d6b49",
     SRC / "ShellBridge.kt":
-        "8842d288a170c1b87f5d887944b7fffa9d33490e48ba0fd9d0ee2e5f187709af",
+        "854b349b02c8a057fe2707c38aeb6b5999f7aa4c963e3ed15b7b236975b7ca04",
     SRC / "DevicePortalService.kt":
         "df38046e5fe4a851187f70ea09b30cc53e6cb8dfbf8b353ffe17ef30cb93fac9",
     SRC / "SmartisaxProjectionCapture.kt":
@@ -335,7 +335,7 @@ class SmartisaxAgentRuntimeMigrationTest(unittest.TestCase):
                 for path in (ROOT / "apps/SmartisaxShell/src").rglob("*.java")
             ),
         )
-        self.assertEqual(37, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.kt"))))
+        self.assertEqual(39, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.kt"))))
 
         runtime_flags, runtime = class_flags("com.smartisax.browser.SmartisaxAgentRuntime")
         self.assertIn("ACC_PUBLIC", runtime_flags)

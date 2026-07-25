@@ -11,6 +11,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.smartisax.browser.R
 import com.smartisax.browser.controls.BrightnessState
 import com.smartisax.browser.controls.ControlAction
+import com.smartisax.browser.controls.LanguageState
 import com.smartisax.browser.controls.QuickControlsContract
 import com.smartisax.browser.controls.QuickControlsState
 import com.smartisax.browser.controls.QuickToggleState
@@ -88,7 +89,7 @@ class NativeQuickControlsAdapterTest {
         )
         val parent = FrameLayout(context)
 
-        assertEquals(23, adapter.itemCount)
+        assertEquals(24, adapter.itemCount)
         val wifi = adapter.bindAt(parent, 1)
         val screenshot = adapter.bindAt(parent, 19)
 
@@ -171,9 +172,9 @@ class NativeQuickControlsAdapterTest {
         )
         val parent = FrameLayout(context)
 
-        assertEquals(23, adapter.itemCount)
-        assertTrue(adapter.isFullWidth(22))
-        val card = adapter.bindAt(parent, 22)
+        assertEquals(24, adapter.itemCount)
+        assertTrue(adapter.isFullWidth(23))
+        val card = adapter.bindAt(parent, 23)
         val wirelessSwitch = card.itemView.findFirst(SwitchCompat::class.java)
         val refresh = card.itemView.findVisibleButton()
 
@@ -218,7 +219,7 @@ class NativeQuickControlsAdapterTest {
             themeError = "sensitive theme request failure",
         )
 
-        assertEquals(3, adapter.itemCount)
+        assertEquals(4, adapter.itemCount)
         assertTrue(adapter.isFullWidth(1))
         val card = adapter.bindAt(FrameLayout(context), 1)
         val themeSwitch = card.itemView.findFirst(SwitchCompat::class.java)
@@ -237,6 +238,42 @@ class NativeQuickControlsAdapterTest {
         assertTrue(refresh.performClick())
         assertEquals(
             listOf(DockIntent.SetThemeDark(false), DockIntent.RefreshTheme),
+            intents,
+        )
+    }
+
+    @Test
+    fun languageCardUsesTheObservedSystemLocaleAndPublicSettingsIntentWithoutExposingDiagnostics() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val intents = mutableListOf<DockIntent>()
+        val adapter = NativeQuickControlsAdapter(intents::add)
+        adapter.render(
+            quickControls = null,
+            busyKeys = emptySet(),
+            error = "quick controls unavailable",
+            language = LanguageState(
+                ok = true,
+                primaryTag = "zh-Hans-CN",
+                localeTags = listOf("zh-Hans-CN", "en-US"),
+                error = "sensitive locale backend detail",
+            ),
+            languageError = "sensitive locale request failure",
+        )
+
+        assertEquals(4, adapter.itemCount)
+        assertTrue(adapter.isFullWidth(2))
+        val card = adapter.bindAt(FrameLayout(context), 2)
+        val buttons = card.itemView.visibleButtons()
+
+        assertTrue(card.itemView.hasTextFragment("zh-Hans-CN"))
+        assertTrue(card.itemView.hasText(context.getString(R.string.native_dock_language_refresh_failed)))
+        assertFalse(card.itemView.hasTextFragment("sensitive locale backend detail"))
+        assertFalse(card.itemView.hasTextFragment("sensitive locale request failure"))
+
+        assertTrue(buttons[0].performClick())
+        assertTrue(buttons[1].performClick())
+        assertEquals(
+            listOf(DockIntent.OpenSystemLanguageSettings, DockIntent.RefreshLanguage),
             intents,
         )
     }
@@ -267,7 +304,7 @@ class NativeQuickControlsAdapterTest {
             wirelessAdbError = "",
         )
 
-        val card = adapter.bindAt(FrameLayout(context), 22)
+        val card = adapter.bindAt(FrameLayout(context), 23)
         val wirelessSwitch = card.itemView.findFirst(SwitchCompat::class.java)
         val refresh = card.itemView.findVisibleButton()
 
@@ -303,9 +340,9 @@ class NativeQuickControlsAdapterTest {
             wirelessAdbError = "",
         )
 
-        assertEquals(3, adapter.itemCount)
-        assertTrue(adapter.isFullWidth(2))
-        val card = adapter.bindAt(FrameLayout(context), 2)
+        assertEquals(4, adapter.itemCount)
+        assertTrue(adapter.isFullWidth(3))
+        val card = adapter.bindAt(FrameLayout(context), 3)
 
         assertTrue(card.itemView.findFirst(SwitchCompat::class.java).isChecked)
         assertTrue(card.itemView.hasTextFragment("192.168.1.8:5555"))
@@ -338,7 +375,7 @@ class NativeQuickControlsAdapterTest {
             wirelessAdbError = "wireless_adb_action_failed",
         )
 
-        val card = adapter.bindAt(FrameLayout(context), 22)
+        val card = adapter.bindAt(FrameLayout(context), 23)
         val expected = context.getString(
             R.string.native_dock_quick_action_failed,
             context.getString(R.string.native_dock_wireless_adb),
@@ -386,6 +423,12 @@ class NativeQuickControlsAdapterTest {
             .mapNotNull { getChildAt(it).findVisibleButtonOrNull() }
             .firstOrNull()
         else -> null
+    }
+
+    private fun View.visibleButtons(): List<Button> = when {
+        this is Button && this !is SwitchCompat && visibility == View.VISIBLE -> listOf(this)
+        this is ViewGroup -> (0 until childCount).flatMap { getChildAt(it).visibleButtons() }
+        else -> emptyList()
     }
 
     private fun View.hasText(expected: String): Boolean = when {

@@ -2,6 +2,7 @@ package com.smartisax.browser.ui.shell
 
 import com.smartisax.browser.controls.BrightnessState
 import com.smartisax.browser.controls.ControlAction
+import com.smartisax.browser.controls.LanguageState
 import com.smartisax.browser.controls.QuickControlsState
 import com.smartisax.browser.controls.QuickToggleState
 import com.smartisax.browser.controls.ThemeState
@@ -123,6 +124,53 @@ class ShellViewModelTest {
         assertEquals(expected, viewModel.uiState.value.theme)
         assertFalse(viewModel.uiState.value.themeBusy)
         assertEquals(1, gateway.statusCalls)
+    }
+
+    @Test
+    fun languageRefreshAndSettingsLaunchPublishTypedSnapshotsWithoutChangingTheLocaleOptimistically() = runTest {
+        val observed = LanguageState(ok = true, primaryTag = "zh-Hans-CN", localeTags = listOf("zh-Hans-CN", "en-US"))
+        val opened = observed.copy(action = "open_system_language_settings")
+        val gateway = FakeLanguageGateway(status = observed, openResult = opened)
+        val viewModel = ShellViewModel(
+            quickControls = FakeQuickControlsGateway(),
+            language = gateway,
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+        )
+
+        viewModel.dispatch(DockIntent.RefreshLanguage)
+        viewModel.dispatch(DockIntent.OpenSystemLanguageSettings)
+        advanceUntilIdle()
+
+        assertEquals(observed.primaryTag, viewModel.uiState.value.language?.primaryTag)
+        assertEquals(true, viewModel.uiState.value.languageActionSucceeded)
+        assertEquals(listOf("status", "open"), gateway.calls)
+        assertFalse(viewModel.uiState.value.languageBusy)
+    }
+
+    @Test
+    fun failedLanguageRefreshRetainsTheLastSuccessfulStateAndMarksItStale() = runTest {
+        val successful = LanguageState(ok = true, primaryTag = "en-US", localeTags = listOf("en-US"))
+        val gateway = FakeLanguageGateway(status = successful)
+        val viewModel = ShellViewModel(
+            quickControls = FakeQuickControlsGateway(),
+            language = gateway,
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+        )
+
+        viewModel.dispatch(DockIntent.RefreshLanguage)
+        advanceUntilIdle()
+        gateway.statusResult = LanguageState(
+            ok = false,
+            primaryTag = "",
+            localeTags = emptyList(),
+            error = "sensitive platform detail",
+        )
+        viewModel.dispatch(DockIntent.RefreshLanguage)
+        advanceUntilIdle()
+
+        assertEquals(successful, viewModel.uiState.value.language)
+        assertTrue(viewModel.uiState.value.languageStale)
+        assertTrue(viewModel.uiState.value.languageError.isNotEmpty())
     }
 
     @Test
@@ -339,6 +387,18 @@ class ShellViewModelTest {
             setModes += mode
             return setResult
         }
+    }
+
+    private class FakeLanguageGateway(
+        private val status: LanguageState,
+        private val openResult: LanguageState = status,
+    ) : DockLanguageGateway {
+        val calls = mutableListOf<String>()
+        var statusResult = status
+
+        override fun status(): LanguageState = statusResult.also { calls += "status" }
+
+        override fun openSystemLanguageSettings(): LanguageState = openResult.also { calls += "open" }
     }
 
     private companion object {

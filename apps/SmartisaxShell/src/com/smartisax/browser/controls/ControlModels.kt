@@ -52,6 +52,14 @@ data class ThemeState(
     val error: String = "",
 )
 
+data class LanguageState(
+    val ok: Boolean,
+    val primaryTag: String,
+    val localeTags: List<String>,
+    val action: String = "",
+    val error: String = "",
+)
+
 data class HeadingState(
     val ok: Boolean,
     val available: Boolean,

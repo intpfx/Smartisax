@@ -126,7 +126,7 @@ class SmartisaxTouchMarkerMigrationTest(unittest.TestCase):
         else:
             self.assertFalse(TARGET_JAVA.exists())
             self.assertTrue(TARGET_KOTLIN.is_file())
-            self.assertEqual((0, 0, 37), (
+            self.assertEqual((0, 0, 39), (
                 len(java_files), java_lines, len(kotlin_files)
             ))
 
@@ -310,6 +310,7 @@ class SmartisaxTouchMarkerMigrationTest(unittest.TestCase):
             "apps/SmartisaxShell/test/com/smartisax/browser/SmartisaxWebRtcRuntimeCompatibilityTest.java",
             "apps/SmartisaxShell/test/com/smartisax/browser/DevicePortalServiceCompatibilityTest.java",
             "apps/SmartisaxShell/test/com/smartisax/browser/platform/SystemThemeGatewayTest.kt",
+            "apps/SmartisaxShell/test/com/smartisax/browser/platform/SystemLanguageGatewayTest.kt",
             "apps/SmartisaxShell/res/values/strings.xml",
             "apps/SmartisaxShell/res/values-en/strings.xml",
             "apps/SmartisaxShell/res/values/styles.xml",
@@ -317,6 +318,9 @@ class SmartisaxTouchMarkerMigrationTest(unittest.TestCase):
             "apps/SmartisaxShell/src/com/smartisax/browser/ShellActivity.java",
             "apps/SmartisaxShell/src/com/smartisax/browser/ShellActivity.kt",
             "apps/SmartisaxShell/src/com/smartisax/browser/ShellBridge.kt",
+            "apps/SmartisaxShell/src/com/smartisax/browser/controls/ControlModels.kt",
+            "apps/SmartisaxShell/src/com/smartisax/browser/controls/LanguageController.kt",
+            "apps/SmartisaxShell/src/com/smartisax/browser/platform/SystemLanguageGateway.kt",
             "apps/SmartisaxShell/src/com/smartisax/browser/ui/shell/NativeDockDiagnostic.kt",
             "apps/SmartisaxShell/src/com/smartisax/browser/ui/shell/NativeDockSheetState.kt",
             "apps/SmartisaxShell/src/com/smartisax/browser/ui/shell/NativeDockView.kt",
@@ -326,6 +330,7 @@ class SmartisaxTouchMarkerMigrationTest(unittest.TestCase):
             "apps/SmartisaxShell/test/com/smartisax/browser/ui/shell/NativeQuickControlsAdapterTest.kt",
             "apps/SmartisaxShell/src/com/smartisax/browser/ui/shell/ShellViewModel.kt",
             "apps/SmartisaxShell/test/com/smartisax/browser/ui/shell/ShellViewModelTest.kt",
+            "apps/SmartisaxShell/test/com/smartisax/browser/controls/LanguageControllerTest.kt",
             "tests/test_r2_smartisax_accessibility_service_migration.py",
             "tests/test_r2_smartisax_agent_providers_migration.py",
             "tests/test_r2_smartisax_agent_runtime_migration.py",
@@ -342,6 +347,7 @@ class SmartisaxTouchMarkerMigrationTest(unittest.TestCase):
             "tests/test_r2_smartisax_screen_capture_migration.py",
             "tests/test_r2_smartisax_theme_heading_migration.py",
             "tests/test_r2_smartisax_native_dock_theme.py",
+            "tests/test_r2_smartisax_native_dock_language.py",
             "tests/test_r2_smartisax_build_manifest.py",
             "tests/test_r2_smartisax_touch_marker_migration.py",
             "tests/test_r2_smartisax_webrtc_runtime_migration.py",
