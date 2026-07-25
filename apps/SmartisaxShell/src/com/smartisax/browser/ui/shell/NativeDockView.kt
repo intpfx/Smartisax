@@ -12,6 +12,15 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.smartisax.browser.R
 
 internal class NativeDockView(context: Context) : LinearLayout(context) {
+    private val searchHeader = TextView(context).apply {
+        id = R.id.native_dock_search_header
+        gravity = Gravity.CENTER_VERTICAL
+        minimumHeight = dp(SEARCH_HEADER_MIN_HEIGHT_DP)
+        text = context.getString(R.string.native_dock_preview)
+        setPadding(dp(HORIZONTAL_PADDING_DP), 0, dp(HORIZONTAL_PADDING_DP), 0)
+        setTextColor(Color.WHITE)
+    }
+
     init {
         orientation = VERTICAL
         minimumHeight = dp(COLLAPSED_HEIGHT_DP)
@@ -36,13 +45,7 @@ internal class NativeDockView(context: Context) : LinearLayout(context) {
             LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(HANDLE_MIN_HEIGHT_DP)),
         )
         addView(
-            TextView(context).apply {
-                gravity = Gravity.CENTER_VERTICAL
-                minimumHeight = dp(SEARCH_HEADER_MIN_HEIGHT_DP)
-                text = context.getString(R.string.native_dock_preview)
-                setPadding(dp(HORIZONTAL_PADDING_DP), 0, dp(HORIZONTAL_PADDING_DP), 0)
-                setTextColor(Color.WHITE)
-            },
+            searchHeader,
             LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 dp(SEARCH_HEADER_MIN_HEIGHT_DP),
@@ -63,7 +66,7 @@ internal class NativeDockView(context: Context) : LinearLayout(context) {
                 this.behavior = behavior
             },
         )
-        return behavior.apply {
+        behavior.apply {
             isHideable = false
             skipCollapsed = false
             isFitToContents = false
@@ -71,6 +74,12 @@ internal class NativeDockView(context: Context) : LinearLayout(context) {
             halfExpandedRatio = HALF_EXPANDED_RATIO
             state = BottomSheetBehavior.STATE_HALF_EXPANDED
         }
+        searchHeader.setOnClickListener {
+            if (behavior.state == BottomSheetBehavior.STATE_COLLAPSED) {
+                behavior.state = BottomSheetBehavior.STATE_HALF_EXPANDED
+            }
+        }
+        return behavior
     }
 
     private fun dp(value: Int): Int =
