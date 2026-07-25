@@ -12,10 +12,17 @@ import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
-import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.smartisax.browser.R
+
+internal fun nativeDockQuickControlsColumnCount(availableWidthPx: Int, density: Float): Int =
+    if (density > 0f && availableWidthPx / density >= QUICK_CONTROLS_FOUR_COLUMN_MIN_WIDTH_DP) {
+        4
+    } else {
+        3
+    }
 
 internal class NativeDockView(context: Context) : LinearLayout(context) {
     private var onIntent: ((DockIntent) -> Unit)? = null
@@ -40,10 +47,16 @@ internal class NativeDockView(context: Context) : LinearLayout(context) {
         setPadding(dp(HORIZONTAL_PADDING_DP), 0, dp(HORIZONTAL_PADDING_DP), 0)
         setTextColor(Color.WHITE)
     }
+    private val quickControlsAdapter = NativeQuickControlsAdapter { intent -> onIntent?.invoke(intent) }
     private val contentList = RecyclerView(context).apply {
         id = R.id.native_dock_content_list
-        layoutManager = LinearLayoutManager(context)
-        adapter = DockSkeletonAdapter
+        layoutManager = GridLayoutManager(context, MIN_GRID_COLUMNS).apply {
+            spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+                override fun getSpanSize(position: Int): Int =
+                    if (quickControlsAdapter.isFullWidth(position)) spanCount else 1
+            }
+        }
+        adapter = quickControlsAdapter
     }
 
     init {
@@ -114,6 +127,11 @@ internal class NativeDockView(context: Context) : LinearLayout(context) {
 
     internal fun render(state: DockUiState) {
         renderedUiState = state
+        quickControlsAdapter.render(
+            quickControls = state.quickControls,
+            busyKeys = state.busyQuickControlKeys,
+            error = state.quickControlsError,
+        )
         val behavior = attachedBehavior ?: return
         val materialState = state.sheetState.toMaterialState()
         if (!isNativeDockTransientMaterialState(behavior.state) && behavior.state != materialState) {
@@ -121,6 +139,16 @@ internal class NativeDockView(context: Context) : LinearLayout(context) {
         }
         nativeDockStableState(behavior.state)?.let { stableState ->
             updateDragHandleStateDescription(stableState.toMaterialState())
+        }
+    }
+
+    override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) {
+        super.onSizeChanged(width, height, oldWidth, oldHeight)
+        if (width <= 0) return
+        val grid = contentList.layoutManager as? GridLayoutManager ?: return
+        val columns = nativeDockQuickControlsColumnCount(width, resources.displayMetrics.density)
+        if (grid.spanCount != columns) {
+            grid.spanCount = columns
         }
     }
 
@@ -245,31 +273,9 @@ internal class NativeDockView(context: Context) : LinearLayout(context) {
         const val CORNER_RADIUS_DP = 24
         const val ELEVATION_DP = 8
         const val HORIZONTAL_PADDING_DP = 20
-        const val SKELETON_MIN_HEIGHT_DP = 160
         const val HALF_EXPANDED_RATIO = 0.68f
-    }
-
-    private object DockSkeletonAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
-        override fun getItemCount(): Int = 1
-
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder =
-            object : RecyclerView.ViewHolder(
-                TextView(parent.context).apply {
-                    gravity = Gravity.CENTER_VERTICAL
-                    minimumHeight = (
-                        SKELETON_MIN_HEIGHT_DP * resources.displayMetrics.density
-                    ).toInt()
-                    text = context.getString(R.string.native_dock_loading)
-                    setPadding(
-                        (HORIZONTAL_PADDING_DP * resources.displayMetrics.density).toInt(),
-                        0,
-                        (HORIZONTAL_PADDING_DP * resources.displayMetrics.density).toInt(),
-                        0,
-                    )
-                    setTextColor(Color.LTGRAY)
-                },
-            ) {}
-
-        override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) = Unit
+        const val MIN_GRID_COLUMNS = 3
     }
 }
+
+private const val QUICK_CONTROLS_FOUR_COLUMN_MIN_WIDTH_DP = 360f

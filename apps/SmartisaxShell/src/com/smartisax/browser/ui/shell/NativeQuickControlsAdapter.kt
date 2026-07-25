@@ -1,0 +1,389 @@
+package com.smartisax.browser.ui.shell
+
+import android.content.Context
+import android.graphics.Color
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.SeekBar
+import android.widget.TextView
+import androidx.annotation.StringRes
+import androidx.appcompat.widget.SwitchCompat
+import androidx.core.view.ViewCompat
+import androidx.recyclerview.widget.RecyclerView
+import com.smartisax.browser.R
+import com.smartisax.browser.controls.BrightnessState
+import com.smartisax.browser.controls.QuickControlsContract
+import com.smartisax.browser.controls.QuickControlsState
+import com.smartisax.browser.controls.QuickToggleState
+
+private const val NATIVE_DOCK_BRIGHTNESS_KEY = "brightness"
+
+internal data class NativeQuickControlItem(
+    val key: String,
+    @param:StringRes val label: Int,
+    val enabled: Boolean,
+    val available: Boolean,
+    val momentary: Boolean,
+    val busy: Boolean,
+    val detail: String,
+    val error: String,
+    val actionSucceeded: Boolean?,
+)
+
+internal data class NativeQuickControlsPresentation(
+    val brightness: BrightnessState?,
+    val brightnessBusy: Boolean,
+    val brightnessActionSucceeded: Boolean?,
+    val toggles: List<NativeQuickControlItem>,
+) {
+    companion object {
+        fun from(
+            quickControls: QuickControlsState?,
+            busyKeys: Set<String>,
+        ): NativeQuickControlsPresentation {
+            val togglesByKey = quickControls?.toggles.orEmpty().associateBy(QuickToggleState::key)
+            return NativeQuickControlsPresentation(
+                brightness = quickControls?.brightness,
+                brightnessBusy = NATIVE_DOCK_BRIGHTNESS_KEY in busyKeys,
+                brightnessActionSucceeded = quickControls
+                    ?.takeIf { it.actionKey == NATIVE_DOCK_BRIGHTNESS_KEY }
+                    ?.action
+                    ?.let { it.exitCode == QuickControlsContract.EXIT_SUCCESS },
+                toggles = QuickControlsContract.ORDERED_KEYS.map { key ->
+                    val source = togglesByKey[key]
+                    NativeQuickControlItem(
+                        key = key,
+                        label = labelFor(key),
+                        enabled = source?.enabled == true,
+                        available = source?.available == true,
+                        momentary = key in QuickControlsContract.MOMENTARY_KEYS,
+                        busy = key in busyKeys,
+                        detail = source?.detail.orEmpty(),
+                        error = source?.error.orEmpty(),
+                        actionSucceeded = quickControls
+                            ?.takeIf { it.actionKey == key }
+                            ?.action
+                            ?.let { it.exitCode == QuickControlsContract.EXIT_SUCCESS },
+                    )
+                },
+            )
+        }
+
+        @StringRes
+        private fun labelFor(key: String): Int = when (key) {
+            "wifi" -> R.string.native_dock_quick_wifi
+            "mobileData" -> R.string.native_dock_quick_mobile_data
+            "bluetooth" -> R.string.native_dock_quick_bluetooth
+            "location" -> R.string.native_dock_quick_location
+            "autoBrightness" -> R.string.native_dock_quick_auto_brightness
+            "keepScreenOn" -> R.string.native_dock_quick_keep_screen_on
+            "protectEyes" -> R.string.native_dock_quick_protect_eyes
+            "readingMode" -> R.string.native_dock_quick_reading_mode
+            "hotspot" -> R.string.native_dock_quick_hotspot
+            "wirelessTnt" -> R.string.native_dock_quick_wireless_tnt
+            "autoRotate" -> R.string.native_dock_quick_auto_rotate
+            "dnd" -> R.string.native_dock_quick_dnd
+            "powerSave" -> R.string.native_dock_quick_power_save
+            "vibrate" -> R.string.native_dock_quick_vibrate
+            "mute" -> R.string.native_dock_quick_mute
+            "flashlight" -> R.string.native_dock_quick_flashlight
+            "airplane" -> R.string.native_dock_quick_airplane
+            "recordScreen" -> R.string.native_dock_quick_record_screen
+            "screenshot" -> R.string.native_dock_quick_screenshot
+            "lockScreen" -> R.string.native_dock_quick_lock_screen
+            else -> error("Unknown quick control key: $key")
+        }
+    }
+}
+
+internal class NativeQuickControlsAdapter(
+    private val onIntent: (DockIntent) -> Unit,
+) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+    private var presentation = NativeQuickControlsPresentation.from(null, emptySet())
+    private var quickControlsRefreshFailed = false
+
+    init {
+        setHasStableIds(true)
+    }
+
+    fun render(
+        quickControls: QuickControlsState?,
+        busyKeys: Set<String>,
+        error: String,
+    ) {
+        val oldItemCount = itemCount
+        presentation = NativeQuickControlsPresentation.from(quickControls, busyKeys)
+        quickControlsRefreshFailed = error.isNotEmpty()
+        val newItemCount = itemCount
+        when {
+            oldItemCount == newItemCount -> notifyItemRangeChanged(0, newItemCount)
+            oldItemCount == 1 -> {
+                notifyItemChanged(BRIGHTNESS_POSITION)
+                notifyItemRangeInserted(TOGGLE_OFFSET, newItemCount - TOGGLE_OFFSET)
+            }
+            newItemCount == 1 -> {
+                notifyItemChanged(BRIGHTNESS_POSITION)
+                notifyItemRangeRemoved(TOGGLE_OFFSET, oldItemCount - TOGGLE_OFFSET)
+            }
+            else -> error("Unexpected native quick controls item transition")
+        }
+    }
+
+    fun isFullWidth(position: Int): Boolean =
+        quickControlsAreLoaded().not() || position == BRIGHTNESS_POSITION
+
+    override fun getItemId(position: Int): Long = when {
+        !quickControlsAreLoaded() -> SKELETON_ID
+        position == BRIGHTNESS_POSITION -> BRIGHTNESS_ID
+        else -> presentation.toggles[position - TOGGLE_OFFSET].key.hashCode().toLong()
+    }
+
+    override fun getItemCount(): Int = if (quickControlsAreLoaded()) {
+        TOGGLE_OFFSET + presentation.toggles.size
+    } else {
+        1
+    }
+
+    override fun getItemViewType(position: Int): Int = when {
+        !quickControlsAreLoaded() -> VIEW_TYPE_SKELETON
+        position == BRIGHTNESS_POSITION -> VIEW_TYPE_BRIGHTNESS
+        else -> VIEW_TYPE_TOGGLE
+    }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder = when (viewType) {
+        VIEW_TYPE_SKELETON -> SkeletonViewHolder(parent.context)
+        VIEW_TYPE_BRIGHTNESS -> BrightnessViewHolder(parent.context, onIntent)
+        VIEW_TYPE_TOGGLE -> ToggleViewHolder(parent.context, onIntent)
+        else -> error("Unknown native quick controls view type: $viewType")
+    }
+
+    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+        when (holder) {
+            is SkeletonViewHolder -> holder.bind()
+            is BrightnessViewHolder -> holder.bind(
+                brightness = requireNotNull(presentation.brightness),
+                busy = presentation.brightnessBusy,
+                actionSucceeded = presentation.brightnessActionSucceeded,
+                refreshFailed = quickControlsRefreshFailed,
+            )
+            is ToggleViewHolder -> holder.bind(presentation.toggles[position - TOGGLE_OFFSET])
+        }
+    }
+
+    private fun quickControlsAreLoaded(): Boolean = presentation.brightness != null
+
+    private class SkeletonViewHolder(context: Context) : RecyclerView.ViewHolder(
+        TextView(context).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(context, SKELETON_MIN_HEIGHT_DP)
+            text = context.getString(R.string.native_dock_loading)
+            setPadding(dp(context, HORIZONTAL_PADDING_DP), 0, dp(context, HORIZONTAL_PADDING_DP), 0)
+            setTextColor(Color.LTGRAY)
+        },
+    ) {
+        fun bind() = Unit
+    }
+
+    private class BrightnessViewHolder(
+        private val viewContext: Context,
+        private val onIntent: (DockIntent) -> Unit,
+    ) : RecyclerView.ViewHolder(LinearLayout(viewContext).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(
+            dp(viewContext, HORIZONTAL_PADDING_DP),
+            dp(viewContext, 8),
+            dp(viewContext, HORIZONTAL_PADDING_DP),
+            dp(viewContext, 8),
+        )
+    }) {
+        private val root = itemView as LinearLayout
+        private val label = TextView(viewContext).apply {
+            text = viewContext.getString(R.string.native_dock_quick_brightness)
+            setTextColor(Color.WHITE)
+        }
+        private val slider = SeekBar(viewContext)
+        private val mode = TextView(viewContext).apply { setTextColor(Color.LTGRAY) }
+        private val action = TextView(viewContext).apply { setTextColor(Color.LTGRAY) }
+        private var bound = false
+
+        init {
+            root.addView(label)
+            root.addView(
+                slider,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    dp(viewContext, BRIGHTNESS_MIN_HEIGHT_DP),
+                ),
+            )
+            root.addView(mode)
+            root.addView(action)
+            slider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) = Unit
+
+                override fun onStartTrackingTouch(seekBar: SeekBar) = Unit
+
+                override fun onStopTrackingTouch(seekBar: SeekBar) {
+                    if (bound) onIntent(DockIntent.SetQuickBrightness(seekBar.progress.toString()))
+                }
+            })
+        }
+
+        fun bind(
+            brightness: BrightnessState,
+            busy: Boolean,
+            actionSucceeded: Boolean?,
+            refreshFailed: Boolean,
+        ) {
+            bound = false
+            slider.min = brightness.min
+            slider.max = brightness.max
+            slider.progress = brightness.level.coerceIn(brightness.min, brightness.max)
+            slider.isEnabled = !busy
+            val modeText = viewContext.getString(
+                if (brightness.automatic) {
+                    R.string.native_dock_quick_brightness_auto
+                } else {
+                    R.string.native_dock_quick_brightness_manual
+                },
+            )
+            mode.text = modeText
+            slider.contentDescription = viewContext.getString(R.string.native_dock_quick_brightness)
+            ViewCompat.setStateDescription(
+                slider,
+                viewContext.getString(
+                    R.string.native_dock_quick_brightness_status,
+                    slider.progress,
+                    modeText,
+                ),
+            )
+            val feedback = actionFeedback(
+                context = viewContext,
+                label = viewContext.getString(R.string.native_dock_quick_brightness),
+                momentary = false,
+                succeeded = actionSucceeded,
+            )
+            action.text = if (feedback.isNotEmpty()) {
+                feedback
+            } else if (refreshFailed) {
+                viewContext.getString(R.string.native_dock_quick_refresh_failed)
+            } else {
+                ""
+            }
+            action.visibility = if (action.text.isEmpty()) View.GONE else View.VISIBLE
+            action.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            bound = true
+        }
+    }
+
+    private class ToggleViewHolder(
+        private val viewContext: Context,
+        private val onIntent: (DockIntent) -> Unit,
+    ) : RecyclerView.ViewHolder(LinearLayout(viewContext).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER_HORIZONTAL
+        minimumHeight = dp(viewContext, TOGGLE_MIN_HEIGHT_DP)
+        setPadding(dp(viewContext, 4), dp(viewContext, 4), dp(viewContext, 4), dp(viewContext, 4))
+    }) {
+        private val root = itemView as LinearLayout
+        private val toggle = SwitchCompat(viewContext).apply {
+            isAllCaps = false
+            minimumHeight = dp(viewContext, CONTROL_TARGET_MIN_HEIGHT_DP)
+        }
+        private val momentary = Button(viewContext).apply {
+            isAllCaps = false
+            minimumHeight = dp(viewContext, CONTROL_TARGET_MIN_HEIGHT_DP)
+        }
+        private val state = TextView(viewContext).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            setTextColor(Color.LTGRAY)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        private val action = TextView(viewContext).apply { setTextColor(Color.LTGRAY) }
+
+        init {
+            root.addView(toggle, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            root.addView(momentary, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            root.addView(state, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            root.addView(action, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+
+        fun bind(item: NativeQuickControlItem) {
+            val control = if (item.momentary) momentary else toggle
+            val inactiveControl = if (item.momentary) toggle else momentary
+            inactiveControl.visibility = View.GONE
+            control.visibility = View.VISIBLE
+            control.text = viewContext.getString(item.label)
+            control.isEnabled = item.available && !item.busy
+            if (control is SwitchCompat) {
+                control.isChecked = item.enabled
+            }
+            control.setOnClickListener {
+                if (control is SwitchCompat) {
+                    control.isChecked = item.enabled
+                }
+                onIntent(DockIntent.ToggleQuickControl(item.key))
+            }
+            val stateText = stateText(item)
+            state.text = listOf(stateText, item.detail, item.error)
+                .filter { it.isNotEmpty() }
+                .joinToString("\n")
+            ViewCompat.setStateDescription(control, stateText)
+            control.contentDescription = viewContext.getString(item.label)
+            action.text = actionFeedback(
+                context = viewContext,
+                label = viewContext.getString(item.label),
+                momentary = item.momentary,
+                succeeded = item.actionSucceeded,
+            )
+            action.visibility = if (action.text.isEmpty()) View.GONE else View.VISIBLE
+            action.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+
+        private fun stateText(item: NativeQuickControlItem): String = when {
+            item.busy -> viewContext.getString(R.string.native_dock_quick_state_busy)
+            !item.available -> viewContext.getString(R.string.native_dock_quick_state_unavailable)
+            item.momentary -> viewContext.getString(R.string.native_dock_quick_state_momentary)
+            item.enabled -> viewContext.getString(R.string.native_dock_quick_state_on)
+            else -> viewContext.getString(R.string.native_dock_quick_state_off)
+        }
+    }
+
+    private companion object {
+        const val BRIGHTNESS_POSITION = 0
+        const val TOGGLE_OFFSET = 1
+        const val VIEW_TYPE_SKELETON = 0
+        const val VIEW_TYPE_BRIGHTNESS = 1
+        const val VIEW_TYPE_TOGGLE = 2
+        const val SKELETON_ID = Long.MIN_VALUE
+        const val BRIGHTNESS_ID = Long.MIN_VALUE + 1
+        const val SKELETON_MIN_HEIGHT_DP = 160
+        const val BRIGHTNESS_MIN_HEIGHT_DP = 48
+        const val CONTROL_TARGET_MIN_HEIGHT_DP = 48
+        const val TOGGLE_MIN_HEIGHT_DP = 72
+        const val HORIZONTAL_PADDING_DP = 20
+
+        fun dp(context: Context, value: Int): Int =
+            (value * context.resources.displayMetrics.density).toInt()
+    }
+}
+
+private fun actionFeedback(
+    context: Context,
+    label: String,
+    momentary: Boolean,
+    succeeded: Boolean?,
+): String = when (succeeded) {
+    true -> context.getString(
+        if (momentary) {
+            R.string.native_dock_quick_action_requested
+        } else {
+            R.string.native_dock_quick_action_updated
+        },
+        label,
+    )
+    false -> context.getString(R.string.native_dock_quick_action_failed, label)
+    null -> ""
+}

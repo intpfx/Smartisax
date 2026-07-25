@@ -2145,7 +2145,7 @@ def main() -> None:
         == 0,
         "no Java production lines",
     )
-    require(len(kotlin_sources) == 36, "exactly 36 Kotlin production sources")
+    require(len(kotlin_sources) == 37, "exactly 37 Kotlin production sources")
     one_step_path = exactly_one_source(SRC, "SmartisaxOneStepController")
     require(one_step_path.suffix == ".kt", "Kotlin SmartisaxOneStepController owner")
     one_step = one_step_path.read_text(encoding="utf-8")
@@ -2159,6 +2159,13 @@ def main() -> None:
     require(input_controller_path.suffix == ".kt", "Kotlin SmartisaxInputController owner")
     input_controller = input_controller_path.read_text(encoding="utf-8")
     shell_activity = (SRC / "ShellActivity.kt").read_text(encoding="utf-8")
+    native_dock_adapter_path = SRC / "ui" / "shell" / "NativeQuickControlsAdapter.kt"
+    require(native_dock_adapter_path.is_file(), "Kotlin NativeQuickControlsAdapter owner")
+    require(
+        not (SRC / "ui" / "shell" / "NativeQuickControlsAdapter.java").exists(),
+        "no Java NativeQuickControlsAdapter owner",
+    )
+    native_dock_adapter = native_dock_adapter_path.read_text(encoding="utf-8")
     shell_bridge_path = exactly_one_source(SRC, "ShellBridge")
     shell_bridge = shell_bridge_path.read_text(encoding="utf-8")
     momentary_controls = (SRC / "controls" / "MomentaryControls.kt").read_text(encoding="utf-8")
@@ -2187,6 +2194,9 @@ def main() -> None:
     shell_ts = (ROOT / "apps" / "SmartisaxShell" / "assets-src" / "shell.ts").read_text(encoding="utf-8")
     shell_html = (ROOT / "apps" / "SmartisaxShell" / "assets" / "shell" / "index.html").read_text(encoding="utf-8")
     shell_css = (ROOT / "apps" / "SmartisaxShell" / "assets" / "shell" / "shell.css").read_text(encoding="utf-8")
+
+    require("QuickControlsContract.ORDERED_KEYS" in native_dock_adapter, "native dock uses ordered quick-control contract")
+    require("DockIntent.ToggleQuickControl" in native_dock_adapter, "native dock emits typed quick-control intents")
 
     require("const val MAX_STEPS = 5" in runtime, "max step cap")
     require("uploadsScreenOnlyAfterManualStart" in runtime, "manual screenshot policy marker")

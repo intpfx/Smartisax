@@ -126,7 +126,7 @@ class SmartisaxTouchMarkerMigrationTest(unittest.TestCase):
         else:
             self.assertFalse(TARGET_JAVA.exists())
             self.assertTrue(TARGET_KOTLIN.is_file())
-            self.assertEqual((0, 0, 36), (
+            self.assertEqual((0, 0, 37), (
                 len(java_files), java_lines, len(kotlin_files)
             ))
 
@@ -308,14 +308,17 @@ class SmartisaxTouchMarkerMigrationTest(unittest.TestCase):
             "apps/SmartisaxShell/test/com/smartisax/browser/SmartisaxWebRtcRuntimeCompatibilityTest.java",
             "apps/SmartisaxShell/test/com/smartisax/browser/DevicePortalServiceCompatibilityTest.java",
             "apps/SmartisaxShell/res/values/strings.xml",
+            "apps/SmartisaxShell/res/values-en/strings.xml",
             "apps/SmartisaxShell/src/com/smartisax/browser/ShellActivity.java",
             "apps/SmartisaxShell/src/com/smartisax/browser/ShellActivity.kt",
             "apps/SmartisaxShell/src/com/smartisax/browser/ShellBridge.kt",
             "apps/SmartisaxShell/src/com/smartisax/browser/ui/shell/NativeDockDiagnostic.kt",
             "apps/SmartisaxShell/src/com/smartisax/browser/ui/shell/NativeDockSheetState.kt",
             "apps/SmartisaxShell/src/com/smartisax/browser/ui/shell/NativeDockView.kt",
+            "apps/SmartisaxShell/src/com/smartisax/browser/ui/shell/NativeQuickControlsAdapter.kt",
             "apps/SmartisaxShell/test/com/smartisax/browser/ui/shell/NativeDockDiagnosticTest.kt",
             "apps/SmartisaxShell/test/com/smartisax/browser/ui/shell/NativeDockViewTest.kt",
+            "apps/SmartisaxShell/test/com/smartisax/browser/ui/shell/NativeQuickControlsAdapterTest.kt",
             "apps/SmartisaxShell/src/com/smartisax/browser/ui/shell/ShellViewModel.kt",
             "apps/SmartisaxShell/test/com/smartisax/browser/ui/shell/ShellViewModelTest.kt",
             "tests/test_r2_smartisax_accessibility_service_migration.py",

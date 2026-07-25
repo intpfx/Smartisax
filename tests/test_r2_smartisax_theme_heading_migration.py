@@ -117,7 +117,7 @@ class SmartisaxThemeHeadingMigrationTest(unittest.TestCase):
         ):
             self.assertNotIn(removed, bridge)
         self.assertEqual(0, len(list(SOURCE.rglob("*.java"))))
-        self.assertEqual(36, len(list(SOURCE.rglob("*.kt"))))
+        self.assertEqual(37, len(list(SOURCE.rglob("*.kt"))))
         self.assertLess(bridge.index("fun getHeadingStatus()"), bridge.index("headingController.start()"))
         self.assertLess(bridge.index("headingController.start()"),
                         bridge.index("ShellJsonAdapter.heading(headingController.status())"))

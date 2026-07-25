@@ -1,0 +1,199 @@
+package com.smartisax.browser.ui.shell
+
+import android.content.Context
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.FrameLayout
+import androidx.appcompat.widget.SwitchCompat
+import androidx.core.view.ViewCompat
+import androidx.test.core.app.ApplicationProvider
+import com.smartisax.browser.R
+import com.smartisax.browser.controls.BrightnessState
+import com.smartisax.browser.controls.ControlAction
+import com.smartisax.browser.controls.QuickControlsContract
+import com.smartisax.browser.controls.QuickControlsState
+import com.smartisax.browser.controls.QuickToggleState
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class NativeQuickControlsAdapterTest {
+    @Test
+    fun presentationAlwaysUsesTheTypedContractOrderRatherThanSnapshotOrder() {
+        val presentation = NativeQuickControlsPresentation.from(
+            quickControls = QuickControlsState(
+                brightness = BrightnessState(level = 140, automatic = false),
+                toggles = listOf(
+                    toggle("lockScreen", enabled = true, momentary = true),
+                    toggle("wifi", enabled = true),
+                ),
+            ),
+            busyKeys = emptySet(),
+        )
+
+        assertEquals(140, presentation.brightness?.level)
+        assertEquals(QuickControlsContract.ORDERED_KEYS, presentation.toggles.map { it.key })
+        assertTrue(presentation.toggles.first { it.key == "wifi" }.enabled)
+        assertFalse(presentation.toggles.first { it.key == "bluetooth" }.available)
+    }
+
+    @Test
+    fun presentationPreservesMomentaryAndPerControlBusySemantics() {
+        val presentation = NativeQuickControlsPresentation.from(
+            quickControls = QuickControlsState(
+                brightness = BrightnessState(level = 40, automatic = true),
+                toggles = listOf(
+                    toggle("wifi", enabled = true),
+                    toggle("screenshot", momentary = true),
+                    toggle("lockScreen", momentary = true),
+                ),
+            ),
+            busyKeys = setOf("wifi"),
+        )
+
+        val wifi = presentation.toggles.first { it.key == "wifi" }
+        val screenshot = presentation.toggles.first { it.key == "screenshot" }
+        val lockScreen = presentation.toggles.first { it.key == "lockScreen" }
+
+        assertTrue(wifi.busy)
+        assertFalse(screenshot.busy)
+        assertTrue(screenshot.momentary)
+        assertTrue(lockScreen.momentary)
+        assertFalse(screenshot.enabled)
+    }
+
+    @Test
+    fun adapterUsesSwitchesForStatefulControlsAndButtonsForMomentaryActions() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val intents = mutableListOf<DockIntent>()
+        val adapter = NativeQuickControlsAdapter(intents::add)
+        adapter.render(
+            quickControls = QuickControlsState(
+                brightness = BrightnessState(level = 40, automatic = false),
+                toggles = listOf(
+                    toggle("wifi", enabled = true),
+                    toggle("screenshot", momentary = true),
+                    toggle("lockScreen", momentary = true),
+                ),
+            ),
+            busyKeys = emptySet(),
+            error = "",
+        )
+        val parent = FrameLayout(context)
+
+        assertEquals(21, adapter.itemCount)
+        val wifi = adapter.bindAt(parent, 1)
+        val screenshot = adapter.bindAt(parent, 19)
+
+        val wifiSwitch = wifi.itemView.findFirst(SwitchCompat::class.java)
+        assertTrue(wifiSwitch.isChecked)
+        assertTrue(wifiSwitch.isEnabled)
+        assertTrue(wifiSwitch.performClick())
+        assertEquals(listOf(DockIntent.ToggleQuickControl("wifi")), intents)
+        assertTrue(wifiSwitch.isChecked)
+
+        assertTrue(screenshot.itemView.findVisibleButton().isEnabled)
+        assertFalse(screenshot.itemView.findFirst(SwitchCompat::class.java).visibility == View.VISIBLE)
+        screenshot.itemView.findVisibleButton().performClick()
+        assertEquals(
+            listOf(
+                DockIntent.ToggleQuickControl("wifi"),
+                DockIntent.ToggleQuickControl("screenshot"),
+            ),
+            intents,
+        )
+    }
+
+    @Test
+    fun momentaryRejectionUsesLocalizedFeedbackWithoutExposingBackendOutputToTalkBack() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val adapter = NativeQuickControlsAdapter { }
+        adapter.render(
+            quickControls = QuickControlsState(
+                brightness = BrightnessState(level = 40, automatic = false),
+                toggles = listOf(toggle("screenshot", momentary = true)),
+                actionKey = "screenshot",
+                action = ControlAction("test", 1, "user_locked"),
+            ),
+            busyKeys = emptySet(),
+            error = "",
+        )
+
+        val screenshot = adapter.bindAt(FrameLayout(context), 19)
+        val action = screenshot.itemView.findVisibleButton()
+        val expectedFeedback = context.getString(
+            R.string.native_dock_quick_action_failed,
+            context.getString(R.string.native_dock_quick_screenshot),
+        )
+
+        assertEquals(
+            context.getString(R.string.native_dock_quick_state_momentary),
+            ViewCompat.getStateDescription(action),
+        )
+        assertEquals(context.getString(R.string.native_dock_quick_screenshot), action.contentDescription)
+        assertTrue(screenshot.itemView.hasText(expectedFeedback))
+        assertFalse(action.contentDescription.toString().contains("user_locked"))
+    }
+
+    private fun NativeQuickControlsAdapter.bindAt(
+        parent: ViewGroup,
+        position: Int,
+    ): androidx.recyclerview.widget.RecyclerView.ViewHolder =
+        onCreateViewHolder(parent, getItemViewType(position)).also { holder ->
+            onBindViewHolder(holder, position)
+        }
+
+    private fun <T : View> View.findFirst(type: Class<T>): T =
+        findFirstOrNull(type) ?: error("No ${type.simpleName} found")
+
+    private fun <T : View> View.findFirstOrNull(type: Class<T>): T? = when {
+        type.isInstance(this) -> type.cast(this)
+        this is ViewGroup -> (0 until childCount)
+            .asSequence()
+            .mapNotNull { getChildAt(it).findFirstOrNull(type) }
+            .firstOrNull()
+        else -> null
+    }
+
+    private fun View.findVisibleButton(): Button = when {
+        this is Button && this !is SwitchCompat && visibility == View.VISIBLE -> this
+        this is ViewGroup -> (0 until childCount)
+            .asSequence()
+            .mapNotNull { getChildAt(it).findVisibleButtonOrNull() }
+            .firstOrNull()
+            ?: error("No visible Button found")
+        else -> error("No visible Button found")
+    }
+
+    private fun View.findVisibleButtonOrNull(): Button? = when {
+        this is Button && this !is SwitchCompat && visibility == View.VISIBLE -> this
+        this is ViewGroup -> (0 until childCount)
+            .asSequence()
+            .mapNotNull { getChildAt(it).findVisibleButtonOrNull() }
+            .firstOrNull()
+        else -> null
+    }
+
+    private fun View.hasText(expected: String): Boolean = when {
+        this is android.widget.TextView && text == expected -> true
+        this is ViewGroup -> (0 until childCount).any { getChildAt(it).hasText(expected) }
+        else -> false
+    }
+
+    private fun toggle(
+        key: String,
+        enabled: Boolean = false,
+        available: Boolean = true,
+        momentary: Boolean = false,
+    ): QuickToggleState = QuickToggleState(
+        key = key,
+        enabled = enabled,
+        available = available,
+        momentary = momentary,
+    )
+}

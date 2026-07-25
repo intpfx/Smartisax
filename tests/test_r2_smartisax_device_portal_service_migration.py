@@ -172,7 +172,7 @@ class DevicePortalServiceMigrationTest(unittest.TestCase):
         java = sorted(source_root.rglob("*.java"))
         kotlin = sorted(source_root.rglob("*.kt"))
         self.assertEqual(
-            (0, 0, 36),
+            (0, 0, 37),
             (
                 len(java),
                 sum(
@@ -512,6 +512,12 @@ class DevicePortalServiceMigrationTest(unittest.TestCase):
                 0,
                 4,
             ): "native_dock_state_owner",
+            (
+                "3b4f5b98e814ecb8391ec9944574274abfb5282ba0f15283fa35e45c5e716269",
+                "0560aad097d148af1b488519b4ba5b578504eb30f2a32f52f41fc2f286cea68a",
+                0,
+                4,
+            ): "native_dock_quick_controls",
         }
         self.assertIn(stage, stages, f"mixed or unknown lint/tool stage: {stage}")
         self.assertEqual(

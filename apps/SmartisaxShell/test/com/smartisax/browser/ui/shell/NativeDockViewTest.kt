@@ -97,16 +97,24 @@ class NativeDockViewTest {
         val host = CoordinatorLayout(context)
         val dock = NativeDockView(context)
         val behavior = dock.attachTo(host)
-        val dragHandle = dock.findDescendantWithDescription("Dock 拖动柄")
+        val dragHandle = dock.findDescendantWithDescription(context.getString(R.string.native_dock_handle))
 
-        assertEquals("Dock 已展开至半屏", ViewCompat.getStateDescription(dragHandle))
+        assertEquals(
+            context.getString(R.string.native_dock_state_half_expanded),
+            ViewCompat.getStateDescription(dragHandle),
+        )
         val info = AccessibilityNodeInfoCompat.wrap(dragHandle.createAccessibilityNodeInfo())
-        val expandAction = info.actionList.single { it.label == "完全展开 Dock" }
+        val expandAction = info.actionList.single {
+            it.label == context.getString(R.string.native_dock_action_expand)
+        }
 
         assertTrue(dragHandle.performAccessibilityAction(expandAction.id, null))
 
         assertEquals(BottomSheetBehavior.STATE_EXPANDED, behavior.state)
-        assertEquals("Dock 已完全展开", ViewCompat.getStateDescription(dragHandle))
+        assertEquals(
+            context.getString(R.string.native_dock_state_expanded),
+            ViewCompat.getStateDescription(dragHandle),
+        )
     }
 
     @Test
@@ -115,18 +123,28 @@ class NativeDockViewTest {
         val host = CoordinatorLayout(context)
         val dock = NativeDockView(context)
         val behavior = dock.attachTo(host)
-        val dragHandle = dock.findDescendantWithDescription("Dock 拖动柄")
+        val dragHandle = dock.findDescendantWithDescription(context.getString(R.string.native_dock_handle))
         behavior.state = BottomSheetBehavior.STATE_EXPANDED
 
-        val collapseAction = dragHandle.accessibilityActionNamed("收起 Dock")
+        val collapseAction = dragHandle.accessibilityActionNamed(
+            context.getString(R.string.native_dock_action_collapse),
+        )
         assertTrue(dragHandle.performAccessibilityAction(collapseAction.id, null))
         assertEquals(BottomSheetBehavior.STATE_COLLAPSED, behavior.state)
-        assertEquals("Dock 已收起", ViewCompat.getStateDescription(dragHandle))
+        assertEquals(
+            context.getString(R.string.native_dock_state_collapsed),
+            ViewCompat.getStateDescription(dragHandle),
+        )
 
-        val halfExpandAction = dragHandle.accessibilityActionNamed("展开至半屏")
+        val halfExpandAction = dragHandle.accessibilityActionNamed(
+            context.getString(R.string.native_dock_action_half_expand),
+        )
         assertTrue(dragHandle.performAccessibilityAction(halfExpandAction.id, null))
         assertEquals(BottomSheetBehavior.STATE_HALF_EXPANDED, behavior.state)
-        assertEquals("Dock 已展开至半屏", ViewCompat.getStateDescription(dragHandle))
+        assertEquals(
+            context.getString(R.string.native_dock_state_half_expanded),
+            ViewCompat.getStateDescription(dragHandle),
+        )
     }
 
     @Test
@@ -136,8 +154,10 @@ class NativeDockViewTest {
         val host = CoordinatorLayout(context)
         val dock = NativeDockView(context, intents::add)
         val behavior = dock.attachTo(host)
-        val dragHandle = dock.findDescendantWithDescription("Dock 拖动柄")
-        val expandAction = dragHandle.accessibilityActionNamed("完全展开 Dock")
+        val dragHandle = dock.findDescendantWithDescription(context.getString(R.string.native_dock_handle))
+        val expandAction = dragHandle.accessibilityActionNamed(
+            context.getString(R.string.native_dock_action_expand),
+        )
 
         assertTrue(dragHandle.performAccessibilityAction(expandAction.id, null))
 
@@ -151,6 +171,12 @@ class NativeDockViewTest {
         assertEquals(null, nativeDockStableState(BottomSheetBehavior.STATE_SETTLING))
         assertTrue(isNativeDockTransientMaterialState(BottomSheetBehavior.STATE_DRAGGING))
         assertTrue(isNativeDockTransientMaterialState(BottomSheetBehavior.STATE_SETTLING))
+    }
+
+    @Test
+    fun quickControlsGridUsesThreeColumnsOnNarrowWidthsAndFourWhenItFits() {
+        assertEquals(3, nativeDockQuickControlsColumnCount(359, 1f))
+        assertEquals(4, nativeDockQuickControlsColumnCount(360, 1f))
     }
 
     private fun View.findDescendantWithDescription(description: String): View {
