@@ -4,10 +4,13 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.coordinatorlayout.widget.CoordinatorLayout
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.smartisax.browser.R
 
@@ -19,6 +22,11 @@ internal class NativeDockView(context: Context) : LinearLayout(context) {
         text = context.getString(R.string.native_dock_preview)
         setPadding(dp(HORIZONTAL_PADDING_DP), 0, dp(HORIZONTAL_PADDING_DP), 0)
         setTextColor(Color.WHITE)
+    }
+    private val contentList = RecyclerView(context).apply {
+        id = R.id.native_dock_content_list
+        layoutManager = LinearLayoutManager(context)
+        adapter = DockSkeletonAdapter
     }
 
     init {
@@ -49,6 +57,14 @@ internal class NativeDockView(context: Context) : LinearLayout(context) {
             LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 dp(SEARCH_HEADER_MIN_HEIGHT_DP),
+            ),
+        )
+        addView(
+            contentList,
+            LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                0,
+                1f,
             ),
         )
     }
@@ -92,6 +108,31 @@ internal class NativeDockView(context: Context) : LinearLayout(context) {
         const val CORNER_RADIUS_DP = 24
         const val ELEVATION_DP = 8
         const val HORIZONTAL_PADDING_DP = 20
+        const val SKELETON_MIN_HEIGHT_DP = 160
         const val HALF_EXPANDED_RATIO = 0.68f
+    }
+
+    private object DockSkeletonAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+        override fun getItemCount(): Int = 1
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder =
+            object : RecyclerView.ViewHolder(
+                TextView(parent.context).apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    minimumHeight = (
+                        SKELETON_MIN_HEIGHT_DP * resources.displayMetrics.density
+                    ).toInt()
+                    text = context.getString(R.string.native_dock_loading)
+                    setPadding(
+                        (HORIZONTAL_PADDING_DP * resources.displayMetrics.density).toInt(),
+                        0,
+                        (HORIZONTAL_PADDING_DP * resources.displayMetrics.density).toInt(),
+                        0,
+                    )
+                    setTextColor(Color.LTGRAY)
+                },
+            ) {}
+
+        override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) = Unit
     }
 }

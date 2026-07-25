@@ -8,4 +8,5 @@
     <string name="quick_reading_mode_text">在 Dock 中关闭阅读模式可恢复正常显示。</string>
     <string name="native_dock_handle">Dock 拖动柄</string>
     <string name="native_dock_preview">原生 Dock 预览</string>
+    <string name="native_dock_loading">正在准备原生 Dock 控制项</string>
 </resources>

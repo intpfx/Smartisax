@@ -4,6 +4,7 @@ import android.content.Context
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import androidx.coordinatorlayout.widget.CoordinatorLayout
+import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.smartisax.browser.R
 import org.junit.Assert.assertEquals
@@ -41,5 +42,15 @@ class NativeDockViewTest {
         dock.findViewById<TextView>(R.id.native_dock_search_header).performClick()
 
         assertEquals(BottomSheetBehavior.STATE_HALF_EXPANDED, behavior.state)
+    }
+
+    @Test
+    fun nativeDockKeepsOneStableSkeletonItemBeforeControlsAreLoaded() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val dock = NativeDockView(context)
+
+        val contentList = dock.findViewById<RecyclerView>(R.id.native_dock_content_list)
+
+        assertEquals(1, contentList.adapter?.itemCount)
     }
 }
