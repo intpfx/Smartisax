@@ -1,5 +1,7 @@
 package com.smartisax.browser.ui.shell
 
+import com.google.android.material.bottomsheet.BottomSheetBehavior
+
 internal enum class NativeDockSheetState {
     COLLAPSED,
     HALF_EXPANDED,
@@ -29,3 +31,14 @@ internal object NativeDockSheetReducer {
         NativeDockSheetEvent.EXPAND_REQUESTED -> NativeDockSheetState.EXPANDED
     }
 }
+
+internal fun nativeDockStableState(materialState: Int): NativeDockSheetState? = when (materialState) {
+    BottomSheetBehavior.STATE_COLLAPSED -> NativeDockSheetState.COLLAPSED
+    BottomSheetBehavior.STATE_HALF_EXPANDED -> NativeDockSheetState.HALF_EXPANDED
+    BottomSheetBehavior.STATE_EXPANDED -> NativeDockSheetState.EXPANDED
+    else -> null
+}
+
+internal fun isNativeDockTransientMaterialState(materialState: Int): Boolean =
+    materialState == BottomSheetBehavior.STATE_DRAGGING ||
+        materialState == BottomSheetBehavior.STATE_SETTLING

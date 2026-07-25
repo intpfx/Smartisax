@@ -21,4 +21,16 @@ class NativeDockDiagnosticTest {
         assertFalse(NativeDockDiagnostic.isEnabled(ApplicationInfo(), previewIntent))
         assertFalse(NativeDockDiagnostic.isEnabled(debugInfo, Intent()))
     }
+
+    @Test
+    fun diagnosticModeChangeIsDetectedForSingleTaskRecreation() {
+        val debugInfo = ApplicationInfo().apply {
+            flags = ApplicationInfo.FLAG_DEBUGGABLE
+        }
+        val enabled = Intent().putExtra(NativeDockDiagnostic.EXTRA_ENABLED, true)
+
+        assertTrue(NativeDockDiagnostic.modeChanged(false, debugInfo, enabled))
+        assertTrue(NativeDockDiagnostic.modeChanged(true, debugInfo, Intent()))
+        assertFalse(NativeDockDiagnostic.modeChanged(true, debugInfo, enabled))
+    }
 }

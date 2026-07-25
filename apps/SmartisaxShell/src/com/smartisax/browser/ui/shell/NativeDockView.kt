@@ -18,6 +18,13 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.smartisax.browser.R
 
 internal class NativeDockView(context: Context) : LinearLayout(context) {
+    private var onIntent: ((DockIntent) -> Unit)? = null
+    private var attachedBehavior: BottomSheetBehavior<NativeDockView>? = null
+    private var renderedUiState = DockUiState()
+
+    constructor(context: Context, onIntent: (DockIntent) -> Unit) : this(context) {
+        this.onIntent = onIntent
+    }
     private val dragHandle = TextView(context).apply {
         contentDescription = context.getString(R.string.native_dock_handle)
         gravity = Gravity.CENTER
@@ -92,16 +99,29 @@ internal class NativeDockView(context: Context) : LinearLayout(context) {
             isFitToContents = false
             peekHeight = dp(COLLAPSED_HEIGHT_DP)
             halfExpandedRatio = HALF_EXPANDED_RATIO
-            state = NativeDockSheetState.HALF_EXPANDED.toMaterialState()
+            state = renderedUiState.sheetState.toMaterialState()
         }
+        attachedBehavior = behavior
         searchHeader.setOnClickListener {
-            applySheetEvent(
-                behavior,
+            requestSheetEvent(
                 NativeDockSheetEvent.SEARCH_HEADER_REQUESTED,
+                DockIntent.SearchHeaderPressed,
             )
         }
         bindDragHandleAccessibility(behavior)
         return behavior
+    }
+
+    internal fun render(state: DockUiState) {
+        renderedUiState = state
+        val behavior = attachedBehavior ?: return
+        val materialState = state.sheetState.toMaterialState()
+        if (!isNativeDockTransientMaterialState(behavior.state) && behavior.state != materialState) {
+            behavior.state = materialState
+        }
+        nativeDockStableState(behavior.state)?.let { stableState ->
+            updateDragHandleStateDescription(stableState.toMaterialState())
+        }
     }
 
     private fun bindDragHandleAccessibility(behavior: BottomSheetBehavior<NativeDockView>) {
@@ -139,15 +159,24 @@ internal class NativeDockView(context: Context) : LinearLayout(context) {
                     args: android.os.Bundle?,
                 ): Boolean = when (action) {
                     R.id.native_dock_action_collapse -> {
-                        applySheetEvent(behavior, NativeDockSheetEvent.COLLAPSE_REQUESTED)
+                        requestSheetEvent(
+                            NativeDockSheetEvent.COLLAPSE_REQUESTED,
+                            DockIntent.CollapseSheet,
+                        )
                         true
                     }
                     R.id.native_dock_action_half_expand -> {
-                        applySheetEvent(behavior, NativeDockSheetEvent.HALF_EXPAND_REQUESTED)
+                        requestSheetEvent(
+                            NativeDockSheetEvent.HALF_EXPAND_REQUESTED,
+                            DockIntent.HalfExpandSheet,
+                        )
                         true
                     }
                     R.id.native_dock_action_expand -> {
-                        applySheetEvent(behavior, NativeDockSheetEvent.EXPAND_REQUESTED)
+                        requestSheetEvent(
+                            NativeDockSheetEvent.EXPAND_REQUESTED,
+                            DockIntent.ExpandSheet,
+                        )
                         true
                     }
                     else -> super.performAccessibilityAction(host, action, args)
@@ -157,7 +186,12 @@ internal class NativeDockView(context: Context) : LinearLayout(context) {
         behavior.addBottomSheetCallback(
             object : BottomSheetBehavior.BottomSheetCallback() {
                 override fun onStateChanged(bottomSheet: View, newState: Int) {
+                    val state = nativeDockStableState(newState) ?: return
                     updateDragHandleStateDescription(newState)
+                    if (state != renderedUiState.sheetState) {
+                        onIntent?.invoke(DockIntent.SheetStateChanged(state))
+                            ?: run { renderedUiState = renderedUiState.copy(sheetState = state) }
+                    }
                 }
 
                 override fun onSlide(bottomSheet: View, slideOffset: Float) = Unit
@@ -166,15 +200,21 @@ internal class NativeDockView(context: Context) : LinearLayout(context) {
         updateDragHandleStateDescription(behavior.state)
     }
 
-    private fun applySheetEvent(
-        behavior: BottomSheetBehavior<NativeDockView>,
+    private fun requestSheetEvent(
         event: NativeDockSheetEvent,
+        intent: DockIntent,
     ) {
-        behavior.state = NativeDockSheetReducer.reduce(
-            behavior.toNativeDockSheetState(),
-            event,
-        ).toMaterialState()
-        updateDragHandleStateDescription(behavior.state)
+        val sink = onIntent
+        if (sink != null) {
+            sink(intent)
+            return
+        }
+        val currentState = attachedBehavior?.toNativeDockSheetState() ?: renderedUiState.sheetState
+        render(
+            renderedUiState.copy(
+                sheetState = NativeDockSheetReducer.reduce(currentState, event),
+            ),
+        )
     }
 
     private fun updateDragHandleStateDescription(state: Int) {
@@ -190,11 +230,7 @@ internal class NativeDockView(context: Context) : LinearLayout(context) {
         (value * resources.displayMetrics.density).toInt()
 
     private fun BottomSheetBehavior<NativeDockView>.toNativeDockSheetState(): NativeDockSheetState =
-        when (state) {
-            BottomSheetBehavior.STATE_COLLAPSED -> NativeDockSheetState.COLLAPSED
-            BottomSheetBehavior.STATE_EXPANDED -> NativeDockSheetState.EXPANDED
-            else -> NativeDockSheetState.HALF_EXPANDED
-        }
+        nativeDockStableState(state) ?: renderedUiState.sheetState
 
     private fun NativeDockSheetState.toMaterialState(): Int = when (this) {
         NativeDockSheetState.COLLAPSED -> BottomSheetBehavior.STATE_COLLAPSED

@@ -9,4 +9,7 @@ internal object NativeDockDiagnostic {
     fun isEnabled(applicationInfo: ApplicationInfo, intent: Intent?): Boolean =
         applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0 &&
             intent?.getBooleanExtra(EXTRA_ENABLED, false) == true
+
+    fun modeChanged(currentlyEnabled: Boolean, applicationInfo: ApplicationInfo, intent: Intent?): Boolean =
+        currentlyEnabled != isEnabled(applicationInfo, intent)
 }

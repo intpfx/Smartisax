@@ -13,7 +13,7 @@ JVM_TEST = ROOT / "apps/SmartisaxShell/test/com/smartisax/browser/SmartisaxAgent
 BASELINE = ROOT / "apps/SmartisaxShell/lint-baseline.xml"
 FROZEN = {
     SRC / "DevicePortalService.kt": "df38046e5fe4a851187f70ea09b30cc53e6cb8dfbf8b353ffe17ef30cb93fac9",
-    SRC / "ShellBridge.kt": "b95a18ec3dcf9799bf3160bf1ed6c85c6a950e11ccad17db733415d19ad0cee1",
+    SRC / "ShellBridge.kt": "cd41ff501d80cdf9b9df000878a24bda15e5c5607e05a826dcb24746c5a5283f",
     SRC / "SmartisaxInputController.kt": "d049144c0ef78577d788d1927788972f5f4cb0ccd03e6b96473b0bbbc74d6b49",
     ROOT / "apps/SmartisaxShell/AndroidManifest.xml": "652b6b7493038815829a2f18f7402b3f168cd3ef98f9b9603f194ceb8d90a22a",
 }
@@ -70,7 +70,7 @@ class SmartisaxAgentProvidersMigrationTest(unittest.TestCase):
         self.assertRegex(source, r"@JvmStatic\s+@Throws\(IOException::class\)\s+fun create\(id: String\?\)")
         self.assertEqual(0, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.java"))))
         self.assertEqual(0, sum(len(path.read_text("utf-8").splitlines()) for path in (ROOT / "apps/SmartisaxShell/src").rglob("*.java")))
-        self.assertEqual(35, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.kt"))))
+        self.assertEqual(36, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.kt"))))
         runtime = source[source.index("internal class SmartisaxAgentRuntime private constructor("):]
         self.assertEqual(1, runtime.count("SmartisaxAgentProviders.create("))
 

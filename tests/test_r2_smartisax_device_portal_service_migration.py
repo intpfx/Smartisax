@@ -172,7 +172,7 @@ class DevicePortalServiceMigrationTest(unittest.TestCase):
         java = sorted(source_root.rglob("*.java"))
         kotlin = sorted(source_root.rglob("*.kt"))
         self.assertEqual(
-            (0, 0, 35),
+            (0, 0, 36),
             (
                 len(java),
                 sum(
@@ -359,7 +359,7 @@ class DevicePortalServiceMigrationTest(unittest.TestCase):
             SRC / "PortalBootReceiver.kt":
                 "8a9952e5485e439317461540d610403389089d4fed4606e9e09885ed79f414d7",
             SRC / "ShellBridge.kt":
-                "b95a18ec3dcf9799bf3160bf1ed6c85c6a950e11ccad17db733415d19ad0cee1",
+                "cd41ff501d80cdf9b9df000878a24bda15e5c5607e05a826dcb24746c5a5283f",
             SRC / "SmartisaxWebRtcRuntime.kt":
                 "ec5c994fd6077ba40df00ebb7fc7bdc249f729c9bef727a9244eca0722549d92",
             SRC / "SmartisaxProjectionCapture.kt":
@@ -506,6 +506,12 @@ class DevicePortalServiceMigrationTest(unittest.TestCase):
                 0,
                 4,
             ): "native_dock_source_baseline",
+            (
+                "3b4f5b98e814ecb8391ec9944574274abfb5282ba0f15283fa35e45c5e716269",
+                "43f6c53dd34a5583fa85fb9c8eb6e7288a132b4b45b08ca94caf0cb3e4353a12",
+                0,
+                4,
+            ): "native_dock_state_owner",
         }
         self.assertIn(stage, stages, f"mixed or unknown lint/tool stage: {stage}")
         self.assertEqual(

@@ -73,7 +73,7 @@ class SmartisaxQuickControlsMigrationTest(unittest.TestCase):
 
     def test_source_counts_match_momentary_bridge_boundary(self):
         self.assertEqual(0, len(list(SOURCE.rglob("*.java"))))
-        self.assertEqual(35, len(list(SOURCE.rglob("*.kt"))))
+        self.assertEqual(36, len(list(SOURCE.rglob("*.kt"))))
 
     def test_quick_contract_only_classifies_momentary_keys(self):
         quick = QUICK_CONTROLS_CONTRACT.read_text("utf-8")

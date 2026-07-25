@@ -17,13 +17,24 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import androidx.coordinatorlayout.widget.CoordinatorLayout
 import com.smartisax.browser.ui.shell.NativeDockDiagnostic
+import com.smartisax.browser.ui.shell.NativeDockSheetState
 import com.smartisax.browser.ui.shell.NativeDockView
+import com.smartisax.browser.ui.shell.ShellViewModel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 
 class ShellActivity : Activity() {
     private var homeUrl = "file:///android_asset/shell/index.html"
     private var webView: WebView? = null
     private var bridge: ShellBridge? = null
     private var nativeBridgeAttached = false
+    private var nativeDockEnabled = false
+    private val nativeDockScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var nativeDockViewModel: ShellViewModel? = null
 
     @SuppressLint("SetJavaScriptEnabled")
     @Suppress("DEPRECATION")
@@ -73,7 +84,8 @@ class ShellActivity : Activity() {
         }
 
         val root = FrameLayout(this)
-        if (NativeDockDiagnostic.isEnabled(applicationInfo, intent)) {
+        nativeDockEnabled = NativeDockDiagnostic.isEnabled(applicationInfo, intent)
+        if (nativeDockEnabled) {
             val content = CoordinatorLayout(this)
             root.addView(
                 content,
@@ -89,7 +101,17 @@ class ShellActivity : Activity() {
                     ViewGroup.LayoutParams.MATCH_PARENT,
                 ),
             )
-            NativeDockView(this).attachTo(content)
+            val viewModel = ShellViewModel(
+                quickControls = bridge!!.nativeDockQuickControlsGateway(),
+                initialSheetState = savedDockSheetState(savedInstanceState),
+            )
+            val dock = NativeDockView(this, viewModel::dispatch)
+            nativeDockViewModel = viewModel
+            dock.attachTo(content)
+            nativeDockScope.launch {
+                viewModel.uiState.collect(dock::render)
+            }
+            viewModel.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshQuickControls)
         } else {
             root.addView(
                 view,
@@ -109,6 +131,7 @@ class ShellActivity : Activity() {
     override fun onResume() {
         super.onResume()
         bridge?.startHeadingProvider()
+        nativeDockViewModel?.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshQuickControls)
         dispatchShellLifecycleEvent()
     }
 
@@ -127,7 +150,18 @@ class ShellActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (NativeDockDiagnostic.modeChanged(nativeDockEnabled, applicationInfo, intent)) {
+            recreate()
+            return
+        }
         handleIntent(intent)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        nativeDockViewModel?.uiState?.value?.sheetState?.let { state ->
+            outState.putString(NATIVE_DOCK_SHEET_STATE, state.name)
+        }
+        super.onSaveInstanceState(outState)
     }
 
     override fun onDestroy() {
@@ -140,6 +174,9 @@ class ShellActivity : Activity() {
             webView = null
         }
         bridge?.stopHeadingProvider()
+        nativeDockScope.cancel()
+        nativeDockViewModel?.close()
+        nativeDockViewModel = null
         SmartisaxTouchMarker.detach()
         super.onDestroy()
     }
@@ -222,7 +259,13 @@ class ShellActivity : Activity() {
 
     private fun isShellOrigin(origin: String?): Boolean = origin?.startsWith("file://") == true
 
+    private fun savedDockSheetState(savedInstanceState: Bundle?): NativeDockSheetState =
+        savedInstanceState?.getString(NATIVE_DOCK_SHEET_STATE)
+            ?.let { saved -> NativeDockSheetState.entries.firstOrNull { it.name == saved } }
+            ?: NativeDockSheetState.HALF_EXPANDED
+
     private companion object {
         const val LOCATION_PERMISSION_REQUEST = 2001
+        const val NATIVE_DOCK_SHEET_STATE = "smartisax.native_dock.sheet_state"
     }
 }

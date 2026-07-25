@@ -9,6 +9,8 @@ import com.smartisax.browser.controls.ShellJsonAdapter
 import com.smartisax.browser.controls.ThemeController
 import com.smartisax.browser.controls.WirelessAdbController
 import com.smartisax.browser.platform.RootCommandRunner
+import com.smartisax.browser.ui.shell.DockQuickControlsGateway
+import com.smartisax.browser.ui.shell.QuickControlsDockGateway
 import org.json.JSONException
 import org.json.JSONObject
 
@@ -165,6 +167,9 @@ class ShellBridge internal constructor(context: Context, private val legacy: Leg
 
     @JavascriptInterface
     fun setQuickBrightness(value: String?) = ShellJsonAdapter.quickControls(quickControlsController.setBrightness(value))
+
+    internal fun nativeDockQuickControlsGateway(): DockQuickControlsGateway =
+        QuickControlsDockGateway(quickControlsController)
 
     fun startHeadingProvider() = headingController.start()
 

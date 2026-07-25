@@ -91,7 +91,7 @@ class SmartisaxWebRtcRuntimeMigrationTest(unittest.TestCase):
         source_root = ROOT / "apps/SmartisaxShell/src"
         java = sorted(source_root.rglob("*.java"))
         kotlin = sorted(source_root.rglob("*.kt"))
-        self.assertEqual((0, 0, 35), (
+        self.assertEqual((0, 0, 36), (
             len(java),
             sum(len(path.read_text("utf-8").splitlines()) for path in java),
             len(kotlin),
@@ -121,7 +121,7 @@ class SmartisaxWebRtcRuntimeMigrationTest(unittest.TestCase):
             SRC / "SmartisaxInputController.kt":
                 "d049144c0ef78577d788d1927788972f5f4cb0ccd03e6b96473b0bbbc74d6b49",
             SRC / "ShellBridge.kt":
-                "b95a18ec3dcf9799bf3160bf1ed6c85c6a950e11ccad17db733415d19ad0cee1",
+                "cd41ff501d80cdf9b9df000878a24bda15e5c5607e05a826dcb24746c5a5283f",
             SRC / "PortalBootReceiver.kt":
                 "8a9952e5485e439317461540d610403389089d4fed4606e9e09885ed79f414d7",
             SRC / "SmartisaxAgentProvider.kt":
@@ -149,6 +149,7 @@ class SmartisaxWebRtcRuntimeMigrationTest(unittest.TestCase):
                 "7a1deaebe311bbb53a037c1da34fa48bee23a2021c8a438eecbb3046bfa5e6d1",
                 "e687d4b6e9cc62f144d0b5f548317243d8789dacdd08b8162f5491f3f01f57d7",
                 "4a60b9b6bd55808280593589503a0ebae05bb09bb3f96aeb6c82f7ea41f14aed",
+                "43f6c53dd34a5583fa85fb9c8eb6e7288a132b4b45b08ca94caf0cb3e4353a12",
             },
         )
         self.assertEqual(

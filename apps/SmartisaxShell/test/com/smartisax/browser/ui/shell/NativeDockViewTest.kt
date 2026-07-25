@@ -63,6 +63,25 @@ class NativeDockViewTest {
     }
 
     @Test
+    fun explicitStateRenderingOwnsTheMaterialSheetWhenTheViewHasAnIntentSink() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val intents = mutableListOf<DockIntent>()
+        val host = CoordinatorLayout(context)
+        val dock = NativeDockView(context, intents::add)
+        val behavior = dock.attachTo(host)
+
+        behavior.state = BottomSheetBehavior.STATE_COLLAPSED
+        dock.findViewById<TextView>(R.id.native_dock_search_header).performClick()
+
+        assertEquals(listOf(DockIntent.SearchHeaderPressed), intents)
+        assertEquals(BottomSheetBehavior.STATE_COLLAPSED, behavior.state)
+
+        dock.render(DockUiState(sheetState = NativeDockSheetState.HALF_EXPANDED))
+
+        assertEquals(BottomSheetBehavior.STATE_HALF_EXPANDED, behavior.state)
+    }
+
+    @Test
     fun nativeDockKeepsOneStableSkeletonItemBeforeControlsAreLoaded() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val dock = NativeDockView(context)
@@ -108,6 +127,30 @@ class NativeDockViewTest {
         assertTrue(dragHandle.performAccessibilityAction(halfExpandAction.id, null))
         assertEquals(BottomSheetBehavior.STATE_HALF_EXPANDED, behavior.state)
         assertEquals("Dock 已展开至半屏", ViewCompat.getStateDescription(dragHandle))
+    }
+
+    @Test
+    fun dragHandleActionIsForwardedAsAnIntentWhenStateIsViewModelOwned() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val intents = mutableListOf<DockIntent>()
+        val host = CoordinatorLayout(context)
+        val dock = NativeDockView(context, intents::add)
+        val behavior = dock.attachTo(host)
+        val dragHandle = dock.findDescendantWithDescription("Dock 拖动柄")
+        val expandAction = dragHandle.accessibilityActionNamed("完全展开 Dock")
+
+        assertTrue(dragHandle.performAccessibilityAction(expandAction.id, null))
+
+        assertEquals(listOf(DockIntent.ExpandSheet), intents)
+        assertEquals(BottomSheetBehavior.STATE_HALF_EXPANDED, behavior.state)
+    }
+
+    @Test
+    fun transientMaterialStatesHaveNoStableNativeDockState() {
+        assertEquals(null, nativeDockStableState(BottomSheetBehavior.STATE_DRAGGING))
+        assertEquals(null, nativeDockStableState(BottomSheetBehavior.STATE_SETTLING))
+        assertTrue(isNativeDockTransientMaterialState(BottomSheetBehavior.STATE_DRAGGING))
+        assertTrue(isNativeDockTransientMaterialState(BottomSheetBehavior.STATE_SETTLING))
     }
 
     private fun View.findDescendantWithDescription(description: String): View {

@@ -71,7 +71,7 @@ class SmartisaxOneStepControllerMigrationTest(unittest.TestCase):
             len(path.read_text("utf-8").splitlines())
             for path in (ROOT / "apps/SmartisaxShell/src").rglob("*.java")
         ))
-        self.assertEqual(35, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.kt"))))
+        self.assertEqual(36, len(list((ROOT / "apps/SmartisaxShell/src").rglob("*.kt"))))
 
     def test_runtime_input_and_ten_neighbors_are_frozen(self):
         for path, expected in FROZEN.items():

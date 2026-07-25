@@ -126,7 +126,7 @@ class SmartisaxTouchMarkerMigrationTest(unittest.TestCase):
         else:
             self.assertFalse(TARGET_JAVA.exists())
             self.assertTrue(TARGET_KOTLIN.is_file())
-            self.assertEqual((0, 0, 35), (
+            self.assertEqual((0, 0, 36), (
                 len(java_files), java_lines, len(kotlin_files)
             ))
 
@@ -276,7 +276,12 @@ class SmartisaxTouchMarkerMigrationTest(unittest.TestCase):
             )
 
         changed = subprocess.check_output(
-            ["git", "diff", "--name-only"],
+            ["git", "diff", "HEAD", "--name-only"],
+            cwd=ROOT,
+            text=True,
+        ).splitlines()
+        changed += subprocess.check_output(
+            ["git", "ls-files", "--others", "--exclude-standard"],
             cwd=ROOT,
             text=True,
         ).splitlines()
@@ -305,6 +310,14 @@ class SmartisaxTouchMarkerMigrationTest(unittest.TestCase):
             "apps/SmartisaxShell/res/values/strings.xml",
             "apps/SmartisaxShell/src/com/smartisax/browser/ShellActivity.java",
             "apps/SmartisaxShell/src/com/smartisax/browser/ShellActivity.kt",
+            "apps/SmartisaxShell/src/com/smartisax/browser/ShellBridge.kt",
+            "apps/SmartisaxShell/src/com/smartisax/browser/ui/shell/NativeDockDiagnostic.kt",
+            "apps/SmartisaxShell/src/com/smartisax/browser/ui/shell/NativeDockSheetState.kt",
+            "apps/SmartisaxShell/src/com/smartisax/browser/ui/shell/NativeDockView.kt",
+            "apps/SmartisaxShell/test/com/smartisax/browser/ui/shell/NativeDockDiagnosticTest.kt",
+            "apps/SmartisaxShell/test/com/smartisax/browser/ui/shell/NativeDockViewTest.kt",
+            "apps/SmartisaxShell/src/com/smartisax/browser/ui/shell/ShellViewModel.kt",
+            "apps/SmartisaxShell/test/com/smartisax/browser/ui/shell/ShellViewModelTest.kt",
             "tests/test_r2_smartisax_accessibility_service_migration.py",
             "tests/test_r2_smartisax_agent_providers_migration.py",
             "tests/test_r2_smartisax_agent_runtime_migration.py",
