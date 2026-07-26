@@ -26,10 +26,12 @@ class NativeDockRomCandidateContractTest(unittest.TestCase):
         self.assertIn('[ -f "$KEYSTORE" ] || { echo "error: missing release keystore: ${KEYSTORE}" >&2; exit 1; }', build)
         self.assertNotIn("-genkeypair", build)
 
-    def test_shadow_repair_system_version_strictly_exceeds_the_rejected_data_update(self):
-        self.assertIn("versionCode = 71", SMARTISAX_BUILD.read_text("utf-8"))
-        self.assertIn('android:versionCode="71"', SMARTISAX_MANIFEST.read_text("utf-8"))
-        self.assertIn('value: "0.7.20 / 71"', SMARTISAX_SHELL_SOURCE.read_text("utf-8"))
+    def test_v74_system_version_strictly_exceeds_the_live_v73_package(self):
+        self.assertIn("versionCode = 74", SMARTISAX_BUILD.read_text("utf-8"))
+        self.assertIn('versionName = "0.7.23"', SMARTISAX_BUILD.read_text("utf-8"))
+        self.assertIn('android:versionCode="74"', SMARTISAX_MANIFEST.read_text("utf-8"))
+        self.assertIn('android:versionName="0.7.23"', SMARTISAX_MANIFEST.read_text("utf-8"))
+        self.assertNotIn("settings.readout.version", SMARTISAX_SHELL_SOURCE.read_text("utf-8"))
 
     def test_shadow_repair_has_a_distinct_image_identity_and_strict_apk_contract(self):
         build = SHADOW_BUILD_SCRIPT.read_text("utf-8")

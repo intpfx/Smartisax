@@ -21,7 +21,7 @@ class SmartisaxNativeDockAgentTest(unittest.TestCase):
 
         self.assertIn("LegacyAgentDockGateway(legacy)", bridge)
         self.assertIn("internal fun nativeDockAgentGateway()", bridge)
-        self.assertIn("agent = bridge!!.nativeDockAgentGateway()", activity)
+        self.assertIn("agent = nativeBridge.nativeDockAgentGateway()", activity)
         self.assertIn("DockIntent.RefreshAgent", activity)
         self.assertIn("interface DockAgentGateway", view_model)
         self.assertNotIn("JSONObject", view_model)

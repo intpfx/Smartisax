@@ -13,11 +13,13 @@ VARIANT = "v0.kg2-native-dock-phase1"
 SHADOW_FLASH = ROOT / "tools/r2-live-flash-v0.kg2-native-dock-phase1-shadow-repair.sh"
 SHADOW_DEVICE_VERIFY = ROOT / "tools/r2-verify-v0.kg2-native-dock-phase1-shadow-repair-device.sh"
 SHADOW_VARIANT = "v0.kg2-native-dock-phase1-shadow-repair"
+V74_VARIANT = "v0.kg2-native-dock-visual-restoration-v74"
+V74_DEVICE_VERIFY = ROOT / "tools/r2-verify-v0.kg2-native-dock-visual-restoration-v74-device.sh"
 CANONICAL_TOOL_ROOT = ROOT.parents[1]
 
 
 class NativeDockFlashGateTest(unittest.TestCase):
-    def test_shadow_repair_has_an_independent_preflight_and_exact_flash_gate(self):
+    def test_shadow_repair_is_retained_for_history_but_rejected_as_retired(self):
         with tempfile.TemporaryDirectory() as temporary:
             fake_bin = pathlib.Path(temporary)
             for command in ("adb", "fastboot"):
@@ -50,10 +52,9 @@ class NativeDockFlashGateTest(unittest.TestCase):
                 check=False,
             )
 
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn(f"variant={SHADOW_VARIANT}", result.stdout)
-        self.assertIn(f"确认刷入 {SHADOW_VARIANT} B 槽", result.stdout)
-        self.assertIn("This script did not flash, reboot, erase misc, or change /data.", result.stdout)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(f"{SHADOW_VARIANT} is retired", result.stdout + result.stderr)
+        self.assertIn(f"Use {V74_VARIANT}.", result.stdout + result.stderr)
         for tool in (SHADOW_FLASH, SHADOW_DEVICE_VERIFY):
             help_result = subprocess.run(
                 [str(tool), "--help"], cwd=ROOT, text=True, capture_output=True, check=False
@@ -78,7 +79,7 @@ class NativeDockFlashGateTest(unittest.TestCase):
             SHADOW_DEVICE_VERIFY.read_text(encoding="utf-8"),
         )
 
-    def test_preflight_accepts_the_offline_candidate_without_a_device(self):
+    def test_phase1_preflight_rejects_the_retired_candidate_without_transport(self):
         with tempfile.TemporaryDirectory() as temporary:
             fake_bin = pathlib.Path(temporary)
             for command in ("adb", "fastboot"):
@@ -112,11 +113,9 @@ class NativeDockFlashGateTest(unittest.TestCase):
                 check=False,
             )
 
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn(f"variant={VARIANT}", result.stdout)
-        self.assertIn(f"OK   {VARIANT} evidence", result.stdout)
-        self.assertIn("This script did not flash, reboot, erase misc, or change /data.", result.stdout)
-        self.assertIn(f"确认刷入 {VARIANT} B 槽", result.stdout)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(f"{VARIANT} is retired", result.stdout + result.stderr)
+        self.assertIn(f"Use {V74_VARIANT}.", result.stdout + result.stderr)
 
     def test_post_flash_tools_expose_the_exact_variant_without_contacting_a_device(self):
         for tool in (FLASH, DEVICE_VERIFY):
@@ -279,53 +278,14 @@ class NativeDockFlashGateTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Smartisax active base APK is not the expected system APK", result.stdout + result.stderr)
 
-    def test_confirmed_wrapper_resolves_the_canonical_rollback_before_any_reboot(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            fake_bin = pathlib.Path(temporary)
-            adb = fake_bin / "adb"
-            adb.write_text(
-                "#!/bin/sh\n"
-                "case \"$*\" in\n"
-                "  *devices*) printf 'List of devices attached\\n' ;;\n"
-                "  *'reboot bootloader'*) echo 'fake reboot blocked' >&2; exit 73 ;;\n"
-                "  *) exit 74 ;;\n"
-                "esac\n",
-                encoding="utf-8",
-            )
-            adb.chmod(0o755)
-            fastboot = fake_bin / "fastboot"
-            fastboot.write_text("#!/bin/sh\nprintf 'List of devices attached\\n'\n", encoding="utf-8")
-            fastboot.chmod(0o755)
-            shasum = fake_bin / "shasum"
-            shasum.write_text(
-                "#!/bin/sh\n"
-                "for argument in \"$@\"; do input=\"$argument\"; done\n"
-                "case \"$input\" in\n"
-                "  *super-otatrust-v0.kg2-native-dock-phase1.sparse.img) "
-                "echo 'a11ceca7664860f5261fced38738d438862dc4ca50fe1116862bc361a7c80ce6  ' \"$input\" ;;\n"
-                "  *super-otatrust-v0.4-debloat-exact-current.sparse.img) "
-                "echo '313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5  ' \"$input\" ;;\n"
-                "  *) exit 75 ;;\n"
-                "esac\n",
-                encoding="utf-8",
-            )
-            shasum.chmod(0o755)
+    def test_v74_preflight_and_device_verifier_bind_the_rollback_boundary(self):
+        preflight = PREFLIGHT.read_text(encoding="utf-8")
+        device = V74_DEVICE_VERIFY.read_text(encoding="utf-8")
 
-            environment = os.environ.copy()
-            environment["PATH"] = f"{fake_bin}:{environment['PATH']}"
-            environment.pop("TOOL_ROOT", None)
-            result = subprocess.run(
-                [str(FLASH), "--confirm", f"确认刷入 {VARIANT} B 槽"],
-                cwd=ROOT,
-                env=environment,
-                text=True,
-                capture_output=True,
-                check=False,
-            )
-
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("OK   rollback sparse", result.stdout)
-        self.assertIn("fake reboot blocked", result.stdout + result.stderr)
+        self.assertIn(V74_VARIANT, preflight)
+        self.assertIn("super-otatrust-v0.4-debloat-exact-current.sparse.img", preflight)
+        self.assertIn('EXPECTED_VERSION_CODE="74"', device)
+        self.assertIn('EXPECTED_VERSION_NAME="0.7.23"', device)
 
     def test_preflight_refuses_an_invalid_candidate_digest_before_device_checks(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -347,7 +307,7 @@ class NativeDockFlashGateTest(unittest.TestCase):
             environment["PATH"] = f"{fake_bin}:{environment['PATH']}"
             environment["TOOL_ROOT"] = str(CANONICAL_TOOL_ROOT)
             result = subprocess.run(
-                [str(PREFLIGHT), VARIANT],
+                [str(PREFLIGHT), V74_VARIANT],
                 cwd=ROOT,
                 env=environment,
                 text=True,

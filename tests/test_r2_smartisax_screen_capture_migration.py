@@ -19,8 +19,8 @@ FROZEN = {
     SRC / "SmartisaxProjectionCapture.kt": "90a31e59263d896fb3af40008339eb71c2cda127d5cea98cda09273e80b515b8",
     SRC / "DevicePortalService.kt": "df38046e5fe4a851187f70ea09b30cc53e6cb8dfbf8b353ffe17ef30cb93fac9",
     SRC / "SmartisaxWebRtcRuntime.kt": "ec5c994fd6077ba40df00ebb7fc7bdc249f729c9bef727a9244eca0722549d92",
-    ROOT / "apps/SmartisaxShell/AndroidManifest.xml": "8dbd25be135e89a71d9680a7ca673bcbb7699ecfcf2b9ba7b18bcd8293f62154",
-    ROOT / "apps/SmartisaxShell/build.gradle.kts": "b3e4c2edd38ad923b3237fe13842a2fdd60b8f6165fd0f5e03712d36e8a28327",
+    ROOT / "apps/SmartisaxShell/AndroidManifest.xml": "c13ccbac70130fdacbe1f267c63136f95dc31d171c35e09c72450370f8ace916",
+    ROOT / "apps/SmartisaxShell/build.gradle.kts": "90a4c4079521a013321ecf87b6a3534d6bb4cd0406a6ba89e593ea8985759003",
 }
 
 

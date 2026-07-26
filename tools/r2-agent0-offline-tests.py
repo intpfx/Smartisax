@@ -2159,6 +2159,9 @@ def main() -> None:
     require(input_controller_path.suffix == ".kt", "Kotlin SmartisaxInputController owner")
     input_controller = input_controller_path.read_text(encoding="utf-8")
     shell_activity = (SRC / "ShellActivity.kt").read_text(encoding="utf-8")
+    map_bridge_path = SRC / "MapBridge.kt"
+    require(map_bridge_path.is_file(), "Kotlin MapBridge owner")
+    map_bridge = map_bridge_path.read_text(encoding="utf-8")
     native_dock_adapter_path = SRC / "ui" / "shell" / "NativeQuickControlsAdapter.kt"
     require(native_dock_adapter_path.is_file(), "Kotlin NativeQuickControlsAdapter owner")
     require(
@@ -2194,6 +2197,7 @@ def main() -> None:
     shell_ts = (ROOT / "apps" / "SmartisaxShell" / "assets-src" / "shell.ts").read_text(encoding="utf-8")
     shell_html = (ROOT / "apps" / "SmartisaxShell" / "assets" / "shell" / "index.html").read_text(encoding="utf-8")
     shell_css = (ROOT / "apps" / "SmartisaxShell" / "assets" / "shell" / "shell.css").read_text(encoding="utf-8")
+    shell_js = (ROOT / "apps" / "SmartisaxShell" / "assets" / "shell" / "shell.js").read_text(encoding="utf-8")
 
     require("QuickControlsContract.ORDERED_KEYS" in native_dock_adapter, "native dock uses ordered quick-control contract")
     require("DockIntent.ToggleQuickControl" in native_dock_adapter, "native dock emits typed quick-control intents")
@@ -2292,8 +2296,9 @@ def main() -> None:
     version_code = re.search(r'android:versionCode="([^"]+)"', smartisax_manifest)
     require(version_name is not None and version_code is not None, "Smartisax manifest version")
     require(
-        f'{version_name.group(1)} / {version_code.group(1)}' in shell_ts,
-        "Shell settings version must match the Smartisax manifest",
+        f'{version_name.group(1)} / {version_code.group(1)}' not in shell_ts
+        and "settings.readout.version" not in shell_ts,
+        "Map-only WebView has no duplicated Shell settings version",
     )
     require(shell_bridge_path.suffix == ".kt", "ShellBridge Kotlin source selected")
     require(
@@ -2488,90 +2493,51 @@ def main() -> None:
         "Wireless ADB constants remain centralized",
     )
 
-    debounce_scheduler = has_debounce_scheduler(shell_ts)
-    deferred_completion = has_deferred_refresh_completion(shell_ts)
-    contract_failures: list[str] = []
-    collect_contract_failure(
-        has_lifecycle_dispatch(shell_activity),
-        "Shell lifecycle resume event dispatch from Activity resume/window focus",
-        contract_failures,
+    require(
+        "val content = CoordinatorLayout(this)" in shell_activity
+        and "dock.attachTo(content)" in shell_activity
+        and "NativeDockDiagnostic" not in shell_activity
+        and "nativeDockEnabled" not in shell_activity,
+        "Native Dock is always-on without the diagnostic gate",
     )
-    collect_contract_failure(
-        "const LIFECYCLE_REFRESH_DEBOUNCE_MS = 250" in shell_ts
-        and debounce_scheduler
-        and has_lifecycle_refresh_wiring(shell_ts),
-        "250ms lifecycle refresh debounce",
-        contract_failures,
+    require(
+        "MapBridge(bridge!!)" in shell_activity
+        and 'addJavascriptInterface(nativeMapBridge, "SmartisaxMap")' in shell_activity
+        and 'removeJavascriptInterface("SmartisaxMap")' in shell_activity
+        and '"SmartisaxNative"' not in shell_activity
+        and "shouldOverrideUrlLoading" in shell_activity
+        and "!isMapUrl" in shell_activity,
+        "WebView only loads the trusted local map document",
     )
-    collect_contract_failure(
-        debounce_scheduler and deferred_completion and has_action_busy_drag_deferral(shell_ts),
-        "pending status refresh while busy or dragging",
-        contract_failures,
+    require(
+        map_bridge.count("@JavascriptInterface") == 1
+        and "fun getHeadingStatus(): String = shellBridge.getHeadingStatus()" in map_bridge
+        and "getPortalStatus" not in map_bridge
+        and "getQuickToggleStatus" not in map_bridge
+        and "getAgentStatus" not in map_bridge,
+        "MapBridge exposes only read-only heading state",
     )
-    collect_contract_failure(
-        has_scoped_change_only_rendering(shell_ts),
-        "scoped structural-equality status rendering",
-        contract_failures,
+    require(
+        'id="mapCanvas"' in shell_html
+        and "maplibre-gl.js" in shell_html
+        and "new maplibregl.Map" in shell_ts
+        and "navigator.geolocation.getCurrentPosition" in shell_ts
+        and "window.SmartisaxMap" in shell_ts,
+        "MapLibre local-map asset contract",
     )
-    collect_contract_failure(
-        "const AGENT_POLL_INTERVAL_MS = 1_000" in shell_ts
-        and "const PORTAL_POLL_INTERVAL_MS = 2_000" in shell_ts
-        and has_running_polling(shell_ts)
-        and has_refresh_polling_rearm(shell_ts)
-        and has_action_polling_rearm(shell_ts),
-        "running-only Agent and Portal polling",
-        contract_failures,
-    )
-    collect_contract_failure(
-        has_visibility_polling_wiring(shell_ts),
-        "hidden-page status timer suspension",
-        contract_failures,
-    )
-    collect_contract_failure(
-        has_raf_drag_batching(shell_ts),
-        "RAF-batched Dock drag updates with cancellation",
-        contract_failures,
-    )
-    collect_contract_failure(
-        has_dock_css_contract(shell_css),
-        "opaque non-blurred Dock surfaces in every snap state",
-        contract_failures,
-    )
-    collect_contract_failure(
-        has_stable_quick_toggle_dom(shell_ts),
-        "stable in-place quick-toggle DOM updates",
-        contract_failures,
-    )
-    collect_contract_failure(
-        has_quick_toggle_settle_refresh(shell_ts),
-        "targeted bounded settling for asynchronous quick toggles",
-        contract_failures,
-    )
-    collect_contract_failure(
-        has_matching_half_dock_height(shell_ts, shell_css),
-        "matching JavaScript and CSS half-height Dock geometry",
-        contract_failures,
-    )
-    collect_contract_failure(
-        has_brightness_css_contract(shell_css),
-        "unclipped brightness labels with narrow-width fallback",
-        contract_failures,
-    )
-    collect_contract_failure(
+    for legacy_web_dock_token in (
+        "toolDock", "dockHandle", "DockSnap", "installDockDrag", "SmartisaxNative",
+        "getPortalStatus", "getAgentStatus", "getQuickToggleStatus", "agentPollId", "portalPollId",
+        ".tool-dock", ".dock-handle", "--dock-height",
+    ):
+        require(
+            legacy_web_dock_token not in shell_html + shell_ts + shell_css + shell_js,
+            f"legacy Web Dock token removed: {legacy_web_dock_token}",
+        )
+    require(
         has_camera_truth_only(shell_bridge + "\n" + quick_hardware_gateway),
         "Camera callback is the sole Smartisax flashlight state truth",
-        contract_failures,
     )
-    collect_contract_failure(
-        has_visible_agent_transcript(shell_ts, shell_html),
-        "visible Agent step result transcript",
-        contract_failures,
-    )
-    require_contracts(contract_failures)
-
-    require("one_step(" in shell_ts and "one-step:" in shell_ts, "visible One Step transcript")
-    require("click_node(" in shell_ts and "A11y" in shell_ts, "visible accessibility transcript/status")
-    require("roots /" in shell_ts and "windows" in shell_ts, "visible accessibility window/root status")
 
     validate_action('```json\n{"type":"tap","x":5000,"y":2500,"confidence":0.7}\n```')
     validate_action('{"action":{"type":"swipe","x1":5000,"y1":8000,"x2":5000,"y2":2000,"durationMs":450}}')

@@ -19,7 +19,7 @@ class SmartisaxNativeDockLanguageTest(unittest.TestCase):
 
         self.assertIn("LanguageDockGateway(languageController)", bridge)
         self.assertIn("internal fun nativeDockLanguageGateway()", bridge)
-        self.assertIn("language = bridge!!.nativeDockLanguageGateway()", activity)
+        self.assertIn("language = nativeBridge.nativeDockLanguageGateway()", activity)
         self.assertIn("DockIntent.RefreshLanguage", activity)
         self.assertIn("interface DockLanguageGateway", view_model)
         self.assertIn("Settings.ACTION_LOCALE_SETTINGS", gateway)

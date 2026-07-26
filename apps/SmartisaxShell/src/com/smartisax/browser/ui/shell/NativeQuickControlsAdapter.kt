@@ -667,6 +667,7 @@ internal class NativeQuickControlsAdapter(
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         private val toggle = SwitchCompat(viewContext).apply {
+            showText = false
             text = viewContext.getString(R.string.native_dock_wireless_adb)
             isAllCaps = false
             minimumHeight = dp(viewContext, CONTROL_TARGET_MIN_HEIGHT_DP)
@@ -773,11 +774,13 @@ internal class NativeQuickControlsAdapter(
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         private val portalToggle = SwitchCompat(viewContext).apply {
+            showText = false
             text = viewContext.getString(R.string.native_dock_portal_toggle)
             isAllCaps = false
             minimumHeight = dp(viewContext, CONTROL_TARGET_MIN_HEIGHT_DP)
         }
         private val autoStartToggle = SwitchCompat(viewContext).apply {
+            showText = false
             text = viewContext.getString(R.string.native_dock_portal_auto_start)
             isAllCaps = false
             minimumHeight = dp(viewContext, CONTROL_TARGET_MIN_HEIGHT_DP)
@@ -1238,6 +1241,7 @@ internal class NativeQuickControlsAdapter(
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         private val toggle = SwitchCompat(viewContext).apply {
+            showText = false
             text = viewContext.getString(R.string.native_dock_theme_dark)
             isAllCaps = false
             minimumHeight = dp(viewContext, CONTROL_TARGET_MIN_HEIGHT_DP)

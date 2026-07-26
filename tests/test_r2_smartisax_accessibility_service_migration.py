@@ -42,11 +42,11 @@ SEAM_TEST_NAMES = {
 }
 FROZEN = {
     ROOT / "apps/SmartisaxShell/AndroidManifest.xml":
-        "8dbd25be135e89a71d9680a7ca673bcbb7699ecfcf2b9ba7b18bcd8293f62154",
+        "c13ccbac70130fdacbe1f267c63136f95dc31d171c35e09c72450370f8ace916",
     ROOT / "apps/SmartisaxShell/res/xml/smartisax_accessibility_service.xml":
         "3bb1b6decfed28d75376235e4b495ed6edf08bf74f1b91ab9d04d1ba65ac7699",
     ROOT / "apps/SmartisaxShell/build.gradle.kts":
-        "b3e4c2edd38ad923b3237fe13842a2fdd60b8f6165fd0f5e03712d36e8a28327",
+        "90a4c4079521a013321ecf87b6a3534d6bb4cd0406a6ba89e593ea8985759003",
     BASELINE:
         "505f317b65c8bf4e18f013c423708c8f4f215e743a0870cb9b09edf878416c2c",
 }
@@ -121,7 +121,7 @@ class SmartisaxAccessibilityServiceMigrationTest(unittest.TestCase):
             (ROOT / "apps/SmartisaxShell/build/test-results/testDebugUnitTest")
             .glob("TEST-*.xml")
         )
-        self.assertEqual(44, len(files))
+        self.assertEqual(43, len(files))
 
     def test_kotlin_abi_runtime_manifest_xml_lint_and_frozen_files_are_exact(self):
         self.assertTrue(TARGET_KOTLIN.is_file())

@@ -62,11 +62,11 @@ FROZEN = {
     SRC / "PortalBootReceiver.kt":
         "8a9952e5485e439317461540d610403389089d4fed4606e9e09885ed79f414d7",
     ROOT / "apps/SmartisaxShell/AndroidManifest.xml":
-        "8dbd25be135e89a71d9680a7ca673bcbb7699ecfcf2b9ba7b18bcd8293f62154",
+        "c13ccbac70130fdacbe1f267c63136f95dc31d171c35e09c72450370f8ace916",
     ROOT / "apps/SmartisaxShell/res/xml/smartisax_accessibility_service.xml":
         "3bb1b6decfed28d75376235e4b495ed6edf08bf74f1b91ab9d04d1ba65ac7699",
     ROOT / "apps/SmartisaxShell/build.gradle.kts":
-        "b3e4c2edd38ad923b3237fe13842a2fdd60b8f6165fd0f5e03712d36e8a28327",
+        "90a4c4079521a013321ecf87b6a3534d6bb4cd0406a6ba89e593ea8985759003",
 }
 JAVAP = pathlib.Path("/opt/homebrew/opt/openjdk@21/bin/javap")
 KOTLIN_CLASSES = ROOT / "apps/SmartisaxShell/build/tmp/kotlin-classes/debug"

@@ -22,10 +22,10 @@ COMPARATOR = ROOT / "tools/r2-compare-smartisax-manifests.py"
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 TOOLS = "{http://schemas.android.com/tools}"
 MANIFEST_SOURCE_SHA256 = (
-    "8dbd25be135e89a71d9680a7ca673bcbb7699ecfcf2b9ba7b18bcd8293f62154"
+    "c13ccbac70130fdacbe1f267c63136f95dc31d171c35e09c72450370f8ace916"
 )
 GRADLE_MANIFEST_SEMANTIC_SHA256 = (
-    "eb8764fe22e2d2ce561a5e8bb2cbecd29061eb4e7aa264b191e9279eb22686fd"
+    "c3e6ca8c808d8ef1b4ae9f53804ff8ce9f16f93448db15874b1cc0dfb0c707ed"
 )
 GRADLE_ONLY_NODES = (
     "DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",

@@ -22,11 +22,11 @@ FROZEN = {
     SRC / "SmartisaxAgentProvider.kt":
         "972f07ec4007d06bf789f2eb8927002945a5b77989d5469c9ea9e81135b5a79d",
     ROOT / "apps/SmartisaxShell/AndroidManifest.xml":
-        "8dbd25be135e89a71d9680a7ca673bcbb7699ecfcf2b9ba7b18bcd8293f62154",
+        "c13ccbac70130fdacbe1f267c63136f95dc31d171c35e09c72450370f8ace916",
     ROOT / "apps/SmartisaxShell/privapp-permissions-com.smartisax.browser.xml":
         "d9aef451755ab12b8065d9b1e8ac696705421146e76f3ba09b60e37534870d6f",
     ROOT / "apps/SmartisaxShell/build.gradle.kts":
-        "b3e4c2edd38ad923b3237fe13842a2fdd60b8f6165fd0f5e03712d36e8a28327",
+        "90a4c4079521a013321ecf87b6a3534d6bb4cd0406a6ba89e593ea8985759003",
     ROOT / "tools/r2-build-services-portal5j-projection-permissions-jar.sh":
         "7926eb9f806f7d90b0928314e029d63a495185661c0f45ddadbefc639b42388c",
 }

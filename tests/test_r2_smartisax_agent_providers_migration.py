@@ -15,7 +15,7 @@ FROZEN = {
     SRC / "DevicePortalService.kt": "df38046e5fe4a851187f70ea09b30cc53e6cb8dfbf8b353ffe17ef30cb93fac9",
     SRC / "ShellBridge.kt": "35f72284e5b3e3ed191a489e30fab228ba6b1a7f41660fd199a6bd9aecf36eef",
     SRC / "SmartisaxInputController.kt": "d049144c0ef78577d788d1927788972f5f4cb0ccd03e6b96473b0bbbc74d6b49",
-    ROOT / "apps/SmartisaxShell/AndroidManifest.xml": "8dbd25be135e89a71d9680a7ca673bcbb7699ecfcf2b9ba7b18bcd8293f62154",
+    ROOT / "apps/SmartisaxShell/AndroidManifest.xml": "c13ccbac70130fdacbe1f267c63136f95dc31d171c35e09c72450370f8ace916",
 }
 TEST_NAMES = (
     "factoryAbiAndNonPublicTypesStayJavaCompatible", "factorySelectionVisionAndUnknownErrorsStayExact",

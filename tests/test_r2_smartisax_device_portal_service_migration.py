@@ -378,9 +378,9 @@ class DevicePortalServiceMigrationTest(unittest.TestCase):
             ROOT / "apps/SmartisaxShell/assets/portal/index.html":
                 "f20374194317204b04ed4c07dcae892f727d5e7ccf6d5ddb1a5b9617ab3ca7bb",
             ROOT / "apps/SmartisaxShell/AndroidManifest.xml":
-                "8dbd25be135e89a71d9680a7ca673bcbb7699ecfcf2b9ba7b18bcd8293f62154",
+                "c13ccbac70130fdacbe1f267c63136f95dc31d171c35e09c72450370f8ace916",
             ROOT / "apps/SmartisaxShell/build.gradle.kts":
-                "b3e4c2edd38ad923b3237fe13842a2fdd60b8f6165fd0f5e03712d36e8a28327",
+                "90a4c4079521a013321ecf87b6a3534d6bb4cd0406a6ba89e593ea8985759003",
         }
         self.assertEqual(
             {str(path.relative_to(ROOT)): digest for path, digest in expected.items()},
@@ -530,6 +530,12 @@ class DevicePortalServiceMigrationTest(unittest.TestCase):
                 0,
                 4,
             ): "native_dock_language_controls",
+            (
+                "505f317b65c8bf4e18f013c423708c8f4f215e743a0870cb9b09edf878416c2c",
+                "88eb15f2a1e4823b0493e28fc2d3f4bcfa80905e2fd2a6f9cf4076ec0680eea0",
+                0,
+                4,
+            ): "native_dock_production",
         }
         self.assertIn(stage, stages, f"mixed or unknown lint/tool stage: {stage}")
         self.assertEqual(

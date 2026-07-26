@@ -426,3 +426,4 @@ Generated navigation for `docs/hard-rom-ota-trust.md`. The evidence log remains 
     - L46907: 2026-07-19: v0.media1 QCOM Extractor Fallback Flash PASS, Fixed-Format Gate FAIL
     - L47007: 2026-07-19: Rejected media1 Rollback PASS, Stock QCOM HEIF Mount Scan FAIL
     - L47500: 2026-07-26: v0.kg2 Native Dock Visual Restoration Offline and Preflight PASS
+    - L47591: 2026-07-26: Native Dock v73 Audit and v74 Production Visual Candidate PASS

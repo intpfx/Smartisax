@@ -47587,3 +47587,100 @@ connected device. Do not flash it until the coordinator chooses either to
 promote current `main` to a monotonic versionCode above 73 and rebuild, or to
 approve the downgrade boundary explicitly. The project still requires a new
 exact confirmation before any device mutation.
+
+### 2026-07-26: Native Dock v73 Audit and v74 Production Visual Candidate PASS
+
+The connected R2 system package was audited read-only before preparing another
+candidate. `adb pull` showed the live system APK is byte-identical to the
+retained Native Dock switch-repair build:
+
+```text
+versionCode=73
+versionName=0.7.22
+apk_sha256=ebe6c89ba4024037f36041dc60fc4878b34e11e2843c03021b9341e5756a8b1b
+signer_sha256=78d0cf96562b267e3498594278a9db14bdaa6d8e0b381a996f3b5729008af060
+apk_vs_retained_v73=byte-identical
+```
+
+That audit recovered two production requirements that the visual-only v71
+source did not yet carry: the release build must always attach the Native Dock
+and reduce WebView to the local MapLibre/heading surface, and every one of the
+five Native Dock `SwitchCompat` instances must set `showText=false` to avoid the
+R2 theme's null `textOn`/`textOff` crash. These requirements were introduced
+test-first, with the focused Python and Robolectric contracts failing before
+the source change and passing afterward. The new production integration keeps
+the visual hierarchy, proportions, sheet chrome, quick-toggle tiles, typography
+and motion restored on current `main`; it does not reintroduce a WebView Dock.
+
+The package identity advanced monotonically past the live v73 package to
+versionCode 74 / versionName 0.7.23. Two clean offline release builds were
+byte-identical:
+
+```text
+apk_sha256=f642c261a913ccc96469468e11760c5217a48d54b3c3c370151e8eb0666aa9a3
+signer_sha256=78d0cf96562b267e3498594278a9db14bdaa6d8e0b381a996f3b5729008af060
+version=74/0.7.23
+abis=arm64-v8a,armeabi-v7a,x86,x86_64
+```
+
+The dedicated candidate identity is
+`v0.kg2-native-dock-visual-restoration-v74`. It was built from the retained,
+live-accepted `v0.kg2-torch-observer-null-guard` source pair with the existing
+64 MiB Native Dock `system_b` growth and held-stock-inode workflow:
+
+```text
+system_b_sha256=dd338cc5ee508e676388607444abb37c7b17271f58ce3cac9ca84c01f74e033c
+super_sparse_sha256=a7080de7958c991850378aa45dd88fbb4ed28c2b6280faddddec9378345a10d7
+result=PASS_BUILD_V0KG2_NATIVE_DOCK_VISUAL_RESTORATION_V74
+```
+
+Build evidence:
+
+- `hard-rom/inspect/v0.kg2-native-dock-visual-restoration-v74/build-v0.kg2-native-dock-visual-restoration-v74-20260726-194053.txt`
+
+Independent offline verification passed ext4 fsck, AVB/FEC, APK ZIP/version/
+signer/four-ABI contracts, held stock inode and timestamps, Agent/Native Dock
+source gates, raw `system_b` slice equality, both-slot metadata, every retained
+kg2 partition, and raw layout:
+
+```text
+raw_system_b_slice_sha256=dd338cc5ee508e676388607444abb37c7b17271f58ce3cac9ca84c01f74e033c
+smartisax_native_dock_apk=ok
+frozen_kg2_retained_partitions=ok
+raw_layout=ok
+result=PASS_OFFLINE_IMAGE_V0KG2_NATIVE_DOCK_VISUAL_RESTORATION_V74
+```
+
+Offline verification evidence:
+
+- `hard-rom/inspect/v0.kg2-native-dock-visual-restoration-v74/verify-v0.kg2-native-dock-visual-restoration-v74-offline-image-20260726-194750.txt`
+
+Fresh source acceptance passed:
+
+```text
+Kotlin/Robolectric: 43 suites, 443 tests, 0 failures, 0 errors, 0 skipped
+Python: 142 tests PASS
+Android lintDebug: PASS, no new issues
+Agent offline gate: PASS_AGENT0_OFFLINE_TESTS
+git diff --check: PASS
+```
+
+The connected read-only preflight then matched the exact v74 sparse hash,
+offline PASS evidence and verifier, plus the v0.4 cold rollback hash
+`313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5`.
+It observed device `REDACTED_DEVICE_SERIAL` online on slot `_b`,
+`sys.boot_completed=1`, boot animation `stopped`, verified boot `orange`, the
+expected Smartisan OS 8.5.3 fingerprint, root uid 0, and SELinux Enforcing.
+The accepted kg2 sparse rollback also remains local with SHA-256
+`160ce0055b33517db545e0c653d456b313f92c4449d0d22d9df56ccb50806362`.
+
+No APK install, flash, reboot, `misc` erase, wake action, input event, `/data`
+write, or other physical-device mutation occurred in this preparation. The
+older phase1, shadow-repair, and visual-only v71 preflight identities now fail
+closed as retired or superseded. The v74 candidate is prepared and preflighted,
+not flashed; any future mutation remains separately gated by the exact phrase
+printed by the preflight:
+
+```text
+确认刷入 v0.kg2-native-dock-visual-restoration-v74 B 槽
+```

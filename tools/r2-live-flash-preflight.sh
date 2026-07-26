@@ -222,6 +222,7 @@ Variants:
   v0.kg2-native-dock-phase1 Kotlin Native Dock Phase 1 candidate on the accepted kg2 Keyguard baseline
   v0.kg2-native-dock-phase1-shadow-repair Native Dock 71/0.7.20 system-version repair for the rejected /data update shadow
   v0.kg2-native-dock-visual-restoration Native Dock visual restoration from current main
+  v0.kg2-native-dock-visual-restoration-v74 Native Dock production visual restoration 74/0.7.23
   v0.media1-qcom-extractor-fallback disable public QCOM extractor plugin names while retaining byte-identical .no rollback payloads
   v0.24-cleaner-apk-only-locale-prune latest eleven APK-only language-prune candidate
   v0.25-settings-noop-on-v0.24  SettingsSmartisan no-op gate rebased on live-verified v0.24
@@ -1561,46 +1562,27 @@ case "$variant" in
     gate_note="First Keyguard behavior candidate on top of the live-accepted v0.kg2 no-op. It changes only classes2.dex KeyguardViewManager\$4.onChange(Z)V, adding a null guard before setTorchState, while retaining the original Smartisan certificate shell, held stock inode, package/shared-UID identity, and every unrelated payload. Flash only after its independent exact B-slot confirmation."
     ;;
   v0.kg2-native-dock|v0.kg2-native-dock-phase1)
-    variant="v0.kg2-native-dock-phase1"
-    image="${ROOT_DIR}/hard-rom/build/super-otatrust-v0.kg2-native-dock-phase1.sparse.img"
-    image_hash="a11ceca7664860f5261fced38738d438862dc4ca50fe1116862bc361a7c80ce6"
-    verifier="${ROOT_DIR}/tools/r2-verify-v0.kg2-native-dock-phase1.sh"
-    report_dir="${ROOT_DIR}/hard-rom/inspect/v0.kg2-native-dock-phase1"
-    report_pattern="verify-v0.kg2-native-dock-phase1-offline-image-*.txt"
-    report_required_regex='result=PASS_OFFLINE_IMAGE_V0KG2_NATIVE_DOCK_PHASE1'
-    report_required_regex_extra='smartisax_native_dock_apk=ok'
-    report_required_regex_extra2='frozen_kg2_retained_partitions=ok'
-    report_required_regex_extra3='raw_layout=ok'
-    live_verify="tools/r2-verify-v0.kg2-native-dock-phase1-device.sh --read-only"
-    gate_note="Kotlin Native Dock Phase 1 candidate built from the accepted v0.kg2 Keyguard baseline. It retains the frozen kg2 payloads, the original Smartisax signer, a hidden held stock inode, and four WebRTC ABIs. This preflight is read-only; flash requires a separate exact B-slot confirmation and the post-flash verifier."
+    die "v0.kg2-native-dock-phase1 is retired historical evidence. Use v0.kg2-native-dock-visual-restoration-v74."
     ;;
   v0.kg2-native-dock-phase1-shadow-repair)
-    variant="v0.kg2-native-dock-phase1-shadow-repair"
-    image="${ROOT_DIR}/hard-rom/build/super-otatrust-v0.kg2-native-dock-phase1-shadow-repair.sparse.img"
-    image_hash="bb3ed90f97a9c9f3c6a13989f1fe084cf518108adf506bc19c5407c2e22eace4"
-    verifier="${ROOT_DIR}/tools/r2-verify-v0.kg2-native-dock-phase1-shadow-repair.sh"
-    report_dir="${ROOT_DIR}/hard-rom/inspect/v0.kg2-native-dock-phase1-shadow-repair"
-    report_pattern="verify-v0.kg2-native-dock-phase1-shadow-repair-offline-image-*.txt"
-    report_required_regex='result=PASS_OFFLINE_IMAGE_V0KG2_NATIVE_DOCK_PHASE1_SHADOW_REPAIR'
-    report_required_regex_extra='smartisax_native_dock_apk=ok'
-    report_required_regex_extra2='frozen_kg2_retained_partitions=ok'
-    report_required_regex_extra3='raw_layout=ok'
-    live_verify="tools/r2-verify-v0.kg2-native-dock-phase1-shadow-repair-device.sh --read-only"
-    gate_note="Native Dock shadow repair. It changes only the public Smartisax system APK identity to versionCode 71/versionName 0.7.20 so PackageManager must prefer it over the rejected active versionCode 70 /data update, while retaining the original signer, held stock inode, frozen kg2 payloads, and four WebRTC ABIs. This preflight is read-only; a new exact B-slot flash confirmation remains mandatory."
+    die "v0.kg2-native-dock-phase1-shadow-repair is retired historical evidence. Use v0.kg2-native-dock-visual-restoration-v74."
     ;;
   v0.kg2-native-dock-visual-restoration)
-    variant="v0.kg2-native-dock-visual-restoration"
-    image="${ROOT_DIR}/hard-rom/build/super-otatrust-v0.kg2-native-dock-visual-restoration.sparse.img"
-    image_hash="89e382dfc7eaf9bf41a4541adb03b7503022401eafd098aee8351ceb3e74a801"
-    verifier="${ROOT_DIR}/tools/r2-verify-v0.kg2-native-dock-visual-restoration.sh"
-    report_dir="${ROOT_DIR}/hard-rom/inspect/v0.kg2-native-dock-visual-restoration"
-    report_pattern="verify-v0.kg2-native-dock-visual-restoration-offline-image-*.txt"
-    report_required_regex='result=PASS_OFFLINE_IMAGE_V0KG2_NATIVE_DOCK_VISUAL_RESTORATION'
+    die "v0.kg2-native-dock-visual-restoration is superseded and must not be flashed. Use v0.kg2-native-dock-visual-restoration-v74."
+    ;;
+  v0.kg2-native-dock-visual-restoration-v74)
+    variant="v0.kg2-native-dock-visual-restoration-v74"
+    image="${ROOT_DIR}/hard-rom/build/super-otatrust-v0.kg2-native-dock-visual-restoration-v74.sparse.img"
+    image_hash="a7080de7958c991850378aa45dd88fbb4ed28c2b6280faddddec9378345a10d7"
+    verifier="${ROOT_DIR}/tools/r2-verify-v0.kg2-native-dock-visual-restoration-v74.sh"
+    report_dir="${ROOT_DIR}/hard-rom/inspect/v0.kg2-native-dock-visual-restoration-v74"
+    report_pattern="verify-v0.kg2-native-dock-visual-restoration-v74-offline-image-*.txt"
+    report_required_regex='result=PASS_OFFLINE_IMAGE_V0KG2_NATIVE_DOCK_VISUAL_RESTORATION_V74'
     report_required_regex_extra='smartisax_native_dock_apk=ok'
     report_required_regex_extra2='frozen_kg2_retained_partitions=ok'
     report_required_regex_extra3='raw_layout=ok'
-    live_verify="tools/r2-verify-v0.kg2-native-dock-visual-restoration-device.sh --read-only"
-    gate_note="Native Kotlin Dock visual restoration from current main. It keeps versionCode 71/versionName 0.7.20, the original Smartisax signer, hidden held stock inode, frozen kg2 payloads, and four WebRTC ABIs. This preflight is read-only; a new exact B-slot flash confirmation remains mandatory."
+    live_verify="tools/r2-verify-v0.kg2-native-dock-visual-restoration-v74-device.sh --read-only"
+    gate_note="Production Native Kotlin Dock visual restoration from current main, versionCode 74/versionName 0.7.23. It incorporates the live-v73 switch repair, keeps WebView map-only, retains the original Smartisax signer, hidden held stock inode, frozen kg2 payloads, and four WebRTC ABIs. This preflight is read-only; any flash still requires a separate exact B-slot confirmation."
     ;;
   v0.media1|v0.media1-qcom-extractor-fallback)
     variant="v0.media1-qcom-extractor-fallback"

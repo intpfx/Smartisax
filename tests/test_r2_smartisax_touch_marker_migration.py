@@ -26,10 +26,6 @@ FROZEN = {
         "ec5c994fd6077ba40df00ebb7fc7bdc249f729c9bef727a9244eca0722549d92",
     SRC / "SmartisaxAgentProvider.kt":
         "972f07ec4007d06bf789f2eb8927002945a5b77989d5469c9ea9e81135b5a79d",
-    ROOT / "apps/SmartisaxShell/AndroidManifest.xml":
-        "8dbd25be135e89a71d9680a7ca673bcbb7699ecfcf2b9ba7b18bcd8293f62154",
-    ROOT / "apps/SmartisaxShell/build.gradle.kts":
-        "b3e4c2edd38ad923b3237fe13842a2fdd60b8f6165fd0f5e03712d36e8a28327",
     ROOT / "tools/r2-portal6a-marker-draw-sync-smoke.sh":
         "529db3525ff288cc8434b3a5b5556255de3c11b393afe433290c502b403b960c",
     ROOT / "tools/r2-portal6b-draw-urgent-boost-smoke.sh":
@@ -306,6 +302,9 @@ class SmartisaxTouchMarkerMigrationTest(unittest.TestCase):
         }
         integration_shared = {
             "apps/SmartisaxShell/AndroidManifest.xml",
+            "apps/SmartisaxShell/build.gradle.kts",
+            "docs/hard-rom-ota-trust.md",
+            "docs/index/hard-rom-log-toc.md",
             "apps/SmartisaxShell/privapp-permissions-com.smartisax.browser.xml",
             "apps/SmartisaxShell/test/com/smartisax/browser/SmartisaxWebRtcRuntimeCompatibilityTest.java",
             "apps/SmartisaxShell/test/com/smartisax/browser/DevicePortalServiceCompatibilityTest.java",
@@ -318,7 +317,12 @@ class SmartisaxTouchMarkerMigrationTest(unittest.TestCase):
             "apps/SmartisaxShell/res/values-night/styles.xml",
             "apps/SmartisaxShell/src/com/smartisax/browser/ShellActivity.java",
             "apps/SmartisaxShell/src/com/smartisax/browser/ShellActivity.kt",
+            "apps/SmartisaxShell/src/com/smartisax/browser/MapBridge.kt",
             "apps/SmartisaxShell/src/com/smartisax/browser/ShellBridge.kt",
+            "apps/SmartisaxShell/assets-src/shell.ts",
+            "apps/SmartisaxShell/assets/shell/index.html",
+            "apps/SmartisaxShell/assets/shell/shell.css",
+            "apps/SmartisaxShell/assets/shell/shell.js",
             "apps/SmartisaxShell/src/com/smartisax/browser/controls/ControlModels.kt",
             "apps/SmartisaxShell/src/com/smartisax/browser/controls/LanguageController.kt",
             "apps/SmartisaxShell/src/com/smartisax/browser/platform/SystemLanguageGateway.kt",
@@ -351,6 +355,9 @@ class SmartisaxTouchMarkerMigrationTest(unittest.TestCase):
             "tests/test_r2_smartisax_native_dock_language.py",
             "tests/test_r2_smartisax_native_dock_portal.py",
             "tests/test_r2_smartisax_native_dock_agent.py",
+            "tests/test_r2_native_dock_v74_production.py",
+            "tests/test_r2_native_dock_flash_gate.py",
+            "tests/test_r2_native_dock_rom_candidate.py",
             "tests/test_r2_smartisax_build_manifest.py",
             "tests/test_r2_compare_smartisax_manifests.py",
             "tests/test_r2_smartisax_touch_marker_migration.py",
@@ -358,6 +365,12 @@ class SmartisaxTouchMarkerMigrationTest(unittest.TestCase):
             "tests/test_r2_smartisax_wireless_adb_migration.py",
             "apps/SmartisaxShell/lint-baseline.xml",
             "tools/r2-agent0-offline-tests.py",
+            "tools/r2-build-smartisax-shell-gradle.sh",
+            "tools/r2-live-flash-preflight.sh",
+            "tools/r2-hardrom-build-v0.kg2-native-dock-visual-restoration-v74.sh",
+            "tools/r2-verify-v0.kg2-native-dock-visual-restoration-v74.sh",
+            "tools/r2-verify-v0.kg2-native-dock-visual-restoration-v74-device.sh",
+            "tools/test-r2-native-dock-visual-restoration-v74-preparation.sh",
             "tools/r2-generate-smartisax-build-manifest.py",
         }
         actual = set(changed)

@@ -127,13 +127,13 @@ class SmartisaxWebRtcRuntimeMigrationTest(unittest.TestCase):
             SRC / "SmartisaxAgentProvider.kt":
                 "972f07ec4007d06bf789f2eb8927002945a5b77989d5469c9ea9e81135b5a79d",
             ROOT / "apps/SmartisaxShell/AndroidManifest.xml":
-                "8dbd25be135e89a71d9680a7ca673bcbb7699ecfcf2b9ba7b18bcd8293f62154",
+                "c13ccbac70130fdacbe1f267c63136f95dc31d171c35e09c72450370f8ace916",
             ROOT / "apps/SmartisaxShell/src/gradle/AndroidManifest.xml":
                 "a72fd9425a30ce874154807977e6b346ac5c0de04467e13e0f73733b1ca9f846",
             ROOT / "apps/SmartisaxShell/privapp-permissions-com.smartisax.browser.xml":
                 "d9aef451755ab12b8065d9b1e8ac696705421146e76f3ba09b60e37534870d6f",
             ROOT / "apps/SmartisaxShell/build.gradle.kts":
-                "b3e4c2edd38ad923b3237fe13842a2fdd60b8f6165fd0f5e03712d36e8a28327",
+                "90a4c4079521a013321ecf87b6a3534d6bb4cd0406a6ba89e593ea8985759003",
         }
         self.assertEqual(
             {str(path.relative_to(ROOT)): digest for path, digest in expected.items()},
@@ -152,6 +152,7 @@ class SmartisaxWebRtcRuntimeMigrationTest(unittest.TestCase):
                 "43f6c53dd34a5583fa85fb9c8eb6e7288a132b4b45b08ca94caf0cb3e4353a12",
                 "0560aad097d148af1b488519b4ba5b578504eb30f2a32f52f41fc2f286cea68a",
                 "4004383e25cb3753f5da8c80d4e5d88530d76c886040d7e44784b1a48d20f630",
+                "88eb15f2a1e4823b0493e28fc2d3f4bcfa80905e2fd2a6f9cf4076ec0680eea0",
             },
         )
         self.assertEqual(

@@ -4,8 +4,8 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Intent
-import android.content.res.Configuration
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.os.Bundle
 import android.view.ViewGroup
@@ -17,7 +17,6 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import androidx.coordinatorlayout.widget.CoordinatorLayout
-import com.smartisax.browser.ui.shell.NativeDockDiagnostic
 import com.smartisax.browser.ui.shell.NativeDockSheetState
 import com.smartisax.browser.ui.shell.NativeDockView
 import com.smartisax.browser.ui.shell.ShellViewModel
@@ -29,11 +28,11 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
 class ShellActivity : Activity() {
-    private var homeUrl = "file:///android_asset/shell/index.html"
+    private val homeUrl = "file:///android_asset/shell/index.html"
     private var webView: WebView? = null
     private var bridge: ShellBridge? = null
-    private var nativeBridgeAttached = false
-    private var nativeDockEnabled = false
+    private var mapBridge: MapBridge? = null
+    private var mapBridgeAttached = false
     private var renderedNightMode = Configuration.UI_MODE_NIGHT_UNDEFINED
     private val nativeDockScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var nativeDockViewModel: ShellViewModel? = null
@@ -57,23 +56,18 @@ class ShellActivity : Activity() {
         }
 
         bridge = ShellBridge(applicationContext)
+        mapBridge = MapBridge(bridge!!)
         view.webViewClient = object : WebViewClient() {
             @Deprecated("Deprecated in the Android WebView API")
-            override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
-                setBridgeForUrl(url)
-                return false
-            }
+            override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean = !isMapUrl(url)
 
             override fun shouldOverrideUrlLoading(
                 view: WebView,
                 request: WebResourceRequest?,
-            ): Boolean {
-                setBridgeForUrl(request?.url?.toString().orEmpty())
-                return false
-            }
+            ): Boolean = !isMapUrl(request?.url?.toString())
 
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
-                setBridgeForUrl(url.orEmpty())
+                setMapBridgeForUrl(url)
                 super.onPageStarted(view, url, favicon)
             }
         }
@@ -82,58 +76,43 @@ class ShellActivity : Activity() {
                 origin: String?,
                 callback: GeolocationPermissions.Callback,
             ) {
-                callback.invoke(origin, isShellOrigin(origin), false)
+                callback.invoke(origin, isMapOrigin(origin), false)
             }
         }
 
         val root = FrameLayout(this)
-        nativeDockEnabled = NativeDockDiagnostic.isEnabled(applicationInfo, intent)
-        if (nativeDockEnabled) {
-            val content = CoordinatorLayout(this)
-            root.addView(
-                content,
-                FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                ),
-            )
-            content.addView(
-                view,
-                CoordinatorLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                ),
-            )
-            val viewModel = ShellViewModel(
-                quickControls = bridge!!.nativeDockQuickControlsGateway(),
-                wirelessAdb = bridge!!.nativeDockWirelessAdbGateway(),
-                theme = bridge!!.nativeDockThemeGateway(),
-                language = bridge!!.nativeDockLanguageGateway(),
-                portal = bridge!!.nativeDockPortalGateway(),
-                agent = bridge!!.nativeDockAgentGateway(),
-                initialSheetState = savedDockSheetState(savedInstanceState),
-            )
-            val dock = NativeDockView(this, viewModel::dispatch)
-            nativeDockViewModel = viewModel
-            dock.attachTo(content)
-            nativeDockScope.launch {
-                viewModel.uiState.collect(dock::render)
-            }
-            viewModel.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshQuickControls)
-            viewModel.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshWirelessAdb)
-            viewModel.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshTheme)
-            viewModel.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshLanguage)
-            viewModel.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshPortal)
-            viewModel.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshAgent)
-        } else {
-            root.addView(
-                view,
-                FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                ),
-            )
+        val content = CoordinatorLayout(this)
+        root.addView(
+            content,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            ),
+        )
+        content.addView(
+            view,
+            CoordinatorLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            ),
+        )
+        val nativeBridge = bridge!!
+        val viewModel = ShellViewModel(
+            quickControls = nativeBridge.nativeDockQuickControlsGateway(),
+            wirelessAdb = nativeBridge.nativeDockWirelessAdbGateway(),
+            theme = nativeBridge.nativeDockThemeGateway(),
+            language = nativeBridge.nativeDockLanguageGateway(),
+            portal = nativeBridge.nativeDockPortalGateway(),
+            agent = nativeBridge.nativeDockAgentGateway(),
+            initialSheetState = savedDockSheetState(savedInstanceState),
+        )
+        val dock = NativeDockView(this, viewModel::dispatch)
+        nativeDockViewModel = viewModel
+        dock.attachTo(content)
+        nativeDockScope.launch {
+            viewModel.uiState.collect(dock::render)
         }
+        refreshNativeDock(viewModel)
         SmartisaxTouchMarker.attach(root)
 
         setContentView(root)
@@ -143,21 +122,13 @@ class ShellActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        bridge?.startHeadingProvider()
-        nativeDockViewModel?.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshQuickControls)
-        nativeDockViewModel?.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshWirelessAdb)
-        nativeDockViewModel?.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshTheme)
-        nativeDockViewModel?.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshLanguage)
-        nativeDockViewModel?.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshPortal)
-        nativeDockViewModel?.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshAgent)
-        dispatchShellLifecycleEvent()
+        mapBridge?.startHeadingProvider()
+        nativeDockViewModel?.let(::refreshNativeDock)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        nativeDockViewModel?.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshTheme)
-        nativeDockViewModel?.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshLanguage)
-        dispatchShellLifecycleEvent()
+        nativeDockViewModel?.let(::refreshNativeDock)
         val nextNightMode = nightMode(newConfig)
         if (nextNightMode != renderedNightMode) {
             renderedNightMode = nextNightMode
@@ -165,25 +136,14 @@ class ShellActivity : Activity() {
         }
     }
 
-    override fun onWindowFocusChanged(hasFocus: Boolean) {
-        super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) {
-            dispatchShellLifecycleEvent()
-        }
-    }
-
     override fun onPause() {
-        bridge?.stopHeadingProvider()
+        mapBridge?.stopHeadingProvider()
         super.onPause()
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (NativeDockDiagnostic.modeChanged(nativeDockEnabled, applicationInfo, intent)) {
-            recreate()
-            return
-        }
         handleIntent(intent)
     }
 
@@ -196,15 +156,17 @@ class ShellActivity : Activity() {
 
     override fun onDestroy() {
         webView?.let { view ->
-            if (nativeBridgeAttached) {
-                view.removeJavascriptInterface("SmartisaxNative")
-                nativeBridgeAttached = false
+            if (mapBridgeAttached) {
+                view.removeJavascriptInterface("SmartisaxMap")
+                mapBridgeAttached = false
             }
             view.destroy()
             webView = null
         }
-        bridge?.stopHeadingProvider()
+        mapBridge?.stopHeadingProvider()
+        mapBridge = null
         bridge?.close()
+        bridge = null
         nativeDockScope.cancel()
         nativeDockViewModel?.close()
         nativeDockViewModel = null
@@ -219,57 +181,41 @@ class ShellActivity : Activity() {
             super.onBackPressed()
             return
         }
-        if (view.canGoBack()) {
-            view.goBack()
-            return
-        }
-        if (!isShellUrl(view.url)) {
-            loadUrl(homeUrl)
+        if (!isMapUrl(view.url)) {
+            loadMapHome()
             return
         }
         moveTaskToBack(true)
     }
 
-    private fun handleIntent(intent: Intent?) {
-        if (intent?.action == Intent.ACTION_VIEW) {
-            intent.dataString?.takeIf { it.isNotEmpty() }?.let { url ->
-                loadUrl(url)
-                return
-            }
-        }
-        loadUrl(homeUrl)
-    }
+    private fun handleIntent(@Suppress("UNUSED_PARAMETER") intent: Intent?) = loadMapHome()
 
-    private fun loadUrl(url: String) {
+    private fun loadMapHome() {
         webView?.let { view ->
-            setBridgeForUrl(url)
-            view.loadUrl(url)
+            setMapBridgeForUrl(homeUrl)
+            view.loadUrl(homeUrl)
         }
     }
 
-    private fun setBridgeForUrl(url: String?) {
+    private fun setMapBridgeForUrl(url: String?) {
         val view = webView ?: return
-        val allowNativeBridge = isShellUrl(url)
-        val nativeBridge = bridge
-        if (allowNativeBridge && !nativeBridgeAttached && nativeBridge != null) {
-            view.addJavascriptInterface(nativeBridge, "SmartisaxNative")
-            nativeBridgeAttached = true
-        } else if (!allowNativeBridge && nativeBridgeAttached) {
-            view.removeJavascriptInterface("SmartisaxNative")
-            nativeBridgeAttached = false
+        val nativeMapBridge = mapBridge
+        if (isMapUrl(url) && !mapBridgeAttached && nativeMapBridge != null) {
+            view.addJavascriptInterface(nativeMapBridge, "SmartisaxMap")
+            mapBridgeAttached = true
+        } else if (!isMapUrl(url) && mapBridgeAttached) {
+            view.removeJavascriptInterface("SmartisaxMap")
+            mapBridgeAttached = false
         }
     }
 
-    private fun dispatchShellLifecycleEvent() {
-        val currentWebView = webView
-        if (currentWebView != null && isShellUrl(currentWebView.url)) {
-            currentWebView.post {
-                webView?.takeIf { isShellUrl(it.url) }?.evaluateJavascript(
-                    "window.dispatchEvent(new Event('smartisax:resume'))",
-                    null,
-                )
-            }
-        }
+    private fun refreshNativeDock(viewModel: ShellViewModel) {
+        viewModel.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshQuickControls)
+        viewModel.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshWirelessAdb)
+        viewModel.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshTheme)
+        viewModel.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshLanguage)
+        viewModel.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshPortal)
+        viewModel.dispatch(com.smartisax.browser.ui.shell.DockIntent.RefreshAgent)
     }
 
     private fun nightMode(configuration: Configuration): Int =
@@ -288,10 +234,9 @@ class ShellActivity : Activity() {
         )
     }
 
-    private fun isShellUrl(url: String?): Boolean =
-        url != null && url.startsWith("file:///android_asset/shell/")
+    private fun isMapUrl(url: String?): Boolean = url == homeUrl
 
-    private fun isShellOrigin(origin: String?): Boolean = origin?.startsWith("file://") == true
+    private fun isMapOrigin(origin: String?): Boolean = origin == "file://"
 
     private fun savedDockSheetState(savedInstanceState: Bundle?): NativeDockSheetState =
         savedInstanceState?.getString(NATIVE_DOCK_SHEET_STATE)

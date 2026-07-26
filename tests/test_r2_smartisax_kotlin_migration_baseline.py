@@ -53,8 +53,8 @@ class SmartisaxKotlinMigrationBaselineTest(unittest.TestCase):
     def test_current_source_contract(self):
         baseline = load_module().collect_baseline(ROOT)
         self.assertEqual(baseline["manifest"], {
-            "package": "com.smartisax.browser", "version_name": "0.7.19",
-            "version_code": 70, "min_sdk": 30, "target_sdk": 30,
+            "package": "com.smartisax.browser", "version_name": "0.7.23",
+            "version_code": 74, "min_sdk": 30, "target_sdk": 30,
         })
         self.assertEqual(baseline["java"]["file_count"], 0)
         self.assertEqual(baseline["java"]["line_count"], 0)

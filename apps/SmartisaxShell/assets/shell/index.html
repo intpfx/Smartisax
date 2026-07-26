@@ -7,164 +7,18 @@
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
     <meta name="theme-color" content="#0b1014" />
-    <title>Smartisax</title>
+    <title>Smartisax Map</title>
     <link rel="stylesheet" href="./vendor/maplibre-gl.css" />
     <link rel="stylesheet" href="./shell.css" />
   </head>
   <body>
-    <main class="map-home" id="appRoot" data-dock-snap="half">
-      <section class="map-stage" aria-label="Smartisax field map">
-        <div id="mapCanvas" class="map-canvas"></div>
-        <div id="mapError" class="map-error" hidden>
-          <div class="map-error-copy">
-            <h3 data-i18n="map.error.title">
-              未能渲染出地图 请检查网络连接或GPS信号
-            </h3>
-            <p id="mapErrorDetail"></p>
-          </div>
+    <main class="map-home" aria-label="Smartisax field map">
+      <div id="mapCanvas" class="map-canvas"></div>
+      <section id="mapError" class="map-error" aria-live="polite" hidden>
+        <div class="map-error-copy">
+          <h1>地图暂时不可用</h1>
+          <p id="mapErrorDetail"></p>
         </div>
-        <div id="mapScrim" class="map-scrim" aria-hidden="true"></div>
-      </section>
-
-      <section id="toolDock" class="tool-dock" aria-label="Smartisax command dock">
-        <button
-          id="dockHandle"
-          class="dock-handle"
-          type="button"
-          aria-label="Dock handle"
-        >
-          <span></span>
-        </button>
-
-        <div class="dock-search-shell">
-          <form id="dockSearchForm" class="dock-search" role="search">
-            <button
-              id="mapRecenterButton"
-              class="dock-search-icon"
-              type="button"
-              data-i18n-label="map.recenter"
-              aria-label="Recenter map"
-            ></button>
-            <input
-              id="dockSearchInput"
-              class="dock-search-input"
-              type="search"
-              autocomplete="off"
-              enterkeyhint="search"
-              data-i18n-placeholder="search.placeholder"
-              data-i18n-label="search.label"
-              placeholder="输入消息"
-            />
-          </form>
-          <div id="dockSearchHint" class="dock-search-hint" hidden></div>
-        </div>
-
-        <div class="dock-shell">
-          <div class="dock-panels">
-            <section
-              id="panel-settings"
-              class="dock-panel is-active"
-              data-panel="settings"
-            >
-              <section class="settings-section" aria-labelledby="settingsQuickTitle">
-                <header class="settings-section-header">
-                  <h3 id="settingsQuickTitle" data-i18n="settings.section.quick">
-                    Quick Switches
-                  </h3>
-                </header>
-                <div id="quickToggles" class="quick-toggle-region"></div>
-              </section>
-
-              <section class="settings-section" aria-labelledby="settingsInterfaceTitle">
-                <header class="settings-section-header">
-                  <h3 id="settingsInterfaceTitle" data-i18n="settings.section.interface">
-                    Interface
-                  </h3>
-                </header>
-                <div class="readout-list" id="settingsReadout"></div>
-              </section>
-
-              <section class="settings-section" aria-labelledby="settingsPortalTitle">
-                <header class="settings-section-header">
-                  <h3 id="settingsPortalTitle" data-i18n="settings.section.portal">
-                    Device Portal
-                  </h3>
-                </header>
-                <div class="readout-list" id="portalReadout"></div>
-                <div class="action-row portal-actions">
-                  <button class="command-button primary" data-portal-action="enable" type="button" data-i18n="action.enable">
-                    Enable
-                  </button>
-                  <button class="command-button" data-portal-action="disable" type="button" data-i18n="action.disable">
-                    Disable
-                  </button>
-                  <button class="command-button" data-portal-action="auto-on" type="button" data-i18n="action.autoOn">
-                    Auto On
-                  </button>
-                  <button class="command-button" data-portal-action="auto-off" type="button" data-i18n="action.autoOff">
-                    Auto Off
-                  </button>
-                </div>
-              </section>
-
-              <section class="settings-section" aria-labelledby="settingsAgentTitle">
-                <header class="settings-section-header">
-                  <h3 id="settingsAgentTitle" data-i18n="settings.section.agent">
-                    Smartisax Agent
-                  </h3>
-                </header>
-                <div class="agent-config">
-                  <label>
-                    <span data-i18n="form.provider">Provider</span>
-                    <select id="agentProvider">
-                      <option value="auto" data-i18n="provider.auto">Auto</option>
-                      <option value="mimo_v25_vision" data-i18n="provider.mimo">MiMo Vision</option>
-                      <option value="deepseek_text" data-i18n="provider.deepseek">DeepSeek Text</option>
-                      <option value="mock" data-i18n="provider.mock">Mock</option>
-                    </select>
-                  </label>
-                  <label>
-                    <span data-i18n="form.mimoKey">MiMo key</span>
-                    <input id="mimoKeyInput" type="password" autocomplete="off" />
-                  </label>
-                  <label class="goal-field">
-                    <span data-i18n="form.deepSeekKey">DeepSeek key</span>
-                    <input id="deepSeekKeyInput" type="password" autocomplete="off" />
-                  </label>
-                  <label class="goal-field">
-                    <span data-i18n="form.goal">Goal</span>
-                    <textarea id="agentGoal" rows="3"></textarea>
-                  </label>
-                </div>
-                <div class="readout-list compact" id="agentReadout"></div>
-                <ol id="agentTranscript" class="agent-transcript"></ol>
-                <div class="action-row agent-actions">
-                  <button class="command-button primary" data-agent-action="save" type="button" data-i18n="action.save">
-                    Save
-                  </button>
-                  <button class="command-button" data-agent-action="start" type="button" data-i18n="action.start">
-                    Start
-                  </button>
-                  <button class="command-button" data-agent-action="stop" type="button" data-i18n="action.stop">
-                    Stop
-                  </button>
-                </div>
-              </section>
-
-              <div class="action-row settings-actions">
-                <button class="command-button primary" id="settingsRefreshButton" type="button" data-i18n="settings.action.refresh">
-                  Refresh Status
-                </button>
-              </div>
-            </section>
-          </div>
-        </div>
-
-        <footer class="dock-footer">
-          <p id="mapAttribution" class="map-attribution">
-            OpenFreeMap / OpenStreetMap · MapLibre
-          </p>
-        </footer>
       </section>
     </main>
     <script src="./vendor/maplibre-gl.js"></script>

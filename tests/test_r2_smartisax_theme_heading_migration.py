@@ -17,6 +17,7 @@ def shell_bridge_source(source):
 
 SHELL_BRIDGE = shell_bridge_source(SOURCE)
 SHELL_ACTIVITY = SOURCE / "ShellActivity.kt"
+MAP_BRIDGE = SOURCE / "MapBridge.kt"
 THEME_HEADING_CONTRACT = SOURCE / "controls/ThemeHeadingContract.kt"
 THEME_CONTROLLER = SOURCE / "controls/ThemeController.kt"
 HEADING_CONTROLLER = SOURCE / "controls/HeadingController.kt"
@@ -82,6 +83,7 @@ class SmartisaxThemeHeadingMigrationTest(unittest.TestCase):
     def test_kotlin_owns_theme_heading_and_bridge_is_thin(self):
         bridge = SHELL_BRIDGE.read_text("utf-8")
         activity = SHELL_ACTIVITY.read_text("utf-8")
+        map_bridge = MAP_BRIDGE.read_text("utf-8")
         self.assertEqual(SHELL_BRIDGE.suffix, ".kt")
         for path in (
             THEME_CONTROLLER,
@@ -132,5 +134,7 @@ class SmartisaxThemeHeadingMigrationTest(unittest.TestCase):
             assert_entire_method_uses_lock(self, controller, signature)
 
         self.assertFalse((SOURCE / "ShellActivity.java").exists())
-        self.assertIn("bridge?.startHeadingProvider()", activity)
-        self.assertIn("bridge?.stopHeadingProvider()", activity)
+        self.assertIn("MapBridge(bridge!!)", activity)
+        self.assertIn("mapBridge?.startHeadingProvider()", activity)
+        self.assertIn("mapBridge?.stopHeadingProvider()", activity)
+        self.assertIn("fun getHeadingStatus(): String = shellBridge.getHeadingStatus()", map_bridge)

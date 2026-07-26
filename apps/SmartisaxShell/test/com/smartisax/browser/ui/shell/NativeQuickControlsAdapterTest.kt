@@ -152,6 +152,26 @@ class NativeQuickControlsAdapterTest {
     }
 
     @Test
+    fun dockSwitchesUseVisibleLabelsWithoutR2PlatformOnOffText() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val adapter = NativeQuickControlsAdapter { }
+        adapter.render(
+            quickControls = QuickControlsState(
+                brightness = BrightnessState(level = 40, automatic = false),
+                toggles = listOf(toggle("wifi", enabled = true)),
+            ),
+            busyKeys = emptySet(),
+            error = "",
+        )
+        val parent = FrameLayout(context)
+        val switches = listOf(1, 21, 23, 24)
+            .flatMap { position -> adapter.bindAt(parent, position).itemView.visibleSwitches() }
+
+        assertEquals(5, switches.size)
+        assertTrue(switches.all { !it.showText })
+    }
+
+    @Test
     fun momentaryRejectionUsesLocalizedFeedbackWithoutExposingBackendOutputToTalkBack() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val adapter = NativeQuickControlsAdapter { }

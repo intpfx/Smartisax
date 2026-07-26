@@ -23,13 +23,12 @@ class SmartisaxNativeDockThemeTest(unittest.TestCase):
 
         self.assertIn("ThemeDockGateway(themeController)", bridge)
         self.assertIn("internal fun nativeDockThemeGateway()", bridge)
-        self.assertIn("theme = bridge!!.nativeDockThemeGateway()", activity)
+        self.assertIn("theme = nativeBridge.nativeDockThemeGateway()", activity)
         self.assertIn("override fun onConfigurationChanged(newConfig: Configuration)", activity)
         config_body = activity.split(
             "override fun onConfigurationChanged(newConfig: Configuration)", 1
         )[1].split("override fun onWindowFocusChanged", 1)[0]
-        self.assertIn("DockIntent.RefreshTheme", config_body)
-        self.assertIn("dispatchShellLifecycleEvent()", config_body)
+        self.assertIn("nativeDockViewModel?.let(::refreshNativeDock)", config_body)
         self.assertIn("interface DockThemeGateway", view_model)
         self.assertNotIn("JSONObject", view_model)
         self.assertNotIn("ShellJsonAdapter", view_model)

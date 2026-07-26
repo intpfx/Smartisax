@@ -19,7 +19,7 @@ class SmartisaxNativeDockPortalTest(unittest.TestCase):
 
         self.assertIn("LegacyPortalDockGateway(legacy)", bridge)
         self.assertIn("internal fun nativeDockPortalGateway()", bridge)
-        self.assertIn("portal = bridge!!.nativeDockPortalGateway()", activity)
+        self.assertIn("portal = nativeBridge.nativeDockPortalGateway()", activity)
         self.assertIn("DockIntent.RefreshPortal", activity)
         self.assertIn("interface DockPortalGateway", view_model)
         self.assertNotIn("JSONObject", view_model)
