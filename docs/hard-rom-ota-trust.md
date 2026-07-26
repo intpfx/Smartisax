@@ -47393,3 +47393,71 @@ is not a PackageManager-safe recovery and was not attempted. The minimal next
 repair is an offline Native Dock system APK/ROM candidate with a versionCode
 strictly greater than 70, followed by the normal offline gates and a new exact
 flash confirmation.
+
+### 2026-07-26: v0.kg2 Native Dock Phase 1 Shadow-Repair Offline PASS
+
+The PackageManager-safe repair candidate is
+v0.kg2-native-dock-phase1-shadow-repair. It changes the public system
+com.smartisax.browser APK only from versionCode 70 / versionName 0.7.19
+to versionCode 71 / versionName 0.7.20; its original signer, hidden held
+stock inode, four WebRTC ABIs, Keyguard/other frozen kg2 payloads, and raw
+logical-partition layout remain under the existing fail-closed contracts.
+VersionCode 71 is strictly greater than the rejected active /data/app
+update's versionCode 70, so PackageManager must select the system package
+after boot rather than treating the data update as better.
+
+The candidate is distinct from the rejected Phase 1 image:
+
+  - sparse super SHA-256:
+    bb3ed90f97a9c9f3c6a13989f1fe084cf518108adf506bc19c5407c2e22eace4;
+  - system_b SHA-256:
+    052e506cef0723d56148717bc28c8f42f364146bd24b8d5224cf196685e3342b;
+  - public APK SHA-256:
+    c1b7b9d6171038c4e2a0a0a398f2e18b9ded4973c737fa9a57de68da9ed4f7b1;
+  - offline verification evidence:
+    hard-rom/inspect/v0.kg2-native-dock-phase1-shadow-repair/verify-v0.kg2-native-dock-phase1-shadow-repair-offline-image-20260726-134848.txt.
+
+That independent offline verifier passed APK identity/signature/four-ABI,
+filesystem plus AVB/FEC, retained kg2 payload hashes, the Agent/Native Dock
+static gate, raw system_b slice equality, and independently recomputed
+frozen retained partitions. Its final marker is
+PASS_OFFLINE_IMAGE_V0KG2_NATIVE_DOCK_PHASE1_SHADOW_REPAIR.
+
+Two separate clean Gradle release builds were then run offline with no daemon
+to check the full APK signing result before the live gate. They produced the
+same public APK SHA-256,
+c1b7b9d6171038c4e2a0a0a398f2e18b9ded4973c737fa9a57de68da9ed4f7b1,
+and their byte comparison passed. The final release output and the frozen
+candidate input at hard-rom/build/apk/SmartisaxShell.apk also compare equal.
+
+Dedicated preflight, exact-confirmation flash, and read-only device-verifier
+wrappers now bind only this variant and require versionCode 71, versionName
+0.7.20, the public APK hash above, the original certificate, system package
+path, and all four ABIs. No new device operation has been performed for this
+candidate. Its next connected action is a separately authorized read-only
+preflight; any flash, misc erase, reboot, or post-flash verification remains
+blocked until this exact confirmation is supplied:
+
+    确认刷入 v0.kg2-native-dock-phase1-shadow-repair B 槽
+
+### 2026-07-26: v0.kg2 Native Dock Shadow-Repair Connected Read-Only Preflight PASS
+
+The dedicated read-only preflight was run with the canonical rollback checkout:
+
+    TOOL_ROOT=${HOME}/Documents/Smartisax \
+    tools/r2-live-flash-preflight.sh v0.kg2-native-dock-phase1-shadow-repair
+
+It verified the candidate sparse SHA-256
+bb3ed90f97a9c9f3c6a13989f1fe084cf518108adf506bc19c5407c2e22eace4,
+the retained v0.4 rollback SHA-256
+313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5,
+the dedicated offline PASS report, and the dedicated verifier before reading
+the connected device. The live device REDACTED_DEVICE_SERIAL was online on slot _b with
+sys.boot_completed=1, boot animation stopped, verified boot orange, the
+expected Smartisan OS 8.5.3 fingerprint, root uid 0, and SELinux Enforcing.
+
+This is a connected read-only PASS only. It did not flash, reboot, erase misc,
+install an APK, or change /data. The next mutation remains independently
+gated by the exact shadow-repair phrase recorded above; the existing B-slot
+v0.7.19 image remains unaccepted because its active data update has not been
+replaced by this new versionCode-71 system candidate.

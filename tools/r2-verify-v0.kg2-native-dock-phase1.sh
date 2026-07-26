@@ -17,7 +17,8 @@ AAPT2="${AAPT2:-${ROOT_DIR}/third_party/android-build-tools/build-tools_r35.0.1_
 APKSIGNER="${APKSIGNER:-${TOOL_ROOT}/third_party/android-build-tools/build-tools_r35.0.1_macosx/android-15/apksigner}"
 JAVA="${JAVA:-/opt/homebrew/opt/openjdk@21/bin/java}"
 
-VARIANT="v0.kg2-native-dock-phase1"
+VARIANT="${VARIANT:-v0.kg2-native-dock-phase1}"
+RESULT_NAME="${RESULT_NAME:-PASS_OFFLINE_IMAGE_V0KG2_NATIVE_DOCK_PHASE1}"
 SOURCE_VARIANT="v0.kg2-torch-observer-null-guard"
 SOURCE_SYSTEM_B="${SOURCE_SYSTEM_B:-${ROOT_DIR}/hard-rom/build/system-otatrust-v0.kg2-torch-observer-null-guard.img}"
 SOURCE_SYSTEM_B_SHA256="0efd2006a2569e1ddc4350aa18de162dfdb37d56ba3353557a5edb8b6771fffa"
@@ -42,8 +43,10 @@ HELD_STOCK_PATH="${PACKAGE_DIR}/.SmartisaxShell.apk.smartisax-v0kg2-native-dock-
 TEMP_APK_PATH="${PACKAGE_DIR}/.SmartisaxShell.apk.smartisax-v0kg2-native-dock-phase1-tmp"
 PACKAGE_DIR_MTIME_HEX="0x6a64dd80"
 EXPECTED_STOCK_SMARTISAX_SHA256="328ba67a238131bb22fa01521206df589fd86459e976735214b3b3e6ddd488a2"
-EXPECTED_SMARTISAX_APK_SHA256="2530b995fc2d0d17ea55a92e0d9bb71b4d9ea3ef1c06208aec19acb402c2f137"
+EXPECTED_SMARTISAX_APK_SHA256="${EXPECTED_SMARTISAX_APK_SHA256:-2530b995fc2d0d17ea55a92e0d9bb71b4d9ea3ef1c06208aec19acb402c2f137}"
 EXPECTED_SMARTISAX_SIGNER_SHA256="78d0cf96562b267e3498594278a9db14bdaa6d8e0b381a996f3b5729008af060"
+SMARTISAX_VERSION_CODE="${SMARTISAX_VERSION_CODE:-70}"
+SMARTISAX_VERSION_NAME="${SMARTISAX_VERSION_NAME:-0.7.19}"
 EXPECTED_KEYGUARD_SHA256="e149b8b7ea7addad48d6df08484e4aff5fb9dcd5f407824667cb30e2b592d980"
 EXPECTED_KEYGUARD_HELD_SHA256="a6d0763133926055d3703f4e9fcb7a2a0b7e73c88486e53e5f564bf906d7e051"
 EXPECTED_SIDEBAR_SHA256="2ceb4dca8d6e9b2c709cf19064b064d3376e24a12190592ca3cf969cdf6206af"
@@ -327,7 +330,8 @@ run_offline_image() {
     require_hash "$held_apk" "$EXPECTED_STOCK_SMARTISAX_SHA256"
     cmp -s "$candidate_apk" "$LOCAL_APK" || die "system image APK differs from local release APK"
     unzip -t "$candidate_apk" >/dev/null
-    python3 "${ROOT_DIR}/tools/r2-verify-smartisax-apk.py" "$candidate_apk" --aapt2 "$AAPT2"
+    python3 "${ROOT_DIR}/tools/r2-verify-smartisax-apk.py" "$candidate_apk" --aapt2 "$AAPT2" \
+      --version-code "$SMARTISAX_VERSION_CODE" --version-name "$SMARTISAX_VERSION_NAME"
     for abi in arm64-v8a armeabi-v7a x86 x86_64; do
       unzip -Z -1 "$candidate_apk" | grep -Fx "lib/${abi}/libjingle_peerconnection_so.so" >/dev/null \
         || die "candidate APK missing ${abi} WebRTC ABI"
@@ -420,7 +424,7 @@ run_offline_image() {
     rm -f "$SOURCE_RAW_VERIFY"
     SOURCE_RAW_VERIFY=""
     echo "raw_layout=ok"
-    echo "result=PASS_OFFLINE_IMAGE_V0KG2_NATIVE_DOCK_PHASE1"
+    echo "result=${RESULT_NAME}"
   } 2>&1 | tee "$report"
   echo "Offline verify report: $report"
 }

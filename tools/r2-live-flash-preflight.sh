@@ -220,6 +220,7 @@ Variants:
   v0.kg2-keyguard-noop-on-agent016 KeyguardSmartisan original-certificate no-op boundary gate on live-proven agent0.16.1
   v0.kg2-torch-observer-null-guard KeyguardViewManager torch-observer null guard on live-proven kg2 no-op
   v0.kg2-native-dock-phase1 Kotlin Native Dock Phase 1 candidate on the accepted kg2 Keyguard baseline
+  v0.kg2-native-dock-phase1-shadow-repair Native Dock 71/0.7.20 system-version repair for the rejected /data update shadow
   v0.media1-qcom-extractor-fallback disable public QCOM extractor plugin names while retaining byte-identical .no rollback payloads
   v0.24-cleaner-apk-only-locale-prune latest eleven APK-only language-prune candidate
   v0.25-settings-noop-on-v0.24  SettingsSmartisan no-op gate rebased on live-verified v0.24
@@ -1571,6 +1572,20 @@ case "$variant" in
     report_required_regex_extra3='raw_layout=ok'
     live_verify="tools/r2-verify-v0.kg2-native-dock-phase1-device.sh --read-only"
     gate_note="Kotlin Native Dock Phase 1 candidate built from the accepted v0.kg2 Keyguard baseline. It retains the frozen kg2 payloads, the original Smartisax signer, a hidden held stock inode, and four WebRTC ABIs. This preflight is read-only; flash requires a separate exact B-slot confirmation and the post-flash verifier."
+    ;;
+  v0.kg2-native-dock-phase1-shadow-repair)
+    variant="v0.kg2-native-dock-phase1-shadow-repair"
+    image="${ROOT_DIR}/hard-rom/build/super-otatrust-v0.kg2-native-dock-phase1-shadow-repair.sparse.img"
+    image_hash="bb3ed90f97a9c9f3c6a13989f1fe084cf518108adf506bc19c5407c2e22eace4"
+    verifier="${ROOT_DIR}/tools/r2-verify-v0.kg2-native-dock-phase1-shadow-repair.sh"
+    report_dir="${ROOT_DIR}/hard-rom/inspect/v0.kg2-native-dock-phase1-shadow-repair"
+    report_pattern="verify-v0.kg2-native-dock-phase1-shadow-repair-offline-image-*.txt"
+    report_required_regex='result=PASS_OFFLINE_IMAGE_V0KG2_NATIVE_DOCK_PHASE1_SHADOW_REPAIR'
+    report_required_regex_extra='smartisax_native_dock_apk=ok'
+    report_required_regex_extra2='frozen_kg2_retained_partitions=ok'
+    report_required_regex_extra3='raw_layout=ok'
+    live_verify="tools/r2-verify-v0.kg2-native-dock-phase1-shadow-repair-device.sh --read-only"
+    gate_note="Native Dock shadow repair. It changes only the public Smartisax system APK identity to versionCode 71/versionName 0.7.20 so PackageManager must prefer it over the rejected active versionCode 70 /data update, while retaining the original signer, held stock inode, frozen kg2 payloads, and four WebRTC ABIs. This preflight is read-only; a new exact B-slot flash confirmation remains mandatory."
     ;;
   v0.media1|v0.media1-qcom-extractor-fallback)
     variant="v0.media1-qcom-extractor-fallback"

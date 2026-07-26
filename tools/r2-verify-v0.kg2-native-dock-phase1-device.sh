@@ -8,21 +8,22 @@ APKSIGNER="${APKSIGNER:-${ROOT_DIR}/third_party/android-build-tools/build-tools_
 JAVA="${JAVA:-/opt/homebrew/opt/openjdk@21/bin/java}"
 ROOT_HELPER="${ROOT_HELPER:-${ROOT_DIR}/tools/r2-root.sh}"
 
-VARIANT="v0.kg2-native-dock-phase1"
-EXPECTED_VERSION_CODE="70"
-EXPECTED_VERSION_NAME="0.7.19"
-EXPECTED_APK_SHA256="2530b995fc2d0d17ea55a92e0d9bb71b4d9ea3ef1c06208aec19acb402c2f137"
-EXPECTED_SIGNER_SHA256="78d0cf96562b267e3498594278a9db14bdaa6d8e0b381a996f3b5729008af060"
-SMARTISAX_APK_PATH="/system/priv-app/SmartisaxShell/SmartisaxShell.apk"
+VARIANT="${VARIANT:-v0.kg2-native-dock-phase1}"
+RESULT_NAME="${RESULT_NAME:-PASS_READ_ONLY_V0KG2_NATIVE_DOCK_PHASE1}"
+EXPECTED_VERSION_CODE="${EXPECTED_VERSION_CODE:-70}"
+EXPECTED_VERSION_NAME="${EXPECTED_VERSION_NAME:-0.7.19}"
+EXPECTED_APK_SHA256="${EXPECTED_APK_SHA256:-2530b995fc2d0d17ea55a92e0d9bb71b4d9ea3ef1c06208aec19acb402c2f137}"
+EXPECTED_SIGNER_SHA256="${EXPECTED_SIGNER_SHA256:-78d0cf96562b267e3498594278a9db14bdaa6d8e0b381a996f3b5729008af060}"
+SMARTISAX_APK_PATH="${SMARTISAX_APK_PATH:-/system/priv-app/SmartisaxShell/SmartisaxShell.apk}"
 INSPECT_DIR="${ROOT_DIR}/hard-rom/inspect/${VARIANT}"
 WORK_DIR="${ROOT_DIR}/hard-rom/work/${VARIANT}/device-read-only-$(date '+%Y%m%d-%H%M%S')"
 
 usage() {
-  cat <<'USAGE'
+  cat <<USAGE
 Usage:
-  tools/r2-verify-v0.kg2-native-dock-phase1-device.sh --read-only
+  $(basename "$0") --read-only
 
-Runs only after a separately confirmed Native Dock Phase 1 B-slot flash. It
+Runs only after a separately confirmed ${VARIANT} B-slot flash. It
 reads boot, slot, root/SELinux, launcher/keyguard, package, APK, signer, and
 four-ABI evidence. It never flashes, reboots, erases misc, starts services, or
 changes /data.
@@ -112,7 +113,7 @@ verify_device() {
         || die "device APK missing ${abi} WebRTC ABI"
     done
     echo "device_smartisax_identity_and_four_abis=ok"
-    echo "result=PASS_READ_ONLY_V0KG2_NATIVE_DOCK_PHASE1"
+    echo "result=${RESULT_NAME}"
   } 2>&1 | tee "$report"
   echo "Read-only verify report: $report"
 }

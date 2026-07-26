@@ -10,10 +10,74 @@ PREFLIGHT = ROOT / "tools/r2-live-flash-preflight.sh"
 FLASH = ROOT / "tools/r2-live-flash-v0.kg2-native-dock-phase1.sh"
 DEVICE_VERIFY = ROOT / "tools/r2-verify-v0.kg2-native-dock-phase1-device.sh"
 VARIANT = "v0.kg2-native-dock-phase1"
+SHADOW_FLASH = ROOT / "tools/r2-live-flash-v0.kg2-native-dock-phase1-shadow-repair.sh"
+SHADOW_DEVICE_VERIFY = ROOT / "tools/r2-verify-v0.kg2-native-dock-phase1-shadow-repair-device.sh"
+SHADOW_VARIANT = "v0.kg2-native-dock-phase1-shadow-repair"
 CANONICAL_TOOL_ROOT = ROOT.parents[1]
 
 
 class NativeDockFlashGateTest(unittest.TestCase):
+    def test_shadow_repair_has_an_independent_preflight_and_exact_flash_gate(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            fake_bin = pathlib.Path(temporary)
+            for command in ("adb", "fastboot"):
+                fake = fake_bin / command
+                fake.write_text("#!/bin/sh\nprintf 'List of devices attached\\n'\n", encoding="utf-8")
+                fake.chmod(0o755)
+            shasum = fake_bin / "shasum"
+            shasum.write_text(
+                "#!/bin/sh\n"
+                "for argument in \"$@\"; do input=\"$argument\"; done\n"
+                "case \"$input\" in\n"
+                "  *super-otatrust-v0.kg2-native-dock-phase1-shadow-repair.sparse.img) "
+                "echo 'bb3ed90f97a9c9f3c6a13989f1fe084cf518108adf506bc19c5407c2e22eace4  ' \"$input\" ;;\n"
+                "  *super-otatrust-v0.4-debloat-exact-current.sparse.img) "
+                "echo '313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5  ' \"$input\" ;;\n"
+                "  *) exec /usr/bin/shasum \"$@\" ;;\n"
+                "esac\n",
+                encoding="utf-8",
+            )
+            shasum.chmod(0o755)
+            environment = os.environ.copy()
+            environment["PATH"] = f"{fake_bin}:{environment['PATH']}"
+            environment["TOOL_ROOT"] = str(CANONICAL_TOOL_ROOT)
+            result = subprocess.run(
+                [str(PREFLIGHT), SHADOW_VARIANT],
+                cwd=ROOT,
+                env=environment,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn(f"variant={SHADOW_VARIANT}", result.stdout)
+        self.assertIn(f"确认刷入 {SHADOW_VARIANT} B 槽", result.stdout)
+        self.assertIn("This script did not flash, reboot, erase misc, or change /data.", result.stdout)
+        for tool in (SHADOW_FLASH, SHADOW_DEVICE_VERIFY):
+            help_result = subprocess.run(
+                [str(tool), "--help"], cwd=ROOT, text=True, capture_output=True, check=False
+            )
+            self.assertEqual(help_result.returncode, 0, help_result.stdout + help_result.stderr)
+            self.assertIn(SHADOW_VARIANT, help_result.stdout)
+
+        self.assertIn(
+            f'--confirm "确认刷入 {SHADOW_VARIANT} B 槽"',
+            subprocess.run(
+                [str(SHADOW_FLASH), "--help"], cwd=ROOT, text=True, capture_output=True, check=False
+            ).stdout,
+        )
+        self.assertIn(
+            'EXPECTED_VERSION_CODE="71"', SHADOW_DEVICE_VERIFY.read_text(encoding="utf-8")
+        )
+        self.assertIn(
+            'EXPECTED_VERSION_NAME="0.7.20"', SHADOW_DEVICE_VERIFY.read_text(encoding="utf-8")
+        )
+        self.assertIn(
+            'PASS_READ_ONLY_V0KG2_NATIVE_DOCK_PHASE1_SHADOW_REPAIR',
+            SHADOW_DEVICE_VERIFY.read_text(encoding="utf-8"),
+        )
+
     def test_preflight_accepts_the_offline_candidate_without_a_device(self):
         with tempfile.TemporaryDirectory() as temporary:
             fake_bin = pathlib.Path(temporary)

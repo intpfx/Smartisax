@@ -5,6 +5,8 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 BUILD_SCRIPT = ROOT / "tools/r2-hardrom-build-v0.kg2-native-dock-phase1.sh"
 VERIFY_SCRIPT = ROOT / "tools/r2-verify-v0.kg2-native-dock-phase1.sh"
+SHADOW_BUILD_SCRIPT = ROOT / "tools/r2-hardrom-build-v0.kg2-native-dock-phase1-shadow-repair.sh"
+SHADOW_VERIFY_SCRIPT = ROOT / "tools/r2-verify-v0.kg2-native-dock-phase1-shadow-repair.sh"
 GRADLE_PROPERTIES = ROOT / "gradle.properties"
 GRADLE_BUILD_SCRIPT = ROOT / "tools/r2-build-smartisax-shell-gradle.sh"
 SMARTISAX_BUILD = ROOT / "apps/SmartisaxShell/build.gradle.kts"
@@ -29,10 +31,25 @@ class NativeDockRomCandidateContractTest(unittest.TestCase):
         self.assertIn('android:versionCode="71"', SMARTISAX_MANIFEST.read_text("utf-8"))
         self.assertIn('value: "0.7.20 / 71"', SMARTISAX_SHELL_SOURCE.read_text("utf-8"))
 
+    def test_shadow_repair_has_a_distinct_image_identity_and_strict_apk_contract(self):
+        build = SHADOW_BUILD_SCRIPT.read_text("utf-8")
+        verify = SHADOW_VERIFY_SCRIPT.read_text("utf-8")
+
+        self.assertIn('VARIANT="v0.kg2-native-dock-phase1-shadow-repair"', build)
+        self.assertIn('RESULT_NAME="PASS_BUILD_V0KG2_NATIVE_DOCK_PHASE1_SHADOW_REPAIR"', build)
+        self.assertIn('EXPECTED_SMARTISAX_APK_SHA256="c1b7b9d6171038c4e2a0a0a398f2e18b9ded4973c737fa9a57de68da9ed4f7b1"', build)
+        self.assertIn('SMARTISAX_VERSION_CODE="71"', build)
+        self.assertIn('SMARTISAX_VERSION_NAME="0.7.20"', build)
+        self.assertIn('VARIANT="v0.kg2-native-dock-phase1-shadow-repair"', verify)
+        self.assertIn('RESULT_NAME="PASS_OFFLINE_IMAGE_V0KG2_NATIVE_DOCK_PHASE1_SHADOW_REPAIR"', verify)
+        self.assertIn('EXPECTED_SMARTISAX_APK_SHA256="c1b7b9d6171038c4e2a0a0a398f2e18b9ded4973c737fa9a57de68da9ed4f7b1"', verify)
+        self.assertIn('SMARTISAX_VERSION_CODE="71"', verify)
+        self.assertIn('SMARTISAX_VERSION_NAME="0.7.20"', verify)
+
     def test_candidate_preserves_the_accepted_kg2_baseline_and_expands_capacity_safely(self):
         build = BUILD_SCRIPT.read_text("utf-8")
 
-        self.assertIn('VARIANT="v0.kg2-native-dock-phase1"', build)
+        self.assertIn('VARIANT="${VARIANT:-v0.kg2-native-dock-phase1}"', build)
         self.assertIn('SOURCE_VARIANT="v0.kg2-torch-observer-null-guard"', build)
         self.assertIn('SOURCE_SYSTEM_B_SHA256="0efd2006a2569e1ddc4350aa18de162dfdb37d56ba3353557a5edb8b6771fffa"', build)
         self.assertIn('SOURCE_SPARSE_SHA256="160ce0055b33517db545e0c653d456b313f92c4449d0d22d9df56ccb50806362"', build)
@@ -48,7 +65,7 @@ class NativeDockRomCandidateContractTest(unittest.TestCase):
         self.assertIn('raw_super_sha256=${raw_super_hash}', build)
         self.assertIn('dd if="$RAW_SUPER" bs=512', build)
         self.assertIn('r2-build-smartisax-shell-gradle.sh', build)
-        self.assertIn('EXPECTED_SMARTISAX_APK_SHA256="2530b995fc2d0d17ea55a92e0d9bb71b4d9ea3ef1c06208aec19acb402c2f137"', build)
+        self.assertIn('EXPECTED_SMARTISAX_APK_SHA256="${EXPECTED_SMARTISAX_APK_SHA256:-2530b995fc2d0d17ea55a92e0d9bb71b4d9ea3ef1c06208aec19acb402c2f137}"', build)
         self.assertIn('EXPECTED_SMARTISAX_SIGNER_SHA256="78d0cf96562b267e3498594278a9db14bdaa6d8e0b381a996f3b5729008af060"', build)
         self.assertIn('verify --verbose --print-certs', build)
         self.assertIn('Verified using v3 scheme (APK Signature Scheme v3): true', build)
@@ -86,7 +103,7 @@ class NativeDockRomCandidateContractTest(unittest.TestCase):
         self.assertIn('raw_system_b_slice_sha256', verify)
         self.assertIn('raw_super_sha256', verify)
         self.assertIn('dd if="$RAW_VERIFY_SUPER" bs=512', verify)
-        self.assertIn('EXPECTED_SMARTISAX_APK_SHA256="2530b995fc2d0d17ea55a92e0d9bb71b4d9ea3ef1c06208aec19acb402c2f137"', verify)
+        self.assertIn('EXPECTED_SMARTISAX_APK_SHA256="${EXPECTED_SMARTISAX_APK_SHA256:-2530b995fc2d0d17ea55a92e0d9bb71b4d9ea3ef1c06208aec19acb402c2f137}"', verify)
         self.assertIn('EXPECTED_SMARTISAX_SIGNER_SHA256="78d0cf96562b267e3498594278a9db14bdaa6d8e0b381a996f3b5729008af060"', verify)
         self.assertIn('verify --verbose --print-certs', verify)
         self.assertIn('Verified using v3 scheme (APK Signature Scheme v3): true', verify)

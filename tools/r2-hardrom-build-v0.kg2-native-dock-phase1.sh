@@ -23,7 +23,8 @@ AAPT2="${AAPT2:-${ROOT_DIR}/third_party/android-build-tools/build-tools_r35.0.1_
 APKSIGNER="${APKSIGNER:-${TOOL_ROOT}/third_party/android-build-tools/build-tools_r35.0.1_macosx/android-15/apksigner}"
 JAVA="${JAVA:-/opt/homebrew/opt/openjdk@21/bin/java}"
 
-VARIANT="v0.kg2-native-dock-phase1"
+VARIANT="${VARIANT:-v0.kg2-native-dock-phase1}"
+RESULT_NAME="${RESULT_NAME:-PASS_BUILD_V0KG2_NATIVE_DOCK_PHASE1}"
 SOURCE_VARIANT="v0.kg2-torch-observer-null-guard"
 SOURCE_SYSTEM_B="${SOURCE_SYSTEM_B:-${ROOT_DIR}/hard-rom/build/system-otatrust-v0.kg2-torch-observer-null-guard.img}"
 SOURCE_SYSTEM_B_SHA256="0efd2006a2569e1ddc4350aa18de162dfdb37d56ba3353557a5edb8b6771fffa"
@@ -31,8 +32,10 @@ SOURCE_SPARSE="${SOURCE_SPARSE:-${ROOT_DIR}/hard-rom/build/super-otatrust-v0.kg2
 SOURCE_SPARSE_SHA256="160ce0055b33517db545e0c653d456b313f92c4449d0d22d9df56ccb50806362"
 SOURCE_SYSTEM_B_EXTENT="system_b=8306688:6217336"
 SOURCE_SMARTISAX_APK_SHA256="328ba67a238131bb22fa01521206df589fd86459e976735214b3b3e6ddd488a2"
-EXPECTED_SMARTISAX_APK_SHA256="2530b995fc2d0d17ea55a92e0d9bb71b4d9ea3ef1c06208aec19acb402c2f137"
+EXPECTED_SMARTISAX_APK_SHA256="${EXPECTED_SMARTISAX_APK_SHA256:-2530b995fc2d0d17ea55a92e0d9bb71b4d9ea3ef1c06208aec19acb402c2f137}"
 EXPECTED_SMARTISAX_SIGNER_SHA256="78d0cf96562b267e3498594278a9db14bdaa6d8e0b381a996f3b5729008af060"
+SMARTISAX_VERSION_CODE="${SMARTISAX_VERSION_CODE:-70}"
+SMARTISAX_VERSION_NAME="${SMARTISAX_VERSION_NAME:-0.7.19}"
 
 OUT_DIR="${ROOT_DIR}/hard-rom/build"
 WORK_DIR="${ROOT_DIR}/hard-rom/work/${VARIANT}"
@@ -232,7 +235,8 @@ replace_smartisax_apk() {
   [ "$held_hash" = "$SOURCE_SMARTISAX_APK_SHA256" ] || die "held stock Smartisax APK hash mismatch"
   verify_smartisax_identity "${WORK_DIR}/SmartisaxShell-public.apk" "candidate-public"
   unzip -t "${WORK_DIR}/SmartisaxShell-public.apk" >/dev/null
-  python3 "${ROOT_DIR}/tools/r2-verify-smartisax-apk.py" "${WORK_DIR}/SmartisaxShell-public.apk" --aapt2 "$AAPT2" >/dev/null
+  python3 "${ROOT_DIR}/tools/r2-verify-smartisax-apk.py" "${WORK_DIR}/SmartisaxShell-public.apk" --aapt2 "$AAPT2" \
+    --version-code "$SMARTISAX_VERSION_CODE" --version-name "$SMARTISAX_VERSION_NAME" >/dev/null
   for abi in arm64-v8a armeabi-v7a x86 x86_64; do
     unzip -Z -1 "${WORK_DIR}/SmartisaxShell-public.apk" | grep -Fx "lib/${abi}/libjingle_peerconnection_so.so" >/dev/null \
       || die "candidate APK is missing ${abi} WebRTC ABI"
@@ -561,7 +565,7 @@ trap cleanup EXIT
   } > "$SYSTEM_MANIFEST"
   cp "$SYSTEM_MANIFEST" "$SUPER_MANIFEST"
   cp "$SYSTEM_MANIFEST" "${OUT_SPARSE}.SHA256SUMS.txt"
-  echo "result=PASS_BUILD_V0KG2_NATIVE_DOCK_PHASE1"
+  echo "result=${RESULT_NAME}"
 } 2>&1 | tee "$REPORT"
 
 echo "Sparse super: ${OUT_SPARSE}"
