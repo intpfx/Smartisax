@@ -47496,3 +47496,94 @@ The former B-slot data shadow is thereby superseded through normal
 PackageManager version precedence; no direct /data deletion or package-cache
 repair was used. The retained v0.4 sparse image remains the cold rollback
 baseline. No further device mutation was performed after the accepted boot.
+
+### 2026-07-26: v0.kg2 Native Dock Visual Restoration Offline and Preflight PASS
+
+The current `main` Native Kotlin Dock visual restoration was promoted into the
+complete preparation-only candidate
+`v0.kg2-native-dock-visual-restoration`. It starts from the live-accepted
+`v0.kg2-torch-observer-null-guard` system/sparse pair and uses the proven
+Native Dock system_b growth plus hidden held-stock-inode path. The public Shell
+APK is the reproducible clean build from current `main`, versionCode 71 /
+versionName 0.7.20, with the original Smartisax signer.
+
+The test-first preparation sequence was:
+
+```bash
+tools/test-r2-native-dock-visual-restoration-preparation.sh
+
+./gradlew --offline --no-daemon \
+  :apps:SmartisaxShell:testReleaseUnitTest \
+  :apps:SmartisaxShell:lintRelease
+
+MIN_FREE_BYTES=$((30 * 1024 * 1024 * 1024)) \
+  tools/r2-hardrom-build-v0.kg2-native-dock-visual-restoration.sh
+
+MIN_FREE_BYTES=$((30 * 1024 * 1024 * 1024)) \
+  tools/r2-verify-v0.kg2-native-dock-visual-restoration.sh --offline-image
+
+tools/r2-live-flash-preflight.sh \
+  v0.kg2-native-dock-visual-restoration
+```
+
+The 30 GiB floor is an explicit run-only override for the preparation scripts;
+their default 50 GiB floor remains unchanged. No retained artifact was deleted.
+Free space was about 53 GiB after the complete build and verification.
+
+The candidate identities are:
+
+  - APK:
+    `hard-rom/build/apk/SmartisaxShell.apk`,
+    SHA-256
+    `47b3e4424513fc1f9780eee0016b6fb14284eb6c44ba6ef231efc49ae594fa62`;
+  - signer SHA-256:
+    `78d0cf96562b267e3498594278a9db14bdaa6d8e0b381a996f3b5729008af060`;
+  - system_b:
+    `hard-rom/build/system-otatrust-v0.kg2-native-dock-visual-restoration.img`,
+    SHA-256
+    `a1fb994cd2159bc9959c8ee3472fc82d6971bb04f3cfbf311875638d44c4e832`;
+  - sparse super:
+    `hard-rom/build/super-otatrust-v0.kg2-native-dock-visual-restoration.sparse.img`,
+    SHA-256
+    `89e382dfc7eaf9bf41a4541adb03b7503022401eafd098aee8351ceb3e74a801`.
+
+The build emitted
+`PASS_BUILD_V0KG2_NATIVE_DOCK_VISUAL_RESTORATION`. Independent offline
+verification emitted
+`PASS_OFFLINE_IMAGE_V0KG2_NATIVE_DOCK_VISUAL_RESTORATION` after checking APK
+identity and signer, version, ZIP/arsc alignment, four WebRTC ABIs, ext4 and
+AVB/FEC metadata, 8,028 remaining filesystem blocks, the hidden stock APK,
+Keyguard and other frozen kg2 payloads, Agent/Native Dock source gates, exact
+sparse system_b slice equality, retained logical partitions, and raw layout.
+Evidence:
+
+  - `hard-rom/inspect/v0.kg2-native-dock-visual-restoration/build-v0.kg2-native-dock-visual-restoration-20260726-184036.txt`;
+  - `hard-rom/inspect/v0.kg2-native-dock-visual-restoration/verify-v0.kg2-native-dock-visual-restoration-offline-image-20260726-184608.txt`.
+
+The connected read-only preflight passed the exact candidate hash, v0.4 cold
+rollback hash, verifier, and offline-evidence gates. The R2 remained online
+with `sys.boot_completed=1`, slot `_b`, boot animation `stopped`, verified boot
+`orange`, root uid 0, and SELinux Enforcing. Evidence:
+
+  - `hard-rom/inspect/v0.kg2-native-dock-visual-restoration/preflight-v0.kg2-native-dock-visual-restoration-20260726-185116.txt`.
+
+No install, flash, fastboot write, reboot, `misc` erase, wake action, `/data`
+write, or post-boot verifier was run. The local live-accepted kg2 rollback
+remains available at
+`hard-rom/build/super-otatrust-v0.kg2-torch-observer-null-guard.sparse.img`
+with SHA-256
+`160ce0055b33517db545e0c653d456b313f92c4449d0d22d9df56ccb50806362`;
+the v0.4 cold rollback remains available with SHA-256
+`313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5`.
+
+A final read-only drift check found the currently connected system package is
+versionCode 73 / versionName 0.7.22, APK SHA-256
+`ebe6c89ba4024037f36041dc60fc4878b34e11e2843c03021b9341e5756a8b1b`.
+It uses the same signer and four byte-identical WebRTC libraries, but
+`classes.dex` and `resources.arsc` do not match current `main`. Therefore this
+versionCode-71 candidate is a complete, offline-verified, preflighted artifact
+from the requested source, but it is a version downgrade relative to the
+connected device. Do not flash it until the coordinator chooses either to
+promote current `main` to a monotonic versionCode above 73 and rebuild, or to
+approve the downgrade boundary explicitly. The project still requires a new
+exact confirmation before any device mutation.

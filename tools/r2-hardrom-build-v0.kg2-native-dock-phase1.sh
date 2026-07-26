@@ -77,7 +77,7 @@ HELD_STOCK_PATH="${PACKAGE_DIR}/.SmartisaxShell.apk.smartisax-v0kg2-native-dock-
 TEMP_APK_PATH="${PACKAGE_DIR}/.SmartisaxShell.apk.smartisax-v0kg2-native-dock-phase1-tmp"
 PACKAGE_DIR_MTIME_HEX="0x6a64dd80"
 E2FSPROGS_FAKE_TIME=1784995200
-MIN_FREE_BYTES=$((50 * 1024 * 1024 * 1024))
+MIN_FREE_BYTES="${MIN_FREE_BYTES:-$((50 * 1024 * 1024 * 1024))}"
 # The peak after lpmake is the fallback system-image copy, sparse super, and
 # temporary raw super. Source extracts are deleted before that raw conversion.
 # Keep a documented 22 GiB reserve above the 50 GiB project floor.
@@ -93,6 +93,17 @@ fastboot, never flashes/reboots, and never mutates /data. The kg2 inputs may
 be supplied from a retained artifact checkout with SOURCE_SYSTEM_B,
 SOURCE_SPARSE, and TOOL_ROOT overrides.
 USAGE
+}
+
+describe() {
+  cat <<EOF
+variant=${VARIANT}
+result=${RESULT_NAME}
+smartisax_apk_sha256=${EXPECTED_SMARTISAX_APK_SHA256}
+smartisax_version=${SMARTISAX_VERSION_CODE}/${SMARTISAX_VERSION_NAME}
+min_free_bytes=${MIN_FREE_BYTES}
+required_free_bytes=${REQUIRED_FREE_BYTES}
+EOF
 }
 
 die() { echo "error: $*" >&2; exit 1; }
@@ -390,6 +401,7 @@ cleanup() {
 
 case "${1:-}" in
   "") ;;
+  --describe) describe; exit 0 ;;
   -h|--help|help) usage; exit 0 ;;
   *) usage >&2; exit 2 ;;
 esac

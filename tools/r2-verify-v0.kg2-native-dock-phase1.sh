@@ -57,7 +57,7 @@ KEYGUARD_PUBLIC_INODE=4267
 KEYGUARD_HELD_INODE=4374
 KEYGUARD_PUBLIC_ETB=764723
 KEYGUARD_HELD_ETB=631926
-MIN_FREE_BYTES=$((50 * 1024 * 1024 * 1024))
+MIN_FREE_BYTES="${MIN_FREE_BYTES:-$((50 * 1024 * 1024 * 1024))}"
 VERIFY_REQUIRED_FREE_BYTES=$((MIN_FREE_BYTES + 11 * 1024 * 1024 * 1024))
 RAW_VERIFY_SUPER=""
 SOURCE_RAW_VERIFY=""
@@ -70,6 +70,17 @@ Usage:
 Verifies only local candidate inputs and generated images. It never touches a
 physical device, does not flash or reboot, and does not mutate /data.
 USAGE
+}
+
+describe() {
+  cat <<EOF
+variant=${VARIANT}
+result=${RESULT_NAME}
+smartisax_apk_sha256=${EXPECTED_SMARTISAX_APK_SHA256}
+smartisax_version=${SMARTISAX_VERSION_CODE}/${SMARTISAX_VERSION_NAME}
+min_free_bytes=${MIN_FREE_BYTES}
+required_free_bytes=${VERIFY_REQUIRED_FREE_BYTES}
+EOF
 }
 
 die() { echo "error: $*" >&2; exit 1; }
@@ -430,6 +441,7 @@ run_offline_image() {
 }
 
 case "${1:-}" in
+  --describe) describe; exit 0 ;;
   --offline-image) run_offline_image ;;
   -h|--help|help|"") usage ;;
   *) usage >&2; exit 2 ;;
