@@ -51,13 +51,15 @@ def verify_zip_contract(apk: pathlib.Path) -> dict[str, object]:
         return {"entry_count": len(names), "resources_arsc_offset": offset}
 
 
-def verify_apk(apk: pathlib.Path, aapt2: pathlib.Path) -> dict[str, object]:
+def verify_apk(
+    apk: pathlib.Path, aapt2: pathlib.Path, version_code: int = 70, version_name: str = "0.7.19"
+) -> dict[str, object]:
     result = verify_zip_contract(apk)
     badging = subprocess.check_output(
         [str(aapt2), "dump", "badging", str(apk)], text=True
     )
     patterns = [
-        r"package: name='com\.smartisax\.browser' versionCode='70' versionName='0\.7\.19'",
+        rf"package: name='com\.smartisax\.browser' versionCode='{version_code}' versionName='{re.escape(version_name)}'",
         r"minSdkVersion:'30'",
         r"targetSdkVersion:'30'",
         r"launchable-activity: name='com\.smartisax\.browser\.ShellActivity'",
@@ -66,7 +68,7 @@ def verify_apk(apk: pathlib.Path, aapt2: pathlib.Path) -> dict[str, object]:
         if re.search(pattern, badging) is None:
             raise ValueError(f"APK badging contract missing: {pattern}")
     result.update(
-        package="com.smartisax.browser", version_code=70, version_name="0.7.19"
+        package="com.smartisax.browser", version_code=version_code, version_name=version_name
     )
     return result
 
@@ -75,8 +77,10 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("apk", type=pathlib.Path)
     parser.add_argument("--aapt2", type=pathlib.Path, required=True)
+    parser.add_argument("--version-code", type=int, default=70)
+    parser.add_argument("--version-name", default="0.7.19")
     args = parser.parse_args()
-    print(json.dumps(verify_apk(args.apk, args.aapt2), indent=2, sort_keys=True))
+    print(json.dumps(verify_apk(args.apk, args.aapt2, args.version_code, args.version_name), indent=2, sort_keys=True))
     return 0
 
 

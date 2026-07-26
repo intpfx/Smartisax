@@ -7,6 +7,9 @@ BUILD_SCRIPT = ROOT / "tools/r2-hardrom-build-v0.kg2-native-dock-phase1.sh"
 VERIFY_SCRIPT = ROOT / "tools/r2-verify-v0.kg2-native-dock-phase1.sh"
 GRADLE_PROPERTIES = ROOT / "gradle.properties"
 GRADLE_BUILD_SCRIPT = ROOT / "tools/r2-build-smartisax-shell-gradle.sh"
+SMARTISAX_BUILD = ROOT / "apps/SmartisaxShell/build.gradle.kts"
+SMARTISAX_MANIFEST = ROOT / "apps/SmartisaxShell/AndroidManifest.xml"
+SMARTISAX_SHELL_SOURCE = ROOT / "apps/SmartisaxShell/assets-src/shell.ts"
 
 
 class NativeDockRomCandidateContractTest(unittest.TestCase):
@@ -20,6 +23,11 @@ class NativeDockRomCandidateContractTest(unittest.TestCase):
 
         self.assertIn('[ -f "$KEYSTORE" ] || { echo "error: missing release keystore: ${KEYSTORE}" >&2; exit 1; }', build)
         self.assertNotIn("-genkeypair", build)
+
+    def test_shadow_repair_system_version_strictly_exceeds_the_rejected_data_update(self):
+        self.assertIn("versionCode = 71", SMARTISAX_BUILD.read_text("utf-8"))
+        self.assertIn('android:versionCode="71"', SMARTISAX_MANIFEST.read_text("utf-8"))
+        self.assertIn('value: "0.7.20 / 71"', SMARTISAX_SHELL_SOURCE.read_text("utf-8"))
 
     def test_candidate_preserves_the_accepted_kg2_baseline_and_expands_capacity_safely(self):
         build = BUILD_SCRIPT.read_text("utf-8")

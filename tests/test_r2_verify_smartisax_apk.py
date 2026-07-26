@@ -21,10 +21,10 @@ def load_module():
 
 class SmartisaxApkVerifierTest(unittest.TestCase):
     @staticmethod
-    def badging(min_sdk_line: str) -> str:
+    def badging(min_sdk_line: str, version_code: int = 70, version_name: str = "0.7.19") -> str:
         return "\n".join(
             (
-                "package: name='com.smartisax.browser' versionCode='70' versionName='0.7.19'",
+                f"package: name='com.smartisax.browser' versionCode='{version_code}' versionName='{version_name}'",
                 min_sdk_line,
                 "targetSdkVersion:'30'",
                 "launchable-activity: name='com.smartisax.browser.ShellActivity'",
@@ -103,6 +103,15 @@ class SmartisaxApkVerifierTest(unittest.TestCase):
         ):
             result = module.verify_apk(pathlib.Path("shell.apk"), pathlib.Path("aapt2"))
         self.assertEqual(result["package"], "com.smartisax.browser")
+
+    def test_accepts_an_explicit_shadow_repair_version_contract(self):
+        module = load_module()
+        with (
+            mock.patch.object(module, "verify_zip_contract", return_value={}),
+            mock.patch.object(module.subprocess, "check_output", return_value=self.badging("minSdkVersion:'30'", 71, "0.7.20")),
+        ):
+            result = module.verify_apk(pathlib.Path("shell.apk"), pathlib.Path("aapt2"), 71, "0.7.20")
+        self.assertEqual(result["version_code"], 71)
 
     def test_rejects_incorrect_or_missing_min_sdk_badging(self):
         module = load_module()

@@ -1190,7 +1190,7 @@ function renderSettings(): void {
     { key: t("settings.readout.language"), value: createLanguageControl(), control: true },
     { key: t("settings.readout.theme"), value: createThemeControl(), control: true },
     { key: t("readout.adb"), value: createWirelessAdbSettingsBlock(), block: true },
-    { key: t("settings.readout.version"), value: "0.7.19 / 70" },
+    { key: t("settings.readout.version"), value: "0.7.20 / 71" },
   ]);
   updateSettingsControls();
 }

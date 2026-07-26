@@ -16,8 +16,8 @@ android {
         applicationId = "com.smartisax.browser"
         minSdk = 30
         targetSdk = 30
-        versionCode = 70
-        versionName = "0.7.19"
+        versionCode = 71
+        versionName = "0.7.20"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {
