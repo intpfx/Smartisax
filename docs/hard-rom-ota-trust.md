@@ -47461,3 +47461,38 @@ install an APK, or change /data. The next mutation remains independently
 gated by the exact shadow-repair phrase recorded above; the existing B-slot
 v0.7.19 image remains unaccepted because its active data update has not been
 replaced by this new versionCode-71 system candidate.
+
+### 2026-07-26: v0.kg2 Native Dock Shadow-Repair Flash and Read-Only Acceptance PASS
+
+After the user supplied the exact shadow-repair confirmation, the dedicated
+wrapper reran the complete read-only preflight, confirmed the reviewed sparse
+SHA-256 and retained v0.4 rollback image, wrote all nine sparse super chunks,
+erased misc, and rebooted. Fastboot confirmed B slot, unlocked=yes, and
+is-userspace=no before the write. The sparse transfer completed successfully
+in 230.804 seconds and emitted PASS_FLASH_V0KG2_NATIVE_DOCK_PHASE1_SHADOW_REPAIR.
+
+The device then reached sys.boot_completed=1 on slot _b with boot animation
+stopped and verified boot orange. The automatic read-only acceptance confirmed:
+
+  - root uid 0 and SELinux Enforcing;
+  - Smartisax ShellActivity is both HOME and the current foreground, while
+    Keyguard is not showing;
+  - PackageManager now selects
+    /system/priv-app/SmartisaxShell/SmartisaxShell.apk rather than the old
+    /data/app update shadow;
+  - versionCode 71 / versionName 0.7.20;
+  - APK SHA-256
+    c1b7b9d6171038c4e2a0a0a398f2e18b9ded4973c737fa9a57de68da9ed4f7b1;
+  - original V3 signer and all four WebRTC ABIs.
+
+The verifier emitted PASS_READ_ONLY_V0KG2_NATIVE_DOCK_PHASE1_SHADOW_REPAIR.
+Evidence is retained in:
+
+  - hard-rom/inspect/v0.kg2-native-dock-phase1-shadow-repair/flash-v0.kg2-native-dock-phase1-shadow-repair-20260726-135916.txt;
+  - hard-rom/inspect/v0.kg2-native-dock-phase1-shadow-repair/boot-wait-v0.kg2-native-dock-phase1-shadow-repair-20260726-135916.txt;
+  - hard-rom/inspect/v0.kg2-native-dock-phase1-shadow-repair/verify-v0.kg2-native-dock-phase1-shadow-repair-device-read-only-20260726-140430.txt.
+
+The former B-slot data shadow is thereby superseded through normal
+PackageManager version precedence; no direct /data deletion or package-cache
+repair was used. The retained v0.4 sparse image remains the cold rollback
+baseline. No further device mutation was performed after the accepted boot.
