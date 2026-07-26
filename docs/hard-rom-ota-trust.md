@@ -47684,3 +47684,78 @@ printed by the preflight:
 ```text
 确认刷入 v0.kg2-native-dock-visual-restoration-v74 B 槽
 ```
+
+### 2026-07-26: Native Dock v74 B-slot Flash PASS, HOME Acceptance Blocked
+
+After the user supplied the exact confirmation, the dedicated fail-closed
+wrapper was added test-first and invoked from clean `main`:
+
+```bash
+tools/r2-live-flash-v0.kg2-native-dock-visual-restoration-v74.sh \
+  --confirm '确认刷入 v0.kg2-native-dock-visual-restoration-v74 B 槽'
+```
+
+The wrapper reran the complete connected preflight and matched:
+
+```text
+candidate_sparse_sha256=a7080de7958c991850378aa45dd88fbb4ed28c2b6280faddddec9378345a10d7
+cold_rollback_sha256=313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5
+current_slot=_b
+sys.boot_completed=1
+root=uid 0
+selinux=Enforcing
+```
+
+Fastboot then confirmed `current-slot: b`, `unlocked: yes`, and
+`is-userspace: no`. All nine sparse `super` chunks returned `OKAY`; the write
+finished in 230.859 seconds. `misc` erase and reboot both returned `OKAY`, and
+the wrapper emitted
+`PASS_FLASH_V0KG2_NATIVE_DOCK_VISUAL_RESTORATION_V74`.
+The boot wait reached slot `_b`, `sys.boot_completed=1`, boot animation
+`stopped`, and verified boot `orange`.
+
+Flash and automatic boot evidence:
+
+- `hard-rom/inspect/v0.kg2-native-dock-visual-restoration-v74/flash-v0.kg2-native-dock-visual-restoration-v74-20260726-200942.txt`
+- `hard-rom/inspect/v0.kg2-native-dock-visual-restoration-v74/boot-wait-v0.kg2-native-dock-visual-restoration-v74-20260726-200942.txt`
+
+The post-boot verifier confirmed root uid 0 and SELinux Enforcing, but correctly
+stopped before declaring acceptance because the selected HOME activity was
+`com.smartisanos.launcher/.Launcher`, not Smartisax ShellActivity. The device
+was asleep, current focus was Smartisan Launcher, Keyguard was not showing, and
+no wake/input/default-HOME change was attempted.
+
+Read-only follow-up proved that this is a HOME-selection boundary rather than a
+failed package replacement:
+
+```text
+active_apk=/system/priv-app/SmartisaxShell/SmartisaxShell.apk
+versionCode=74
+versionName=0.7.23
+device_apk_sha256=f642c261a913ccc96469468e11760c5217a48d54b3c3c370151e8eb0666aa9a3
+ShellActivity HOME filter=present
+HOME candidates=Smartisan Launcher, Smartisax ShellActivity, FallbackHome
+selected HOME=com.smartisanos.launcher/.Launcher
+```
+
+The failed acceptance report is:
+
+- `hard-rom/inspect/v0.kg2-native-dock-visual-restoration-v74/verify-v0.kg2-native-dock-visual-restoration-v74-device-read-only-20260726-201446.txt`
+
+Therefore the exact v74 image is flashed and bootable on B, but it does not yet
+have `PASS_READ_ONLY_V0KG2_NATIVE_DOCK_VISUAL_RESTORATION_V74` and must not be
+called live-accepted. Changing the preferred HOME writes package state under
+`/data`, so it remains separately confirmation-gated. No such change, visual
+interaction, APK install, extra reboot, rollback, or other device mutation was
+performed after the confirmed flash.
+
+Rollback remains available:
+
+- live-accepted kg2 sparse:
+  `hard-rom/build/super-otatrust-v0.kg2-torch-observer-null-guard.sparse.img`,
+  SHA-256
+  `160ce0055b33517db545e0c653d456b313f92c4449d0d22d9df56ccb50806362`;
+- cold v0.4 sparse:
+  `hard-rom/build/super-otatrust-v0.4-debloat-exact-current.sparse.img`,
+  SHA-256
+  `313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5`.
