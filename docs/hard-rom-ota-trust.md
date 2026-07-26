@@ -47321,3 +47321,56 @@ next mutation remains independently gated by this exact phrase only:
 ```text
 确认刷入 v0.kg2-native-dock-phase1 B 槽
 ```
+
+### 2026-07-26: v0.kg2 Native Dock Phase 1 Flash PASS, Read-Only Acceptance Rejected
+
+The user then supplied the exact confirmation phrase and the approved wrapper
+was run from this phase worktree:
+
+```bash
+tools/r2-live-flash-v0.kg2-native-dock-phase1.sh \
+  --confirm '确认刷入 v0.kg2-native-dock-phase1 B 槽'
+```
+
+The wrapper reran the full preflight successfully, wrote all 9 sparse `super`
+chunks (`Finished. Total time: 231.125s`), erased `misc`, rebooted, and emitted
+`PASS_FLASH_V0KG2_NATIVE_DOCK_PHASE1`. Boot then reached
+`sys.boot_completed=1`, slot `_b`, boot animation `stopped`, verified boot
+`orange`, root uid 0, and SELinux `Enforcing`.
+The flash and boot-wait evidence are
+`hard-rom/inspect/v0.kg2-native-dock-phase1/flash-v0.kg2-native-dock-phase1-20260726-131546.txt`
+and
+`hard-rom/inspect/v0.kg2-native-dock-phase1/boot-wait-v0.kg2-native-dock-phase1-20260726-131546.txt`.
+
+The candidate is not accepted after flash. The first post-boot verifier run
+stopped at its current-focus parser because this build's `mCurrentFocus` uses
+the fully-qualified activity spelling
+`com.smartisax.browser/com.smartisax.browser.ShellActivity`. The verifier was
+fixed with a red-to-green regression test to accept that exact ShellActivity
+form while still rejecting every non-Shell current focus; no device state was
+changed by that local verifier repair.
+
+The corrected read-only verifier then reached its active-package gate and
+rejected the candidate as designed:
+
+```text
+package:/data/app/~~YVG0ntdPIo9yVkzMrObWfQ==/com.smartisax.browser-qj4CvKjKXGGkxqdOQ9EJJw==/base.apk
+error: Smartisax active base APK is not the expected system APK
+```
+
+That active `/data/app` shadow APK has SHA-256
+`52438ded99ca1dc0f11fd88c60dd045828de3a3c34358dceaf3a9935c52fc8f1`, not
+the candidate system APK hash
+`2530b995fc2d0d17ea55a92e0d9bb71b4d9ea3ef1c06208aec19acb402c2f137`.
+ShellActivity is HOME and foreground and Keyguard is not showing, so the
+rejection is specifically the PackageManager data-shadow boundary rather than
+a boot, launcher, lockscreen, or focus failure.
+The real-device rejection evidence is
+`hard-rom/inspect/v0.kg2-native-dock-phase1/verify-v0.kg2-native-dock-phase1-device-read-only-20260726-132207.txt`.
+
+No `/data` cleanup, uninstall, package-cache repair, APK install, or rollback
+was performed. The physical B-slot image is the Native Dock candidate, but it
+has no `PASS_READ_ONLY_V0KG2_NATIVE_DOCK_PHASE1` and must not be called
+accepted. Clearing this exact `com.smartisax.browser` data-partition shadow
+and rerunning the read-only verifier requires separate user authorization;
+rollback to the retained v0.4 image is also separately confirmation-gated.

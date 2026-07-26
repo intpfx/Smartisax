@@ -73,7 +73,7 @@ verify_device() {
     adb -s "$SERIAL" shell dumpsys window | tr -d '\r' > "${WORK_DIR}/window.txt"
     grep -E '^[[:space:]]*mCurrentFocus=' "${WORK_DIR}/window.txt" > "${WORK_DIR}/window-current-focus.txt" \
       || die "window current-focus evidence missing"
-    grep -Eq '^[[:space:]]*mCurrentFocus=.*com\.smartisax\.browser/\.ShellActivity' "${WORK_DIR}/window-current-focus.txt" \
+    grep -Eq '^[[:space:]]*mCurrentFocus=.*com\.smartisax\.browser/(\.ShellActivity|com\.smartisax\.browser\.ShellActivity)([[:space:]}]|$)' "${WORK_DIR}/window-current-focus.txt" \
       || die "Smartisax ShellActivity is not the current foreground"
     grep -E 'isKeyguardShowing' "${WORK_DIR}/window.txt" > "${WORK_DIR}/keyguard.txt" \
       || die "keyguard evidence missing"

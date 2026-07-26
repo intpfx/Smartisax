@@ -181,7 +181,7 @@ class NativeDockFlashGateTest(unittest.TestCase):
                 "  *'getprop ro.boot.slot_suffix'*) echo _b ;;\n"
                 "  *'getprop init.svc.bootanim'*) echo stopped ;;\n"
                 "  *'cmd package resolve-activity'*) echo com.smartisax.browser/.ShellActivity ;;\n"
-                "  *'dumpsys window'*) printf 'mCurrentFocus=Window{ com.smartisax.browser/.ShellActivity}\\nisKeyguardShowing=false\\n' ;;\n"
+                "  *'dumpsys window'*) printf 'mCurrentFocus=Window{31bfcf7 u0 com.smartisax.browser/com.smartisax.browser.ShellActivity}\\nisKeyguardShowing=false\\n' ;;\n"
                 "  *'pm path com.smartisax.browser'*) echo package:/data/app/com.smartisax.browser/base.apk ;;\n"
                 "  *'dumpsys package com.smartisax.browser'*) printf 'versionCode=70 minSdk=30\\nversionName=0.7.19\\ncodePath=/data/app/com.smartisax.browser\\nresourcePath=/system/priv-app/SmartisaxShell\\n' ;;\n"
                 "  *) exit 0 ;;\n"
