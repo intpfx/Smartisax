@@ -47374,3 +47374,22 @@ has no `PASS_READ_ONLY_V0KG2_NATIVE_DOCK_PHASE1` and must not be called
 accepted. Clearing this exact `com.smartisax.browser` data-partition shadow
 and rerunning the read-only verifier requires separate user authorization;
 rollback to the retained v0.4 image is also separately confirmation-gated.
+
+The user then authorized removal of the named update shadow. Both ordinary
+PackageManager update-removal forms failed without changing package state:
+
+```text
+pm uninstall -k com.smartisax.browser
+pm uninstall -k --user 0 com.smartisax.browser
+cmd package uninstall-system-updates com.smartisax.browser
+```
+
+The first two returned `DELETE_FAILED_INTERNAL_ERROR`; the dedicated system
+update command reported `Couldn't uninstall package: com.smartisax.browser`.
+`pm path` remains the same `/data/app/.../base.apk` update. Boot logs explain
+the selection boundary: the system copy at versionCode 70 is ignored because
+the data update at the same version is considered better. Direct file deletion
+is not a PackageManager-safe recovery and was not attempted. The minimal next
+repair is an offline Native Dock system APK/ROM candidate with a versionCode
+strictly greater than 70, followed by the normal offline gates and a new exact
+flash confirmation.
