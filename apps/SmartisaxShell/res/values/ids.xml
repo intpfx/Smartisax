@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <item name="native_dock_search_header" type="id" />
+    <item name="native_dock_drag_bar" type="id" />
+    <item name="native_dock_search_icon" type="id" />
+    <item name="native_dock_search_label" type="id" />
     <item name="native_dock_content_list" type="id" />
+    <item name="native_dock_toggle_symbol" type="id" />
     <item name="native_dock_action_collapse" type="id" />
     <item name="native_dock_action_half_expand" type="id" />
     <item name="native_dock_action_expand" type="id" />

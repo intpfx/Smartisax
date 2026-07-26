@@ -3,7 +3,10 @@ package com.smartisax.browser.ui.shell
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.text.InputType
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -45,6 +48,78 @@ internal data class NativeQuickControlItem(
     val error: String,
     val actionSucceeded: Boolean?,
 )
+
+internal data class NativeQuickTileStyle(
+    val surface: Int,
+    val stroke: Int,
+    val symbolSurface: Int,
+    val symbolText: Int,
+)
+
+internal fun nativeQuickTileStyle(
+    enabled: Boolean,
+    momentary: Boolean,
+    available: Boolean,
+    palette: NativeDockPalette,
+): NativeQuickTileStyle = when {
+    !available -> NativeQuickTileStyle(
+        surface = palette.cardSurface,
+        stroke = palette.line,
+        symbolSurface = palette.iconSurface,
+        symbolText = palette.secondaryText,
+    )
+    momentary -> NativeQuickTileStyle(
+        surface = palette.cardSurface,
+        stroke = palette.line,
+        symbolSurface = palette.momentarySoft,
+        symbolText = palette.momentary,
+    )
+    enabled -> NativeQuickTileStyle(
+        surface = palette.accentSoft,
+        stroke = palette.accent,
+        symbolSurface = palette.accent,
+        symbolText = Color.WHITE,
+    )
+    else -> NativeQuickTileStyle(
+        surface = palette.cardSurface,
+        stroke = palette.line,
+        symbolSurface = palette.iconSurface,
+        symbolText = palette.secondaryText,
+    )
+}
+
+internal fun nativeQuickControlSymbol(key: String): String = when (key) {
+    "wifi" -> "Wi"
+    "mobileData" -> "4G"
+    "bluetooth" -> "BT"
+    "location" -> "GPS"
+    "autoBrightness" -> "A"
+    "keepScreenOn" -> "ON"
+    "protectEyes" -> "NS"
+    "readingMode" -> "RD"
+    "hotspot" -> "AP"
+    "wirelessTnt" -> "TNT"
+    "autoRotate" -> "RT"
+    "dnd" -> "DND"
+    "powerSave" -> "PS"
+    "vibrate" -> "VB"
+    "mute" -> "MT"
+    "flashlight" -> "FL"
+    "airplane" -> "AIR"
+    "recordScreen" -> "REC"
+    "screenshot" -> "CAP"
+    "lockScreen" -> "LCK"
+    else -> "•"
+}
+
+private fun applyNativeDockCard(view: View, palette: NativeDockPalette) {
+    val density = view.resources.displayMetrics.density
+    view.background = GradientDrawable().apply {
+        setColor(palette.cardSurface)
+        cornerRadius = 12f * density
+        setStroke((density).toInt().coerceAtLeast(1), palette.line)
+    }
+}
 
 internal data class NativeQuickControlsPresentation(
     val brightness: BrightnessState?,
@@ -399,6 +474,7 @@ internal class NativeQuickControlsAdapter(
             refreshFailed: Boolean,
             palette: NativeDockPalette,
         ) {
+            applyNativeDockCard(root, palette)
             bound = false
             slider.min = brightness.min
             slider.max = brightness.max
@@ -452,25 +528,57 @@ internal class NativeQuickControlsAdapter(
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_HORIZONTAL
         minimumHeight = dp(viewContext, TOGGLE_MIN_HEIGHT_DP)
-        setPadding(dp(viewContext, 4), dp(viewContext, 4), dp(viewContext, 4), dp(viewContext, 4))
+        setPadding(dp(viewContext, 6), dp(viewContext, 8), dp(viewContext, 6), dp(viewContext, 7))
     }) {
         private val root = itemView as LinearLayout
+        private val symbol = TextView(viewContext).apply {
+            id = R.id.native_dock_toggle_symbol
+            gravity = Gravity.CENTER
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
+            setTypeface(typeface, Typeface.BOLD)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
         private val toggle = SwitchCompat(viewContext).apply {
             isAllCaps = false
             minimumHeight = dp(viewContext, CONTROL_TARGET_MIN_HEIGHT_DP)
+            gravity = Gravity.CENTER
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            setTypeface(typeface, Typeface.BOLD)
+            showText = false
+            switchMinWidth = 0
+            thumbDrawable = null
+            trackDrawable = null
         }
         private val momentary = Button(viewContext).apply {
             isAllCaps = false
             minimumHeight = dp(viewContext, CONTROL_TARGET_MIN_HEIGHT_DP)
+            gravity = Gravity.CENTER
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            setTypeface(typeface, Typeface.BOLD)
+            backgroundTintList = ColorStateList.valueOf(Color.TRANSPARENT)
+            stateListAnimator = null
         }
         private val state = TextView(viewContext).apply {
             gravity = Gravity.CENTER_HORIZONTAL
             setTextColor(Color.LTGRAY)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f)
+            maxLines = 2
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
-        private val action = TextView(viewContext).apply { setTextColor(Color.LTGRAY) }
+        private val action = TextView(viewContext).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f)
+            setTextColor(Color.LTGRAY)
+        }
 
         init {
+            root.addView(
+                symbol,
+                LinearLayout.LayoutParams(
+                    dp(viewContext, TOGGLE_SYMBOL_SIZE_DP),
+                    dp(viewContext, TOGGLE_SYMBOL_SIZE_DP),
+                ),
+            )
             root.addView(toggle, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             root.addView(momentary, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             root.addView(state, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
@@ -488,6 +596,24 @@ internal class NativeQuickControlsAdapter(
             momentary.setTextColor(palette.primaryText)
             state.setTextColor(palette.secondaryText)
             action.setTextColor(palette.secondaryText)
+            val style = nativeQuickTileStyle(
+                enabled = item.enabled,
+                momentary = item.momentary,
+                available = item.available,
+                palette = palette,
+            )
+            root.background = GradientDrawable().apply {
+                setColor(style.surface)
+                cornerRadius = dp(viewContext, TOGGLE_RADIUS_DP).toFloat()
+                setStroke(dp(viewContext, 1), style.stroke)
+            }
+            root.alpha = if (item.available) 1f else UNAVAILABLE_ALPHA
+            symbol.text = nativeQuickControlSymbol(item.key)
+            symbol.setTextColor(style.symbolText)
+            symbol.background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(style.symbolSurface)
+            }
             if (control is SwitchCompat) {
                 control.isChecked = item.enabled
             }
@@ -565,6 +691,7 @@ internal class NativeQuickControlsAdapter(
         }
 
         fun bind(item: NativeWirelessAdbPresentation, palette: NativeDockPalette) {
+            applyNativeDockCard(root, palette)
             val source = item.state
             val stateText = stateText(source, item.busy)
             val endpoint = source?.takeIf { it.active }?.let { "${it.ip}:${it.port}" }
@@ -676,6 +803,7 @@ internal class NativeQuickControlsAdapter(
         }
 
         fun bind(item: NativePortalPresentation, palette: NativeDockPalette) {
+            applyNativeDockCard(root, palette)
             val source = item.state
             val stateText = stateText(source, item.busy)
             val endpoint = source?.takeIf { it.running }?.url?.takeIf(String::isNotEmpty)
@@ -828,6 +956,7 @@ internal class NativeQuickControlsAdapter(
         }
 
         fun bind(item: NativeAgentPresentation, palette: NativeDockPalette) {
+            applyNativeDockCard(root, palette)
             val source = item.state
             val busy = item.busy != null
             val sourceConfig = source?.config
@@ -1042,6 +1171,7 @@ internal class NativeQuickControlsAdapter(
         }
 
         fun bind(item: NativeLanguagePresentation, palette: NativeDockPalette) {
+            applyNativeDockCard(root, palette)
             val source = item.state
             val stateText = stateText(source, item.busy)
             val stateDescription = listOfNotNull(
@@ -1132,6 +1262,7 @@ internal class NativeQuickControlsAdapter(
         }
 
         fun bind(item: NativeThemePresentation, palette: NativeDockPalette) {
+            applyNativeDockCard(root, palette)
             val source = item.state
             val stateText = stateText(source, item.busy)
             val stateDescription = listOfNotNull(
@@ -1207,7 +1338,10 @@ internal class NativeQuickControlsAdapter(
         const val SKELETON_MIN_HEIGHT_DP = 160
         const val BRIGHTNESS_MIN_HEIGHT_DP = 48
         const val CONTROL_TARGET_MIN_HEIGHT_DP = 48
-        const val TOGGLE_MIN_HEIGHT_DP = 72
+        const val TOGGLE_MIN_HEIGHT_DP = 112
+        const val TOGGLE_SYMBOL_SIZE_DP = 32
+        const val TOGGLE_RADIUS_DP = 8
+        const val UNAVAILABLE_ALPHA = 0.55f
         const val HORIZONTAL_PADDING_DP = 20
 
         fun dp(context: Context, value: Int): Int =

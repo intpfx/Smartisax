@@ -2,16 +2,21 @@ package com.smartisax.browser.ui.shell
 
 import android.content.Context
 import android.graphics.Color
+import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
+import android.graphics.Typeface
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
+import androidx.recyclerview.widget.DefaultItemAnimator
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.bottomsheet.BottomSheetBehavior
@@ -20,6 +25,13 @@ import com.smartisax.browser.controls.ThemeHeadingContract
 
 internal data class NativeDockPalette(
     val surface: Int,
+    val cardSurface: Int,
+    val line: Int,
+    val accent: Int,
+    val accentSoft: Int,
+    val iconSurface: Int,
+    val momentary: Int,
+    val momentarySoft: Int,
     val primaryText: Int,
     val secondaryText: Int,
 )
@@ -27,13 +39,27 @@ internal data class NativeDockPalette(
 internal fun nativeDockPalette(mode: String?): NativeDockPalette = when (mode) {
     ThemeHeadingContract.LIGHT -> NativeDockPalette(
         surface = Color.rgb(247, 248, 250),
+        cardSurface = Color.WHITE,
+        line = Color.rgb(218, 221, 224),
+        accent = Color.rgb(47, 125, 225),
+        accentSoft = Color.rgb(220, 233, 248),
+        iconSurface = Color.rgb(232, 235, 237),
+        momentary = Color.rgb(45, 143, 99),
+        momentarySoft = Color.rgb(222, 239, 232),
         primaryText = Color.rgb(28, 29, 32),
         secondaryText = Color.rgb(89, 91, 96),
     )
     else -> NativeDockPalette(
-        surface = Color.rgb(16, 17, 20),
+        surface = Color.rgb(17, 24, 22),
+        cardSurface = Color.rgb(29, 36, 34),
+        line = Color.rgb(61, 70, 67),
+        accent = Color.rgb(84, 157, 244),
+        accentSoft = Color.rgb(35, 67, 103),
+        iconSurface = Color.rgb(48, 56, 53),
+        momentary = Color.rgb(79, 184, 134),
+        momentarySoft = Color.rgb(31, 74, 57),
         primaryText = Color.WHITE,
-        secondaryText = Color.LTGRAY,
+        secondaryText = Color.rgb(180, 188, 185),
     )
 }
 
@@ -53,20 +79,62 @@ internal class NativeDockView(context: Context) : LinearLayout(context) {
     constructor(context: Context, onIntent: (DockIntent) -> Unit) : this(context) {
         this.onIntent = onIntent
     }
-    private val dragHandle = TextView(context).apply {
+    private val dragHandle = FrameLayout(context).apply {
         contentDescription = context.getString(R.string.native_dock_handle)
-        gravity = Gravity.CENTER
         minimumHeight = dp(HANDLE_MIN_HEIGHT_DP)
-        text = context.getString(R.string.native_dock_handle)
-        setTextColor(palette.primaryText)
+        addView(
+            View(context).apply {
+                id = R.id.native_dock_drag_bar
+                background = roundedBackground(
+                    color = Color.argb(72, 36, 42, 47),
+                    radiusDp = DRAG_BAR_RADIUS_DP,
+                )
+            },
+            FrameLayout.LayoutParams(
+                dp(DRAG_BAR_WIDTH_DP),
+                dp(DRAG_BAR_HEIGHT_DP),
+                Gravity.CENTER,
+            ),
+        )
     }
-    private val searchHeader = TextView(context).apply {
-        id = R.id.native_dock_search_header
+    private val searchIcon = TextView(context).apply {
+        id = R.id.native_dock_search_icon
+        gravity = Gravity.CENTER
+        text = "✦"
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f)
+        setTypeface(typeface, Typeface.BOLD)
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+    private val searchLabel = TextView(context).apply {
+        id = R.id.native_dock_search_label
         gravity = Gravity.CENTER_VERTICAL
-        minimumHeight = dp(SEARCH_HEADER_MIN_HEIGHT_DP)
         text = context.getString(R.string.native_dock_preview)
-        setPadding(dp(HORIZONTAL_PADDING_DP), 0, dp(HORIZONTAL_PADDING_DP), 0)
-        setTextColor(palette.primaryText)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+        setTypeface(typeface, Typeface.BOLD)
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+    private val searchHeader = FrameLayout(context).apply {
+        id = R.id.native_dock_search_header
+        minimumHeight = dp(SEARCH_HEADER_MIN_HEIGHT_DP)
+        contentDescription = context.getString(R.string.native_dock_preview)
+        addView(
+            searchIcon,
+            FrameLayout.LayoutParams(
+                dp(SEARCH_ICON_SIZE_DP),
+                dp(SEARCH_HEADER_MIN_HEIGHT_DP),
+                Gravity.START,
+            ),
+        )
+        addView(
+            searchLabel,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(SEARCH_HEADER_MIN_HEIGHT_DP),
+            ).apply {
+                marginStart = dp(SEARCH_ICON_SIZE_DP)
+                marginEnd = dp(SEARCH_HORIZONTAL_INSET_DP)
+            },
+        )
     }
     private val quickControlsAdapter = NativeQuickControlsAdapter { intent -> onIntent?.invoke(intent) }
     private val contentList = RecyclerView(context).apply {
@@ -78,6 +146,21 @@ internal class NativeDockView(context: Context) : LinearLayout(context) {
             }
         }
         adapter = quickControlsAdapter
+        clipToPadding = false
+        setPadding(
+            dp(CONTENT_HORIZONTAL_PADDING_DP),
+            dp(CONTENT_TOP_PADDING_DP),
+            dp(CONTENT_HORIZONTAL_PADDING_DP),
+            dp(CONTENT_BOTTOM_PADDING_DP),
+        )
+        addItemDecoration(NativeDockSpacingDecoration(dp(GRID_GAP_DP)))
+        itemAnimator = DefaultItemAnimator().apply {
+            addDuration = CONTENT_MOTION_DURATION_MS
+            changeDuration = CONTENT_MOTION_DURATION_MS
+            moveDuration = CONTENT_MOTION_DURATION_MS
+            removeDuration = CONTENT_MOTION_DURATION_MS
+        }
+        overScrollMode = View.OVER_SCROLL_NEVER
     }
 
     init {
@@ -95,7 +178,11 @@ internal class NativeDockView(context: Context) : LinearLayout(context) {
             LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 dp(SEARCH_HEADER_MIN_HEIGHT_DP),
-            ),
+            ).apply {
+                marginStart = dp(SEARCH_HORIZONTAL_MARGIN_DP)
+                marginEnd = dp(SEARCH_HORIZONTAL_MARGIN_DP)
+                bottomMargin = dp(SEARCH_BOTTOM_MARGIN_DP)
+            },
         )
         addView(
             contentList,
@@ -129,6 +216,7 @@ internal class NativeDockView(context: Context) : LinearLayout(context) {
             state = renderedUiState.sheetState.toMaterialState()
         }
         attachedBehavior = behavior
+        updateSheetChrome(behavior.state)
         searchHeader.setOnClickListener {
             requestSheetEvent(
                 NativeDockSheetEvent.SEARCH_HEADER_REQUESTED,
@@ -258,6 +346,7 @@ internal class NativeDockView(context: Context) : LinearLayout(context) {
             object : BottomSheetBehavior.BottomSheetCallback() {
                 override fun onStateChanged(bottomSheet: View, newState: Int) {
                     val state = nativeDockStableState(newState) ?: return
+                    updateSheetChrome(newState)
                     updateDragHandleStateDescription(newState)
                     if (state != renderedUiState.sheetState) {
                         onIntent?.invoke(DockIntent.SheetStateChanged(state))
@@ -299,16 +388,58 @@ internal class NativeDockView(context: Context) : LinearLayout(context) {
 
     private fun applyPalette(nextPalette: NativeDockPalette) {
         palette = nextPalette
-        dragHandle.setTextColor(nextPalette.primaryText)
-        searchHeader.setTextColor(nextPalette.primaryText)
-        background = GradientDrawable().apply {
-            setColor(nextPalette.surface)
-            cornerRadii = floatArrayOf(
-                dp(CORNER_RADIUS_DP).toFloat(), dp(CORNER_RADIUS_DP).toFloat(),
-                dp(CORNER_RADIUS_DP).toFloat(), dp(CORNER_RADIUS_DP).toFloat(),
-                0f, 0f, 0f, 0f,
-            )
+        searchIcon.setTextColor(nextPalette.secondaryText)
+        searchLabel.setTextColor(nextPalette.secondaryText)
+        searchHeader.background = roundedBackground(
+            color = nextPalette.cardSurface,
+            radiusDp = SEARCH_RADIUS_DP,
+            strokeColor = nextPalette.line,
+        )
+        updateSheetChrome(attachedBehavior?.state ?: renderedUiState.sheetState.toMaterialState())
+    }
+
+    private fun updateSheetChrome(materialState: Int) {
+        val expanded = materialState == BottomSheetBehavior.STATE_EXPANDED
+        background = roundedTopBackground(
+            color = palette.surface,
+            radiusDp = if (expanded) 0 else CORNER_RADIUS_DP,
+            strokeColor = if (expanded) Color.TRANSPARENT else palette.line,
+        )
+        elevation = dp(if (expanded) 0 else ELEVATION_DP).toFloat()
+        (layoutParams as? CoordinatorLayout.LayoutParams)?.let { params ->
+            val margin = dp(if (expanded) 0 else FLOATING_MARGIN_DP)
+            if (
+                params.leftMargin != margin ||
+                params.rightMargin != margin ||
+                params.bottomMargin != margin
+            ) {
+                params.leftMargin = margin
+                params.rightMargin = margin
+                params.bottomMargin = margin
+                layoutParams = params
+            }
         }
+    }
+
+    private fun roundedBackground(
+        color: Int,
+        radiusDp: Int,
+        strokeColor: Int? = null,
+    ): GradientDrawable = GradientDrawable().apply {
+        setColor(color)
+        cornerRadius = dp(radiusDp).toFloat()
+        strokeColor?.let { setStroke(dp(1), it) }
+    }
+
+    private fun roundedTopBackground(
+        color: Int,
+        radiusDp: Int,
+        strokeColor: Int,
+    ): GradientDrawable = GradientDrawable().apply {
+        setColor(color)
+        val radius = dp(radiusDp).toFloat()
+        cornerRadii = floatArrayOf(radius, radius, radius, radius, 0f, 0f, 0f, 0f)
+        if (strokeColor != Color.TRANSPARENT) setStroke(dp(1), strokeColor)
     }
 
     private fun dp(value: Int): Int =
@@ -327,11 +458,38 @@ internal class NativeDockView(context: Context) : LinearLayout(context) {
         const val COLLAPSED_HEIGHT_DP = 104
         const val HANDLE_MIN_HEIGHT_DP = 48
         const val SEARCH_HEADER_MIN_HEIGHT_DP = 56
-        const val CORNER_RADIUS_DP = 24
-        const val ELEVATION_DP = 8
-        const val HORIZONTAL_PADDING_DP = 20
+        const val CORNER_RADIUS_DP = 22
+        const val ELEVATION_DP = 16
+        const val DRAG_BAR_WIDTH_DP = 42
+        const val DRAG_BAR_HEIGHT_DP = 5
+        const val DRAG_BAR_RADIUS_DP = 3
+        const val SEARCH_RADIUS_DP = 28
+        const val SEARCH_ICON_SIZE_DP = 48
+        const val SEARCH_HORIZONTAL_INSET_DP = 14
+        const val SEARCH_HORIZONTAL_MARGIN_DP = 12
+        const val SEARCH_BOTTOM_MARGIN_DP = 10
+        const val CONTENT_HORIZONTAL_PADDING_DP = 12
+        const val CONTENT_TOP_PADDING_DP = 2
+        const val CONTENT_BOTTOM_PADDING_DP = 24
+        const val GRID_GAP_DP = 7
+        const val FLOATING_MARGIN_DP = 10
         const val HALF_EXPANDED_RATIO = 0.68f
         const val MIN_GRID_COLUMNS = 3
+        const val CONTENT_MOTION_DURATION_MS = 160L
+    }
+}
+
+private class NativeDockSpacingDecoration(
+    private val spacing: Int,
+) : RecyclerView.ItemDecoration() {
+    override fun getItemOffsets(
+        outRect: Rect,
+        view: View,
+        parent: RecyclerView,
+        state: RecyclerView.State,
+    ) {
+        val half = spacing / 2
+        outRect.set(half, half, spacing - half, spacing - half)
     }
 }
 

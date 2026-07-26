@@ -1,11 +1,13 @@
 package com.smartisax.browser.ui.shell
 
 import android.content.Context
+import android.graphics.Color
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.TextView
 import androidx.appcompat.widget.SwitchCompat
 import androidx.core.view.ViewCompat
 import androidx.test.core.app.ApplicationProvider
@@ -115,6 +117,38 @@ class NativeQuickControlsAdapterTest {
             ),
             intents,
         )
+    }
+
+    @Test
+    fun quickControlTilesRestoreTheWebDockSymbolHierarchyAndSelectedSurface() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val adapter = NativeQuickControlsAdapter { }
+        adapter.render(
+            quickControls = QuickControlsState(
+                brightness = BrightnessState(level = 40, automatic = false),
+                toggles = listOf(toggle("wifi", enabled = true)),
+            ),
+            busyKeys = emptySet(),
+            error = "",
+            theme = ThemeState(ok = true, mode = "light", nightMode = 1),
+        )
+
+        val wifi = adapter.bindAt(FrameLayout(context), 1)
+        val symbol = wifi.itemView.findViewById<TextView>(R.id.native_dock_toggle_symbol)
+        val density = context.resources.displayMetrics.density
+        val style = nativeQuickTileStyle(
+            enabled = true,
+            momentary = false,
+            available = true,
+            palette = nativeDockPalette("light"),
+        )
+
+        assertEquals("Wi", symbol.text)
+        assertEquals(32f, symbol.layoutParams.width / density, 0.01f)
+        assertEquals(Color.rgb(47, 125, 225), symbol.backgroundColor())
+        assertEquals(Color.rgb(255, 255, 255), symbol.currentTextColor)
+        assertEquals(Color.rgb(47, 125, 225), style.stroke)
+        assertEquals(Color.rgb(220, 233, 248), style.surface)
     }
 
     @Test
@@ -613,6 +647,9 @@ class NativeQuickControlsAdapterTest {
         this is ViewGroup -> (0 until childCount).any { getChildAt(it).hasTextFragment(expected) }
         else -> false
     }
+
+    private fun View.backgroundColor(): Int =
+        requireNotNull((background as android.graphics.drawable.GradientDrawable).color).defaultColor
 
     private fun toggle(
         key: String,
