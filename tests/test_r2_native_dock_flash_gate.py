@@ -14,6 +14,7 @@ SHADOW_FLASH = ROOT / "tools/r2-live-flash-v0.kg2-native-dock-phase1-shadow-repa
 SHADOW_DEVICE_VERIFY = ROOT / "tools/r2-verify-v0.kg2-native-dock-phase1-shadow-repair-device.sh"
 SHADOW_VARIANT = "v0.kg2-native-dock-phase1-shadow-repair"
 V74_VARIANT = "v0.kg2-native-dock-visual-restoration-v74"
+V74_FLASH = ROOT / "tools/r2-live-flash-v0.kg2-native-dock-visual-restoration-v74.sh"
 V74_DEVICE_VERIFY = ROOT / "tools/r2-verify-v0.kg2-native-dock-visual-restoration-v74-device.sh"
 CANONICAL_TOOL_ROOT = ROOT.parents[1]
 
@@ -286,6 +287,29 @@ class NativeDockFlashGateTest(unittest.TestCase):
         self.assertIn("super-otatrust-v0.4-debloat-exact-current.sparse.img", preflight)
         self.assertIn('EXPECTED_VERSION_CODE="74"', device)
         self.assertIn('EXPECTED_VERSION_NAME="0.7.23"', device)
+
+    def test_v74_flash_wrapper_binds_exact_confirmation_and_read_only_verifier(self):
+        help_result = subprocess.run(
+            [str(V74_FLASH), "--help"],
+            cwd=ROOT,
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+
+        self.assertEqual(help_result.returncode, 0, help_result.stdout + help_result.stderr)
+        self.assertIn(V74_VARIANT, help_result.stdout)
+        self.assertIn(f'--confirm "确认刷入 {V74_VARIANT} B 槽"', help_result.stdout)
+
+        wrapper = V74_FLASH.read_text(encoding="utf-8")
+        self.assertIn(
+            'RESULT_NAME="PASS_FLASH_V0KG2_NATIVE_DOCK_VISUAL_RESTORATION_V74"',
+            wrapper,
+        )
+        self.assertIn(
+            'r2-verify-v0.kg2-native-dock-visual-restoration-v74-device.sh',
+            wrapper,
+        )
 
     def test_preflight_refuses_an_invalid_candidate_digest_before_device_checks(self):
         with tempfile.TemporaryDirectory() as temporary:
