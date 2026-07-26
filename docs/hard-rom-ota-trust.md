@@ -47287,7 +47287,37 @@ Status and next gate:
     fails closed unless the device is booted on `_b`, rooted/SELinux Enforcing,
     has Smartisax ShellActivity both as HOME and foreground, is not showing
     Keyguard, and has the exact system-path APK/v3 signer/four-ABI identity.
-    The only remaining gate before requesting an exact B-slot flash phrase is
-    the connected read-only preflight above. A separate exact user confirmation
-    is still required before any B-slot flash, `misc` erase, reboot, or live
-    verification.
+    A separate exact user confirmation is still required before any B-slot
+    flash, `misc` erase, reboot, or live verification.
+
+### 2026-07-26: v0.kg2 Native Dock Phase 1 Connected Read-Only Preflight PASS
+
+The user separately authorized the following read-only connection probe; it
+does not flash, reboot, erase `misc`, write `/data`, or alter device state:
+
+```bash
+TOOL_ROOT=${HOME}/Documents/Smartisax \
+tools/r2-live-flash-preflight.sh v0.kg2-native-dock-phase1
+```
+
+It passed every preflight gate:
+
+  - Candidate sparse SHA-256 matched
+    `a11ceca7664860f5261fced38738d438862dc4ca50fe1116862bc361a7c80ce6`.
+  - Retained v0.4 rollback sparse SHA-256 matched
+    `313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5`.
+  - The expected Native Dock verifier and final offline PASS report were
+    present; the selected report contains the Native Dock APK, frozen kg2
+    payload, and raw-layout markers.
+  - The online `REDACTED_DEVICE_SERIAL` device reported `sys.boot_completed=1`, slot `_b`,
+    boot animation `stopped`, verified boot `orange`, and the expected
+    Smartisan OS 8.5.3 fingerprint. The read-only root probe returned uid 0
+    and SELinux `Enforcing`.
+
+No fastboot write, flash, reboot, erase, APK install, or post-flash verifier
+was invoked. The candidate is now device-preflighted but not flashed. The
+next mutation remains independently gated by this exact phrase only:
+
+```text
+确认刷入 v0.kg2-native-dock-phase1 B 槽
+```
