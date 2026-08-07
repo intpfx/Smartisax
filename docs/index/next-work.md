@@ -60,6 +60,76 @@ authorized. Keep accepted Stage 2 and v0.4 images local as rollback targets;
 the next isolation gate must name all four exact HEIC paths and remain separate
 from `确认临时恢复 IMG_1107.MOV 进行媒体解析测试`.
 
+## Sidebar Kotlin Rewrite Gate
+
+`v0.sidebar-kotlin-rewrite.2` was the previous physical B-slot image. It keeps
+the `.1` observer-driven accessibility repair and adds pure app-strip reorder,
+stock weight normalization, batched order persistence, the stock 20-app
+selection limit, and enter/exit/opposite-side re-entry characterization. The
+37 JVM tests, release/R8, carrier-only-`classes.dex`, AVB/FEC/ext4, nine sparse
+extents, and rollback packet pass. Sparse SHA-256 is
+`5be1000ed07277c7ab107efde706e17347b267f1093ddf6a7915f10a2df6b523`.
+
+After the exact confirmation, connected preflight passed, fastboot proved
+`b/yes/no`, all 9/9 chunks wrote in 234.780 seconds, `misc` erased, boot reached
+`1|_b|stopped|orange`, and `PASS_READ_ONLY_SIDEBAR_KOTLIN_REWRITE_2` proved the
+exact APK, signing version 3, UID 1000, PID 3326, system_server binding, four
+providers/windows, Launcher focus, and Keyguard hidden. A 10-second read-only
+health window kept PID 3326 stable with zero target crash/ANR or ABI markers.
+The optional app-to-framework registration still exhausts after 20 attempts
+because the live ServiceManager has no global `sidebar` service to shell or
+root; the real bound framework-to-app path remains healthy.
+
+The manual minimum gate is complete. The user dragged an app and
+confirmed the order after reopen. Read-only DB evidence proves the order changed
+from `APatch > FileManager > Security > Music` to
+`APatch > Music > Security > FileManager`; all 14 active weights are unique and
+contiguous 13..0. The log proves type-2 entry, exit, then type-2 re-entry, and
+the final top/side windows are visible with no target crash/ABI marker. Record
+reorder/persistence plus right re-entry PASS. Framework tracing then separated
+the fixed-right squeeze/smart-key route (`enterRightSidebar(104/105)`) from the
+actual left-corner diagonal gesture (`enterLeftSidebar(100)`). Replaying the
+latter from hidden state produced a real type-1 request. Magnification scale is
+`0.7472`, offset is `(273.024,591.552)`, the full crop is `1080x2340`, and the
+content window is `807x1748 BOTTOM RIGHT`, leaving 273 px on the left. Record
+type-1 propagation and left geometry PASS; `.2` needs no patch or reflash for
+this gate.
+
+`.4` was the previous physical B-slot image. Its black top root, retained 5 px
+padding, and 267x579 px/6 px task geometry passed flash, boot, package/window,
+and process-health gates, but the user's interaction review still rejects the
+surface: task-cell spacing is visibly dark, app icons appear almost adjacent,
+and pin/recent/dictionary do not work.
+
+`v0.sidebar-kotlin-rewrite.5` is now the current physical B-slot repair. Source tracing
+keeps the real 6 px structural cell spacing and instead paints its underlay with
+retained `task_view_bg`; restores the stock 45 dp slot, 41 dp icon frame, and
+about-32 dp icon-content ratio through pure `AppStripVisualPolicy`; and restores
+PIN, recent-photo, and dictionary transitions through pure `TopToolPolicy` and
+`DictionaryResultPolicy` plus thin OEM Provider/WindowManager adapters. The
+reducer, accessibility compatibility, bounded registration, app-order
+persistence, 20-app policy, and gesture type path remain unchanged.
+
+Fifteen test classes/47 JVM tests, release/R8, classes.dex-only carrier, image
+build, independent AVB/FEC/ext4 and nine-extent verification, and local-only
+preflight pass. APK/system_b/sparse hashes are
+`54399ae9e132f16a1e3b380be78009d9e4d924073eab4d53429f3a0b30d69657`,
+`e1cc0458ef7bc7be65bdd21d95d258d88f090f985615646fffb58062e9b1e21d`,
+and `ddd55d57bc91c656d4ca0ca46560aab30181e588cf2d485273e96e276731c129`.
+The exact-confirmed `.5` connected preflight, `b/yes/no` fastboot guard, 9/9
+sparse writes, `misc` erase, reboot, and `1|_b|stopped|orange` boot pass. The
+first verifier caught a boot-time window-creation race at roughly two seconds;
+the delayed rerun saw all four windows and passed exact APK, PackageManager,
+UID, process, system_server binding, Provider, Launcher, and Keyguard gates.
+The 10-second health gate kept PID 3277 stable with zero target crash/ANR or
+ABI errors. The next gate is user left/right screenshot comparison plus
+independent PIN, recent-photo, and dictionary interaction checks. Only after
+those pass should work return to the 20-app rejection limit, app launch,
+content/media/clipboard, task slots, and reboot persistence. Keep the optional
+registration cleanup independent.
+Do not disable Smartisax Accessibility as a workaround. The accepted kg2
+rollback remains separately confirmation-gated.
+
 ## Agent Core Direction
 
 Smartisax should grow from the live Portal line into a device-agent runtime.

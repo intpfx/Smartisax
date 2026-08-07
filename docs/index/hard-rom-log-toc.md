@@ -428,3 +428,21 @@ Generated navigation for `docs/hard-rom-ota-trust.md`. The evidence log remains 
     - L47500: 2026-07-26: v0.kg2 Native Dock Visual Restoration Offline and Preflight PASS
     - L47591: 2026-07-26: Native Dock v73 Audit and v74 Production Visual Candidate PASS
     - L47688: 2026-07-26: Native Dock v74 B-slot Flash PASS, HOME Acceptance Blocked
+    - L47763: 2026-08-03: Sidebar / One Step Kotlin Rewrite Candidate Offline PASS
+    - L47901: 2026-08-03: Sidebar Kotlin Rewrite B-slot Flash and Read-only PASS
+    - L48075: 2026-08-03: Sidebar Kotlin Rewrite Manual Entry Diagnostic FAIL
+    - L48155: 2026-08-03: Sidebar Kotlin Rewrite .1 Minimum Compatibility Offline PASS
+    - L48251: 2026-08-03: Sidebar Kotlin Rewrite .1 B-slot Flash and Read-only PASS, Registration Health Scoped FAIL
+    - L48355: 2026-08-03: Sidebar Kotlin Rewrite .1 Manual Entry Hit Keyguard Gate
+    - L48403: 2026-08-03: Sidebar Kotlin Rewrite .1 Unlocked Manual Entry PASS
+    - L48459: 2026-08-03: Sidebar Kotlin Rewrite .2 Second-half App-strip Candidate Offline PASS
+    - L48575: 2026-08-03: Sidebar Kotlin Rewrite .2 B-slot Flash and Read-only PASS
+    - L48667: 2026-08-03: Sidebar Kotlin Rewrite .2 Manual Reorder/Persistence and Right Re-entry PASS, Left-mode Not Proven
+    - L48733: 2026-08-03: Sidebar Kotlin Rewrite .2 Framework Type-1 and Left Geometry PASS
+    - L48800: 2026-08-03: Sidebar Kotlin Rewrite .3 Visual-Restoration APK Ready; Image Build Blocked by Free-Space Gate
+    - L48850: 2026-08-03: Confirmed Sidebar .0/.1 Cleanup, .3 Image Build and Offline Gates PASS
+    - L48919: 2026-08-03: Sidebar Kotlin Rewrite .3 B-slot Flash/Read-only PASS, 1:1 Visual Scoped FAIL
+    - L48986: 2026-08-03: Sidebar Kotlin Rewrite .4 Minimal Pixel Contract Offline PASS
+    - L49067: 2026-08-03: Sidebar Kotlin Rewrite .4 B-slot Flash, Read-only, and Health PASS
+    - L49135: 2026-08-03: Sidebar Kotlin Rewrite .5 Visual-Gap and Three-Tool Repair Offline PASS
+    - L49202: 2026-08-03: Sidebar Kotlin Rewrite .5 B-slot Flash, Delayed Read-only, and Health PASS

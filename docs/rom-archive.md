@@ -386,3 +386,26 @@ kept:
 free-space result:
   about 18 GiB -> about 48 GiB available on /System/Volumes/Data
 ```
+
+On 2026-08-03, the `.5` Sidebar build needed more than the approximately
+14 GiB available after removing derived `.2`/`.3` system images. APFS shared
+extents meant those derived-image removals did not materially increase free
+space. After the user's exact confirmation to delete the historical `.2`
+sparse body, the 8,713,627,856-byte file was removed and free space rose to
+about 23 GiB. Its manifest, hashes, build/live reports, and source remained;
+the `.3`, current physical `.4`, v0.4 cold rollback, and accepted kg2 rollback
+sparse images were preserved. Building `.5` then returned available space to
+about 14 GiB.
+
+```text
+removed with explicit confirmation:
+  hard-rom/build/super-otatrust-v0.sidebar-kotlin-rewrite.2.sparse.img
+kept:
+  hard-rom/build/super-otatrust-v0.sidebar-kotlin-rewrite.3.sparse.img
+  hard-rom/build/super-otatrust-v0.sidebar-kotlin-rewrite.4.sparse.img
+  hard-rom/build/super-otatrust-v0.sidebar-kotlin-rewrite.5.sparse.img
+  hard-rom/build/super-otatrust-v0.kg2-torch-observer-null-guard.sparse.img
+  hard-rom/build/super-otatrust-v0.4-debloat-exact-current.sparse.img
+free-space result:
+  about 14 GiB -> about 23 GiB after deletion -> about 14 GiB after .5 build
+```

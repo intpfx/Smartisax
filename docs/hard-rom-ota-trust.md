@@ -47759,3 +47759,1514 @@ Rollback remains available:
   `hard-rom/build/super-otatrust-v0.4-debloat-exact-current.sparse.img`,
   SHA-256
   `313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5`.
+
+### 2026-08-03: Sidebar / One Step Kotlin Rewrite Candidate Offline PASS
+
+The Sidebar feasibility study was advanced into a complete preparation-only
+implementation rather than stopping at a source report. The rewrite keeps the
+accepted kg2 package identity and OEM carrier while replacing `classes.dex`
+with Kotlin. Its architecture separates immutable events/models, pure reducers
+and policies, explicit effects, and thin Android/Smartisan OS adapters.
+
+New source modules:
+
+```text
+apps/SidebarRewrite
+apps/SidebarRewriteStubs
+```
+
+The main module contains 3,228 Kotlin lines. Ten focused JVM test classes
+contain 28 test cases for service/window/zoom state transitions, magnification
+geometry, effect ordering, app-strip/content/task selection, application
+picker grouping, and provider URI routing. The compile-only stub module models
+the current ROM Binder, WindowManagerSmt, MagnificationSpecSmt, and
+ActivityStackView contracts. The production-dex audit proves the stubs are not
+defined in the APK while the required runtime references remain.
+
+The build and test gate passed:
+
+```bash
+./gradlew \
+  :apps:SidebarRewrite:testDebugUnitTest \
+  :apps:SidebarRewrite:assembleRelease \
+  --console=plain
+```
+
+The APK carrier builder keeps the full OEM member set and changes only
+`classes.dex`. It verifies all 31 retained manifest component classes, the OEM
+runtime references, and the absence of compile-only stub definitions:
+
+```text
+apk=hard-rom/build/apk/com.smartisanos.sidebar-kotlin-rewrite-v2cert.apk
+apk_sha256=9dc5cf393e3985dd5f5c2b87e72f658229a6efac628192a5e44d9cb23e12969d
+classes_dex_sha256=0780803cdd6ff51069d44883cfbeb8a886e9ae8b3d9b312e0036ac4f070c2afb
+changed_members=classes.dex
+```
+
+The exact 4,096-byte OEM APK v2/v3 signing block is retained. Both the accepted
+patched OEM Sidebar and the Kotlin candidate fail content-integrity validation
+with the expected CHUNKED_SHA256 mismatch. Therefore this is a certificate
+carrier boundary, not a valid re-signing result. The accepted ROM has already
+exercised the same system-package boundary, but only a real boot/package scan
+can determine whether this new dex is accepted; the candidate must not be
+called live-proven.
+
+The first system-image attempt used a same-size clone. It stopped safely at
+debugfs write with `Could not allocate block in ext2 filesystem`. Although the
+public Sidebar inode has one link and the new APK is smaller, kg2 ext4 has only
+156 free blocks and `shared_blocks`; unlinking the public inode does not reclaim
+the hidden rollback/shared extents. The partial candidate, fsck output, and
+build report were retained as:
+
+```text
+hard-rom/work/v0.sidebar-kotlin-rewrite-inplace-failed/
+hard-rom/inspect/v0.sidebar-kotlin-rewrite-inplace-failed/
+```
+
+The accepted source system and sparse images remained hash-identical.
+
+The corrected builder uses the project-proven 64 MiB system_b growth route,
+regenerates FEC roots=2, and rebuilds logical-partition metadata. It extracts
+only the eight retained partitions and verifies sparse extents directly, so no
+10 GiB raw super is materialized:
+
+```text
+variant=v0.sidebar-kotlin-rewrite
+source_variant=v0.kg2-torch-observer-null-guard
+source_system_b_partition_size=3183276032
+candidate_system_b_partition_size=3250384896
+candidate_ext4_size=3199012864
+source_free_blocks=156
+final_free_blocks=14992
+system_b_sha256=92cbb921aa6880a07cacb91d8fce296a803e64ecce7f6c3f829b5b09e060d9c8
+super_sparse_sha256=7c3aa9b707bf5cbf8f9716c998052e060e5d1034350fbfa69a6b8af4e1800eef
+result=PASS_BUILD_SIDEBAR_KOTLIN_REWRITE
+```
+
+Build evidence:
+
+- `hard-rom/inspect/v0.sidebar-kotlin-rewrite/build-v0.sidebar-kotlin-rewrite-20260803-004338.txt`
+
+Independent offline verification passed artifact hashes, AVB/FEC, ext4 fsck,
+the embedded APK and inode metadata, exact OEM signing-block carrier bytes,
+all retained manifest components, OEM ABI boundaries, logical-partition
+metadata, the candidate system_b sparse slice, and byte-identical hashes for
+the other eight kg2 logical partitions:
+
+```text
+system_b_avb_fec_ext4=ok
+embedded_sidebar_carrier=ok
+manifest_components_and_oem_abi=ok
+frozen_retained_partitions=ok
+sparse_system_b_slice=ok
+raw_super_status=not_materialized_space_bounded
+result=PASS_OFFLINE_IMAGE_SIDEBAR_KOTLIN_REWRITE
+```
+
+Verification evidence:
+
+- `hard-rom/inspect/v0.sidebar-kotlin-rewrite/verify-v0.sidebar-kotlin-rewrite-offline-image-20260803-005204.txt`
+
+The local-only readiness packet then matched the candidate APK/system/sparse,
+the accepted kg2 rollback, the cold v0.4 rollback, and the latest independent
+PASS report:
+
+```text
+result=PASS_OFFLINE_PREFLIGHT_SIDEBAR_KOTLIN_REWRITE
+connected_preflight=not_run_requires_explicit_device_access_confirmation
+flash=not_authorized
+```
+
+Preflight evidence:
+
+- `hard-rom/inspect/v0.sidebar-kotlin-rewrite/preflight-v0.sidebar-kotlin-rewrite-offline-20260803-005607.txt`
+
+No USB, ADB, fastboot, install, flash, reboot, misc erase, input event, or
+`/data` mutation was performed. A prepared connected preflight is available as
+`tools/r2-live-flash-preflight.sh v0.sidebar-kotlin-rewrite`, but even its
+read-only device access remains unrun. A future flash still requires the exact
+independent confirmation:
+
+```text
+确认刷入 v0.sidebar-kotlin-rewrite B 槽
+```
+
+The post-flash read-only gate is prepared at
+`tools/r2-verify-sidebar-kotlin-rewrite-device.sh --read-only`. It must be
+followed by manual One Step enter/exit, zoom, app strip, content, drag, sticky
+activity, provider/settings persistence, and all three task-slot acceptance.
+The implementation-backed study and detailed risk matrix live in
+`docs/research/sidebar-kotlin-rewrite-feasibility.md`.
+
+### 2026-08-03: Sidebar Kotlin Rewrite B-slot Flash and Read-only PASS
+
+The user supplied the exact independent confirmation:
+
+```text
+确认刷入 v0.sidebar-kotlin-rewrite B 槽
+```
+
+The connected, read-only preflight was captured before any mutation:
+
+```bash
+tools/r2-live-flash-preflight.sh v0.sidebar-kotlin-rewrite
+```
+
+It matched the exact candidate sparse hash, cold v0.4 rollback hash, current
+offline verifier and evidence report, then observed the live device as
+`boot_completed=1`, slot `_b`, boot animation stopped, verified boot `orange`,
+root uid 0, and SELinux Enforcing:
+
+```text
+candidate_sparse_sha256=7c3aa9b707bf5cbf8f9716c998052e060e5d1034350fbfa69a6b8af4e1800eef
+rollback_v0.4_sha256=313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5
+connected_preflight=PASS
+```
+
+Evidence:
+
+- `hard-rom/inspect/v0.sidebar-kotlin-rewrite/preflight-v0.sidebar-kotlin-rewrite-connected-20260803-154217.txt`
+
+The guarded flash sequence re-hashed the candidate, rebooted the exact serial
+`REDACTED_DEVICE_SERIAL` into bootloader mode, and stopped unless all three fastboot gates
+matched:
+
+```text
+current-slot: b
+unlocked: yes
+is-userspace: no
+fastboot_gates=PASS
+```
+
+It then ran the confirmed sequence:
+
+```bash
+fastboot -s REDACTED_DEVICE_SERIAL flash super hard-rom/build/super-otatrust-v0.sidebar-kotlin-rewrite.sparse.img
+fastboot -s REDACTED_DEVICE_SERIAL erase misc
+fastboot -s REDACTED_DEVICE_SERIAL reboot
+```
+
+All 9/9 sparse chunks returned `OKAY`; `flash super` finished in 233.257
+seconds. `misc` erase and reboot also returned `OKAY`:
+
+```text
+flash_super=PASS
+erase_misc=PASS
+reboot_command=PASS
+result=PASS_FLASH_COMMANDS_SIDEBAR_KOTLIN_REWRITE
+```
+
+Flash evidence:
+
+- `hard-rom/inspect/v0.sidebar-kotlin-rewrite/flash-v0.sidebar-kotlin-rewrite-20260803-154317.txt`
+
+ADB returned on the second 10-second polling attempt. The exact accepted boot
+tuple was:
+
+```text
+sys.boot_completed=1
+ro.boot.slot_suffix=_b
+init.svc.bootanim=stopped
+ro.boot.verifiedbootstate=orange
+result=PASS_BOOT_WAIT_SIDEBAR_KOTLIN_REWRITE
+```
+
+Boot evidence:
+
+- `hard-rom/inspect/v0.sidebar-kotlin-rewrite/boot-wait-v0.sidebar-kotlin-rewrite-20260803-154756.txt`
+
+The prepared dedicated verifier then ran without input, settings writes,
+install, reboot, erase, or flash:
+
+```bash
+tools/r2-verify-sidebar-kotlin-rewrite-device.sh --read-only
+```
+
+It proved:
+
+```text
+boot_completed=1
+slot=_b
+bootanim=stopped
+verified_boot=orange
+root=uid 0
+selinux=Enforcing
+package_path=/system/priv-app/Sidebar/Sidebar.apk
+sidebar_live_sha256=9dc5cf393e3985dd5f5c2b87e72f658229a6efac628192a5e44d9cb23e12969d
+shared_uid=android.uid.system/1000
+sidebar_pid=3288
+sidebar_process_uid=1000
+sidebar_framework_binding=ok
+sidebar_windows=ok
+sidebar_settings_and_components=ok
+launcher_focus=smt_launcher
+keyguard_showing=false
+result=PASS_READ_ONLY_SIDEBAR_KOTLIN_REWRITE
+```
+
+All four providers were registered under the expected authorities:
+
+```text
+com.smartisanos.sidebar.call
+com.smartisanos.sidebar.sync
+com.smartisanos.sidebar.idea_pills_sync
+com.smartisanos.sidebar.forcetouch
+```
+
+The ServiceRecord showed `requested=true`, `received=true`, `hasBound=true`,
+with the client process `system/1000`. The four expected window names were
+present:
+
+```text
+sidebar_top_area
+sidebar_content_area
+sidebar_side_area_layout
+sidebar_side_area_suck_view
+```
+
+Device-verifier evidence:
+
+- `hard-rom/inspect/v0.sidebar-kotlin-rewrite/verify-v0.sidebar-kotlin-rewrite-device-read-only-20260803-154813.txt`
+
+A follow-up read-only health audit kept PID 3288 stable, retained the bound
+ServiceRecord, found the real framework `onServiceConnected` marker, and found
+zero target fatal/ABI markers:
+
+```text
+pid_before=3288
+pid_after=3288
+framework_bind_success_marker_count=1
+sidebar_fatal_or_abi_marker_count=0
+result=PASS_POST_FLASH_HEALTH_SIDEBAR_KOTLIN_REWRITE
+```
+
+Boot log evidence also shows PackageManager collecting certificates for the
+changed `/system/priv-app/Sidebar`, accepting it, starting the UID 1000 Sidebar
+process, and dexopting/pinning the new APK. Duplicate permission warnings come
+from the retained OEM manifest. Two earlier health-audit reports are
+verifier-only failures: the first hit macOS `tr: Illegal byte sequence`; the
+second treated a zero-result `rg` under `pipefail` as an error. Both already
+showed the same stable PID and bound service before the host-side abort:
+
+- `hard-rom/inspect/v0.sidebar-kotlin-rewrite/post-flash-health-v0.sidebar-kotlin-rewrite-20260803-154842.txt`
+- `hard-rom/inspect/v0.sidebar-kotlin-rewrite/post-flash-health-v0.sidebar-kotlin-rewrite-20260803-154916.txt`
+- final PASS:
+  `hard-rom/inspect/v0.sidebar-kotlin-rewrite/post-flash-health-v0.sidebar-kotlin-rewrite-20260803-155002.txt`
+
+This resolves the highest-risk boot/package-scan boundary for this exact ROM:
+although standard APK v2/v3 content-integrity verification remains invalid,
+the live Smartisan PackageManager accepted the system package, retained its
+certificate identity and shared UID, and the framework bound it successfully.
+
+No touch event, gesture, activity launch, settings write, provider mutation,
+task move, or extra reboot was performed after the flash. Therefore the
+current result is physical B-slot plus read-only health PASS, not full One Step
+interaction or visual parity. Remaining acceptance covers enter/exit and zoom,
+app strip/app picker/settings, content and sticky activities, drag/drop, all
+three task slots, visible layout, and later reboot persistence.
+
+The latest fully accepted rollback remains:
+
+```text
+hard-rom/build/super-otatrust-v0.kg2-torch-observer-null-guard.sparse.img
+sha256=160ce0055b33517db545e0c653d456b313f92c4449d0d22d9df56ccb50806362
+```
+
+### 2026-08-03: Sidebar Kotlin Rewrite Manual Entry Diagnostic FAIL
+
+The first manual One Step interaction gate rejected the current physical
+`v0.sidebar-kotlin-rewrite` candidate: the user reported that One Step no
+longer opens. A read-only ADB diagnosis captured the existing runtime state and
+logs without injecting input, changing settings, restarting a process, or
+rebooting the device.
+
+The trigger path itself is healthy. `system_server` detected both normal
+Sidebar requests and the hardware squeeze shortcut, then delivered Binder
+requests to the stable Kotlin Sidebar PID. Every request was rejected inside
+the Kotlin functional policy:
+
+```text
+SidebarHelper: requestZoomWithCheck : mode-2 reason-100
+SidebarKotlin: Zoom rejected: ACCESSIBILITY_ENABLED
+WindowManager: side_bar is detected
+SidebarHelper: requestZoomWithCheck : mode-2 reason-104
+SidebarKotlin: Zoom rejected: ACCESSIBILITY_ENABLED
+```
+
+At the squeeze attempt, `keyguardOn=false`, so Keyguard is not the cause. The
+live settings also show Sidebar enabled and the Smartisax Accessibility service
+as the only enabled service, while Android display magnification and touch
+exploration are both disabled:
+
+```text
+side_bar_mode=1
+accessibility_enabled=1
+enabled_accessibility_services=com.smartisax.browser/com.smartisax.browser.SmartisaxAccessibilityService
+accessibility_display_magnification_enabled=0
+touch_exploration_enabled=0
+```
+
+The behavioral mismatch is now source-confirmed. Stock
+`ZoomScreenController.ConditionSettings` initializes
+`accessibilityServiceEnable=false` and only refreshes it from
+`SettingsUtil.isAccessibilityEnabled(...)` after the enabled-service list
+changes. This preserves One Step when Smartisax Accessibility was already
+enabled before Sidebar starts. The Kotlin rewrite instead reads
+`Settings.Secure.ACCESSIBILITY_ENABLED` for every zoom request, so it rejects
+the same boot state immediately. The existing JVM test encoded that eager-read
+behavior and therefore passed while device compatibility failed.
+
+A separate boot log marker shows the Kotlin runtime attempted
+`registerSidebar` before the framework `sidebar` service was available and did
+not retry:
+
+```text
+SidebarKotlin: Framework sidebar service is unavailable
+```
+
+This did not prevent the framework-to-app zoom requests observed above, so it
+is not the immediate entry failure. It remains a lifecycle/parity repair gate
+for the next candidate.
+
+Result:
+
+```text
+result=FAIL_INTERACTION_SIDEBAR_KOTLIN_REWRITE_ACCESSIBILITY_STATE_COMPAT
+current_physical_image=v0.sidebar-kotlin-rewrite
+fully_accepted_rollback=v0.kg2-torch-observer-null-guard
+device_mutation=none
+```
+
+Evidence:
+
+- `hard-rom/inspect/v0.sidebar-kotlin-rewrite/diagnose-open-failure-v0.sidebar-kotlin-rewrite-20260803-160732.txt`
+
+Recommended repair is a minimal Kotlin compatibility candidate that keeps the
+pure policy but models the stock observer-driven state transition: initialize
+the compatibility blocker as false, update it only when the enabled-service
+list changes, and force-exit if that transition enables accessibility while
+One Step is visible. Add JVM tests for the boot-with-Smartisax-enabled case and
+the later enable transition. Also make framework callback registration
+lifecycle-safe with bounded retry. Rebuild and complete all offline gates
+before requesting a new exact flash confirmation. Do not disable the Smartisax
+Accessibility service as a permanent workaround because that masks the
+regression and breaks the Agent path.
+
+### 2026-08-03: Sidebar Kotlin Rewrite .1 Minimum Compatibility Offline PASS
+
+The diagnosed repair was implemented as the offline-only candidate
+`v0.sidebar-kotlin-rewrite.1`. The current physical B-slot image remains the
+base `v0.sidebar-kotlin-rewrite` interaction failure; no device access or
+mutation was authorized or performed for `.1`.
+
+The accessibility repair preserves the functional-core boundary. The pure
+`SidebarState` now initializes `accessibilityServiceEnabled=false`, matching
+stock startup semantics. `AccessibilityServicesChanged(enabled)` is the only
+state transition for the compatibility bit. A later enabled transition blocks
+future entry and, if One Step is visible, emits an animated hidden
+`RequestMagnification` effect. The Android shell registers a ContentObserver
+for `enabled_accessibility_services` but deliberately performs no initial read;
+only later observer callbacks read `ACCESSIBILITY_ENABLED` and dispatch the
+event.
+
+The early `registerSidebar` race is also modeled outside the Android edge.
+`FrameworkRegistrationPolicy` is immutable and pure: unavailable service or a
+failed Binder call schedules a 500 ms retry, at most 20 attempts are made, and
+registered, exhausted, and stopped are terminal. `AndroidSidebarRuntime`
+performs only ServiceManager/Binder/Handler effects and uses lifecycle state to
+ignore scheduled work after destroy.
+
+TDD gates first failed for the missing accessibility event/state, then for the
+missing visible-state exit effect. The framework policy tests first failed for
+the absent policy and then for the missing exhaustion state. The final suite is
+11 focused classes with 34 JVM tests and zero failures/errors. Release/R8 also
+passes with warnings treated as errors.
+
+The variant-aware carrier and ROM scripts then built:
+
+```text
+variant=v0.sidebar-kotlin-rewrite.1
+base=v0.kg2-torch-observer-null-guard
+release_apk_sha256=948f96675f1704ec2f816b800a7a939cc894e334523a5be9c618b8651ae623db
+classes_dex_sha256=fe07e079cc182624a20571e4f95a4b9be0e6ae826c98fc96071fbe144b1e50cf
+carrier_apk_sha256=2f6039e247f86d1fc1a13cf481c8adc2122889adfc8e0b36a80edc85f581cd3f
+system_b_sha256=95e353c241cf4f471b4ceb497953202bca698bdc862feabd4cf9ad13b708486d
+super_sparse_sha256=52d4694d5912d812935116ee13683536d64104714a21c37e06eb4452d6d5e344
+final_free_blocks=14993
+FEC_roots=2
+result=PASS_BUILD_SIDEBAR_KOTLIN_REWRITE
+```
+
+The APK carrier changes only `classes.dex`, retains all 31 manifest component
+classes and the exact 4,096-byte OEM v2/v3 carrier block, retains the required
+Smartisan runtime references, and contains no compile-only stub definitions.
+The independent verifier additionally requires production dex markers for the
+accessibility observer/event and registration policy.
+
+Independent image verification proved artifact hashes, AVB/FEC/ext4, embedded
+APK identity, the expected non-standard copied-signing-block boundary, all nine
+logical partition extents, exact candidate system_b slice equality, and exact
+kg2 hashes for the eight retained partitions:
+
+```text
+accessibility_observer_and_registration_retry=ok
+manifest_components_and_oem_abi=ok
+frozen_retained_partitions=ok
+sparse_system_b_slice=ok
+raw_super_status=not_materialized_space_bounded
+result=PASS_OFFLINE_IMAGE_SIDEBAR_KOTLIN_REWRITE_1
+```
+
+Evidence:
+
+- build:
+  `hard-rom/inspect/v0.sidebar-kotlin-rewrite.1/build-v0.sidebar-kotlin-rewrite.1-20260803-162226.txt`;
+- independent offline image verification:
+  `hard-rom/inspect/v0.sidebar-kotlin-rewrite.1/verify-v0.sidebar-kotlin-rewrite.1-offline-image-20260803-162709.txt`;
+- local-only flash readiness:
+  `hard-rom/inspect/v0.sidebar-kotlin-rewrite.1/preflight-v0.sidebar-kotlin-rewrite.1-offline-20260803-162956.txt`.
+
+The final local-only preflight returned:
+
+```text
+result=PASS_OFFLINE_PREFLIGHT_SIDEBAR_KOTLIN_REWRITE_1
+connected_preflight=not_run_requires_explicit_device_access_confirmation
+flash=not_authorized
+required_exact_confirmation=确认刷入 v0.sidebar-kotlin-rewrite.1 B 槽
+```
+
+No USB, ADB, fastboot, connected preflight, flash, reboot, `misc` erase, or
+`/data` mutation occurred. The accepted rollback remains
+`super-otatrust-v0.kg2-torch-observer-null-guard.sparse.img` with SHA-256
+`160ce0055b33517db545e0c653d456b313f92c4449d0d22d9df56ccb50806362`.
+
+Local space recovery removed only reproducible derived or superseded large
+artifacts: the failed same-size partial system image, the base `.0` raw system
+intermediate, and superseded native-dock raw/sparse intermediates. The current
+physical `.0` sparse, new `.1` APK/system/sparse, accepted kg2 source and sparse,
+v0.4 cold rollback, native-dock v74 sparse, scripts, manifests, and reports were
+retained. Removed files are not directly recoverable but can be regenerated
+from the retained sources and builders.
+
+### 2026-08-03: Sidebar Kotlin Rewrite .1 B-slot Flash and Read-only PASS, Registration Health Scoped FAIL
+
+The user supplied the exact phrase:
+
+```text
+确认刷入 v0.sidebar-kotlin-rewrite.1 B 槽
+```
+
+The live preflight command was:
+
+```bash
+tools/r2-live-flash-preflight.sh v0.sidebar-kotlin-rewrite.1
+```
+
+It matched candidate sparse
+`52d4694d5912d812935116ee13683536d64104714a21c37e06eb4452d6d5e344`,
+the v0.4 rollback, the latest
+`PASS_OFFLINE_IMAGE_SIDEBAR_KOTLIN_REWRITE_1` evidence, and the current device
+state: boot complete on `_b`, boot animation stopped, verified boot orange,
+root uid 0, and SELinux Enforcing. It made no device change.
+
+After the confirmed `adb reboot bootloader`, fastboot proved:
+
+```text
+current-slot=b
+unlocked=yes
+is-userspace=no
+```
+
+The exact sparse was then written with:
+
+```bash
+fastboot -s REDACTED_DEVICE_SERIAL flash super hard-rom/build/super-otatrust-v0.sidebar-kotlin-rewrite.1.sparse.img
+fastboot -s REDACTED_DEVICE_SERIAL erase misc
+fastboot -s REDACTED_DEVICE_SERIAL reboot
+```
+
+All 9/9 sparse send/write pairs returned `OKAY`; `flash super` exited 0 after
+233.686 seconds. `erase misc` and reboot also returned `OKAY`. Boot state
+progressed from `|_b|running|orange` to `1|_b|stopped|orange` on the third
+five-second observation.
+
+The dedicated read-only command:
+
+```bash
+tools/r2-verify-sidebar-kotlin-rewrite-1-device.sh --read-only
+```
+
+returned:
+
+```text
+sidebar_live_sha256=2f6039e247f86d1fc1a13cf481c8adc2122889adfc8e0b36a80edc85f581cd3f
+shared_uid=android.uid.system/1000
+apk_signing_version=3
+sidebar_pid=3295
+sidebar_process_uid=1000
+sidebar_framework_binding=ok
+sidebar_windows=ok
+sidebar_settings_and_components=ok
+launcher_focus=smt_launcher
+keyguard_showing=false
+result=PASS_READ_ONLY_SIDEBAR_KOTLIN_REWRITE_1
+```
+
+All four expected providers were registered. The ServiceRecord showed
+system_server PID 1621 with `requested=true`, `received=true`, and
+`hasBound=true`; all four Sidebar windows were present. Evidence:
+
+- dedicated read-only report:
+  `hard-rom/inspect/v0.sidebar-kotlin-rewrite.1/verify-v0.sidebar-kotlin-rewrite.1-device-read-only-20260803-164748.txt`;
+- consolidated flash/boot/health report:
+  `hard-rom/inspect/v0.sidebar-kotlin-rewrite.1/flash-and-health-v0.sidebar-kotlin-rewrite.1-20260803-165002.txt`.
+
+The short health gate found a narrower live mismatch. PID 3295 remained stable
+for ten seconds and target fatal/ABI marker count was zero, but the new 500 ms
+registration policy ran all 20 attempts and exhausted:
+
+```text
+08-03 16:47:33.299 W SidebarKotlin: Framework sidebar service unavailable on attempt 1; retrying
+08-03 16:47:42.828 E SidebarKotlin: Framework callback registration exhausted after 20 attempts
+result=FAIL_POST_FLASH_HEALTH_SIDEBAR_KOTLIN_REWRITE_1_FRAMEWORK_REGISTRATION_EXHAUSTED
+```
+
+Read-only diagnosis disproved a merely short retry window. `service list` and
+`dumpsys -l` contain no global `sidebar` service for shell or root, and
+`service check sidebar` returned not found. No Sidebar-related SELinux denial,
+SecurityException, DeadObjectException, Binder interface mismatch,
+VerifyError, NoClassDefFoundError, or UnsatisfiedLinkError exists. Stock
+`SidebarController.init()` and `OneStepScreen.onCreate()` also skip the call
+when `ServiceManager.getService("sidebar")` is null. The active framework-to-app
+request path is separate: system_server binds `.SidebarService` and invokes the
+returned `IAppSidebarService`; that binding is live and was the same path that
+delivered reason-100 and reason-104 to the base candidate.
+
+Therefore `.1` is accepted only as a physical B-slot, PackageManager, boot, and
+read-only structural PASS. The optional app-to-framework registration retry is
+a diagnosed scoped FAIL, not a failure of the bound zoom request path. The
+observer-driven accessibility entry repair still requires the user-performed
+manual One Step enter/exit gate. No input or settings write was injected, and
+no automatic rollback was performed. The latest fully accepted rollback remains
+`hard-rom/build/super-otatrust-v0.kg2-torch-observer-null-guard.sparse.img`
+with SHA-256
+`160ce0055b33517db545e0c653d456b313f92c4449d0d22d9df56ccb50806362`.
+
+### 2026-08-03: Sidebar Kotlin Rewrite .1 Manual Entry Hit Keyguard Gate
+
+The user reported that One Step still did not open. Read-only log capture tied
+the report to repeated framework reason-100 requests at 17:11:37-17:12:13.
+The framework bound `.SidebarService`, delivered every request to PID 3295, and
+the Kotlin core rejected each one as `KEYGUARD_SHOWING`:
+
+```text
+08-03 17:11:37.254 E SidebarHelper: requestZoomWithCheck : mode-2 reason-100
+08-03 17:11:37.255 I SidebarHelper: bindClient [...] result : true
+08-03 17:11:37.260 I SidebarKotlin: Zoom rejected: KEYGUARD_SHOWING
+08-03 17:12:12.213 I SidebarKotlin: Zoom rejected: KEYGUARD_SHOWING
+```
+
+This is not the base candidate's `ACCESSIBILITY_ENABLED` regression and not a
+framework-to-app Binder failure. The screen woke at 17:11:35, but no
+`action_keyguard_to_dismiss` or `USER_PRESENT` event appeared before the failed
+requests. During the interaction, PhoneWindowManager repeatedly logged
+`keyguardOn=true`, and SmartisanIME reported `isKeyguardLocked`. The screen
+later timed out again; a later window-policy snapshot then showed the visual
+keyguard hidden but still `inputRestricted=true`, so it is not evidence that
+the keyguard had been dismissed at request time.
+
+Stock parity inspection shows that stock `ZoomScreenController` rejects entry
+when either `Utils.isKeyguardLocked()` or its broadcast-driven
+`mKeyguardShown` state is true; stock `Utils` calls
+`KeyguardManager.isKeyguardLocked()`, and stock `SidebarService` consumes the
+same OEM show/dismiss broadcasts. This specific attempt therefore hit a guard
+that stock also applies. It does not yet justify a `.2` policy change.
+
+```text
+result=BLOCKED_MANUAL_ENTRY_SIDEBAR_KOTLIN_REWRITE_1_KEYGUARD_NOT_DISMISSED
+request_delivery=ok
+accessibility_compatibility_regression=not_reproduced
+observed_rejection=KEYGUARD_SHOWING
+manual_unlock_event_seen=no
+post_unlock_entry_result=not_tested
+device_mutation=none
+```
+
+Evidence:
+
+- `hard-rom/inspect/v0.sidebar-kotlin-rewrite.1/diagnose-manual-entry-keyguard-gate-20260803-171652.txt`.
+
+The next gate is user-performed wake/unlock, return HOME, and one fresh One Step
+entry attempt followed by immediate read-only log capture. No input, setting,
+process, reboot, flash, rollback, or `/data` mutation was performed.
+
+### 2026-08-03: Sidebar Kotlin Rewrite .1 Unlocked Manual Entry PASS
+
+The user then explicitly reported `已解锁复测` after waking, dismissing
+Keyguard, returning to the launcher, and invoking One Step. Read-only capture
+proved the OEM dismiss sequence occurred before the fresh request:
+
+```text
+08-03 17:20:50.956 SystemIntentReceiver: action = action_keyguard_on
+08-03 17:20:51.142 wm_set_keyguard_shown: [0,0,0,setKeyguardShown]
+08-03 17:20:51.472 SystemIntentReceiver: action = action_keyguard_to_dismiss
+08-03 17:20:54.345 SystemIntentReceiver: action = action_keyguard_to_dismiss
+```
+
+At 17:20:56 the framework reason-100 request reached the Kotlin app and was no
+longer rejected. The runtime applied the type-2 magnification plan, framework
+settings moved to entered state, and the top/side surfaces became visible:
+
+```text
+08-03 17:20:56.386 SidebarHelper: requestZoomWithCheck : mode-2 reason-100
+08-03 17:20:56.389 WindowManagerSmtEx: setMagnificationSpecSmt: ... type:2 ...
+08-03 17:20:56.392 SidebarHelper: ... sidebarZoomType:2
+side_bar_zoom_type=2
+sidebar_switch_status=1
+sidebar_side_area_layout=HAS_DRAWN,shown,onScreen,visible
+sidebar_top_area=HAS_DRAWN,shown,onScreen,visible
+```
+
+No `Zoom rejected` followed the request, so neither the base
+`ACCESSIBILITY_ENABLED` regression nor the locked-attempt `KEYGUARD_SHOWING`
+gate recurred. Post-request policy showed Keyguard hidden,
+`inputRestricted=false`, screen awake/ON, and launcher focused. Sidebar PID
+3295 stayed stable, the system_server binding remained
+`requested=true/received=true/hasBound=true`, and no target fatal/ABI marker
+appeared.
+
+```text
+result=PASS_MANUAL_ENTRY_SIDEBAR_KOTLIN_REWRITE_1_UNLOCKED
+accessibility_compatibility_fix=pass_for_entry
+magnification_type_2=ok
+sidebar_switch_status=1
+top_and_side_windows_visible=ok
+agent_device_mutation=none
+```
+
+Evidence:
+
+- `hard-rom/inspect/v0.sidebar-kotlin-rewrite.1/verify-manual-entry-unlocked-20260803-172208.txt`.
+
+This is a scoped unlocked entry PASS, not full functional or visual parity.
+Exit/re-entry, left/right modes, app strip, drag/drop, content providers,
+clipboard/media, task slots, persistence, and broad crash/visual gates remain.
+The optional absent global ServiceManager registration target remains an
+independent non-blocking scoped FAIL. The accepted kg2 rollback remains
+separately confirmation-gated; no agent input, setting write, process restart,
+reboot, flash, rollback, or `/data` mutation occurred.
+
+### 2026-08-03: Sidebar Kotlin Rewrite .2 Second-half App-strip Candidate Offline PASS
+
+The first bounded second-half tranche was implemented without accessing the
+physical phone. Source comparison used the stock Sidebar sources under
+`hard-rom/work/sidebar-kotlin-rewrite/v0kg2/jadx/sources/` and confirmed these
+contracts:
+
+- stock app reorder stores weights as `size - 1 - index`;
+- the picker rejects the 21st selected app but still permits removal;
+- stock `IdeaPillsSyncProvider` itself returns `null`/`0` from insert/update, so
+  the rewrite's no-op boundary is compatible and was not broadened;
+- entry/exit/side-change behavior remains driven through magnification effects
+  and the existing state settings.
+
+TDD first produced compile-time RED results for the missing
+`AppStripModel.move` and `ApplicationPickerModel.decideToggle` APIs. The green
+implementation keeps decisions in the JVM core and Android effects at the
+edge:
+
+- `AppStripModel.move` identifies rows by package/component/user, reorders an
+  immutable list, and assigns stock-compatible descending weights;
+- `SidebarTopAreaView` accepts internal drag targets, renders the new order,
+  and delegates batched persistence to `LegacyAppRepository.saveOrder`;
+- `ApplicationPickerModel` returns `ADD`, `REMOVE`, or `REJECT_LIMIT`, with a
+  maximum of 20 selected apps;
+- `SidebarStoreTest` characterizes enter, exit, then opposite-side re-entry as
+  `RIGHT -> HIDDEN -> LEFT` with switch state `1 -> 0 -> 1`.
+
+The repeatable JVM/release gate was:
+
+```bash
+./gradlew --no-daemon --rerun-tasks \
+  :apps:SidebarRewrite:testDebugUnitTest \
+  :apps:SidebarRewrite:assembleRelease \
+  --console=plain
+```
+
+It passed 11 test classes / 37 tests with zero failures or errors, followed by
+release R8/lint-vital PASS. The OEM carrier command was:
+
+```bash
+ARTIFACT_TAG=sidebar-kotlin-rewrite.2 \
+  tools/r2-build-sidebar-kotlin-rewrite-apk.sh
+```
+
+The carrier retains the stock member set and 4,096-byte OEM v2/v3 block; only
+`classes.dex` changes. All 31 retained manifest component classes and required
+OEM runtime references survive R8, compile-only stub definitions remain absent,
+and both `.1` compatibility plus `.2` reorder/limit production markers exist.
+
+```text
+apk_sha256=0d6566217c3d74239131e6844811d757827662ea917f221d93b1f9a3a49fd503
+classes_dex_sha256=7788d02812ffb8493992d30b080cf9957e3e3b8553ebc54db5f740aab2cd348d
+changed_members=classes.dex
+```
+
+The offline ROM build used the accepted kg2 source pair:
+
+```bash
+VARIANT=v0.sidebar-kotlin-rewrite.2 \
+APK_ARTIFACT_TAG=sidebar-kotlin-rewrite.2 \
+APK_SHA256=0d6566217c3d74239131e6844811d757827662ea917f221d93b1f9a3a49fd503 \
+  tools/r2-hardrom-build-sidebar-kotlin-rewrite.sh
+```
+
+Build identity:
+
+```text
+variant=v0.sidebar-kotlin-rewrite.2
+base=v0.kg2-torch-observer-null-guard
+system_b_sha256=ff53821e7da3c3bba60222353bd3cc6968e164cf20597f80d0c0ec3c6acddced
+super_sparse_sha256=5be1000ed07277c7ab107efde706e17347b267f1093ddf6a7915f10a2df6b523
+system_b_partition_size=3250384896
+system_b_ext4_size=3199012864
+final_free_blocks=14991
+FEC_roots=2
+result=PASS_BUILD_SIDEBAR_KOTLIN_REWRITE
+```
+
+Independent verification and local-only preflight then passed:
+
+```bash
+tools/r2-verify-sidebar-kotlin-rewrite-2.sh --offline-image
+tools/r2-sidebar-kotlin-rewrite-2-offline-preflight.sh
+```
+
+```text
+system_b_avb_fec_ext4=ok
+accessibility_observer_and_registration_retry=ok
+app_strip_reorder_and_selection_limit=ok
+manifest_components_and_oem_abi=ok
+frozen_retained_partitions=ok
+sparse_system_b_slice=ok
+result=PASS_OFFLINE_IMAGE_SIDEBAR_KOTLIN_REWRITE_2
+result=PASS_OFFLINE_PREFLIGHT_SIDEBAR_KOTLIN_REWRITE_2
+```
+
+Evidence:
+
+- build:
+  `hard-rom/inspect/v0.sidebar-kotlin-rewrite.2/build-v0.sidebar-kotlin-rewrite.2-20260803-174711.txt`;
+- independent image verification:
+  `hard-rom/inspect/v0.sidebar-kotlin-rewrite.2/verify-v0.sidebar-kotlin-rewrite.2-offline-image-20260803-175127.txt`;
+- local-only preflight:
+  `hard-rom/inspect/v0.sidebar-kotlin-rewrite.2/preflight-v0.sidebar-kotlin-rewrite.2-offline-20260803-175226.txt`.
+
+The physical B slot remains `v0.sidebar-kotlin-rewrite.1`. This `.2` result is
+not boot, PackageManager, gesture, drag/drop, persistence, or visual proof. No
+USB, ADB, fastboot, flash, reboot, `misc` erase, input injection, setting write,
+or `/data` mutation occurred. A future live gate still requires the independent
+exact phrase:
+
+```text
+确认刷入 v0.sidebar-kotlin-rewrite.2 B 槽
+```
+
+### 2026-08-03: Sidebar Kotlin Rewrite .2 B-slot Flash and Read-only PASS
+
+The user supplied the exact confirmation:
+
+```text
+确认刷入 v0.sidebar-kotlin-rewrite.2 B 槽
+```
+
+The exact-variant connected preflight ran before any reboot or write. It froze
+candidate sparse SHA-256
+`5be1000ed07277c7ab107efde706e17347b267f1093ddf6a7915f10a2df6b523`,
+verified the v0.4 rollback SHA-256
+`313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5`,
+required `PASS_OFFLINE_IMAGE_SIDEBAR_KOTLIN_REWRITE_2`, and proved live
+`1|_b|stopped|orange`, root uid 0, and SELinux Enforcing. Result:
+
+The preflight exited zero after all of those checks; it does not emit a
+separate named result marker.
+
+The exact-confirmation helper then rebooted to bootloader fastboot and refused
+to continue until all three guards passed:
+
+```text
+current-slot=b
+unlocked=yes
+is-userspace=no
+result=PASS_FASTBOOT_GUARD_SIDEBAR_KOTLIN_REWRITE_2
+```
+
+All 9/9 sparse chunks sent and wrote `OKAY` in 234.780 seconds. `misc` erase and
+reboot also returned `OKAY`:
+
+```text
+result=PASS_FLASH_COMMANDS_SIDEBAR_KOTLIN_REWRITE_2
+```
+
+ADB returned and the second boot poll reached the required state:
+
+```text
+boot_poll=1|_b|stopped|orange
+result=PASS_BOOT_WAIT_SIDEBAR_KOTLIN_REWRITE_2
+```
+
+The dedicated verifier was read-only and proved:
+
+- live APK path `/system/priv-app/Sidebar/Sidebar.apk` and SHA-256
+  `0d6566217c3d74239131e6844811d757827662ea917f221d93b1f9a3a49fd503`;
+- versionCode 30, signing version 3, `android.uid.system/1000`;
+- Sidebar PID 3326/UID 1000;
+- system_server PID 1593 with requested/received/hasBound all true;
+- all four providers/authorities and all four Sidebar windows;
+- explicit SettingActivity resolution, Launcher focus, and Keyguard hidden.
+
+```text
+result=PASS_READ_ONLY_SIDEBAR_KOTLIN_REWRITE_2
+```
+
+A separate 10-second read-only health window kept PID 3326 stable. Sidebar
+crash/ANR count and target ABI-error count were both zero; the framework-to-app
+bound service marker was present. The app-to-framework optional registration
+ran all 20 attempts and exhausted, while `service check sidebar` returned
+`not found` to both shell and root. This is the already diagnosed ROM contract
+from `.1`, not a general Binder or startup failure:
+
+```text
+result=PASS_POST_FLASH_HEALTH_SIDEBAR_KOTLIN_REWRITE_2_WITH_OPTIONAL_REGISTRATION_EXHAUSTED
+```
+
+A read-only copy of the existing Sidebar `apps` database was queried locally.
+It contained 14 active (`deleted=0`) app rows, so this state does not yet reach
+the 20-item picker rejection boundary. Historical deleted rows remain in the
+table and are excluded by the app model.
+
+Evidence:
+
+- flash/fastboot/preflight:
+  `hard-rom/inspect/v0.sidebar-kotlin-rewrite.2/flash-v0.sidebar-kotlin-rewrite.2-20260803-180157.txt`;
+- boot and verifier chain:
+  `hard-rom/inspect/v0.sidebar-kotlin-rewrite.2/boot-wait-v0.sidebar-kotlin-rewrite.2-20260803-180157.txt`;
+- dedicated device verifier:
+  `hard-rom/inspect/v0.sidebar-kotlin-rewrite.2/verify-v0.sidebar-kotlin-rewrite.2-device-read-only-20260803-180702.txt`;
+- short health gate:
+  `hard-rom/inspect/v0.sidebar-kotlin-rewrite.2/health-v0.sidebar-kotlin-rewrite.2-20260803-181029.txt`.
+
+The `.2` structural live gate is PASS. Drag reorder, reopen persistence,
+exit/opposite-side re-entry, app launch, the 20-item picker boundary, content,
+task slots, and visual parity are not accepted by this result. No touch input or
+settings write was injected. The next minimum gate is user-performed: unlock to
+HOME, open and exit One Step, reopen from the opposite side, drag one top-strip
+app before another, then exit/reopen and confirm the new order persists. After
+that report, capture settings/windows/logs and DB weights read-only.
+
+### 2026-08-03: Sidebar Kotlin Rewrite .2 Manual Reorder/Persistence and Right Re-entry PASS, Left-mode Not Proven
+
+The user reported completion of the prescribed `.2` manual interaction check:
+
+```text
+已完成 .2 交互复测
+```
+
+The follow-up verifier was read-only. It injected no input, wrote no setting or
+device database row, and performed no process restart, reboot, flash, or erase.
+It proved the exact `.2` APK hash, boot complete on `_b`, Sidebar PID 3326,
+Keyguard hidden, and zero Sidebar crash/ANR or ABI markers.
+
+The interaction log contains this sequence:
+
+```text
+18:16:09.839  type:2 entry
+18:16:34.396  type:-1 exit
+18:16:35.183  type:2 re-entry
+```
+
+Final global state is `side_bar_mode=1`, `side_bar_zoom_type=2`, and
+`sidebar_switch_status=1`. Both `sidebar_top_area` and
+`sidebar_side_area_layout` are drawn/on-screen/visible.
+
+The existing device-protected `apps` database was copied read-only and checked
+locally with SQLite. Integrity is `ok`; 14 active rows have 14 unique contiguous
+weights from 13 through 0. Before interaction, the first four apps were:
+
+```text
+APatch > FileManager > Security > Music
+```
+
+After the user drag and reopen, the persisted database order is:
+
+```text
+APatch > Music > Security > FileManager
+```
+
+The other ten apps retained their relative order. All active rows are dirty,
+matching the batch Provider persistence path. Together with the user's visual
+reopen confirmation, this proves real drag reorder plus database persistence.
+
+The gate is intentionally partial. The current boot log has two right/type-2
+entries and one exit, but zero left/type-1 entries. Therefore exit/re-entry and
+right-mode persistence pass, while the requested opposite-side/left-mode
+transition is not proven and must not be inferred from the user's gesture alone:
+
+```text
+reorder_persistence=PASS_USER_CONFIRMED_REOPEN_AND_DB_ORDER_CHANGED
+right_exit_reentry=PASS_LOG_HAS_TYPE_2_EXIT_TYPE_2
+opposite_side_left_mode=NOT_PROVEN_NO_TYPE_1_ENTRY
+result=PARTIAL_PASS_MANUAL_INTERACTION_SIDEBAR_KOTLIN_REWRITE_2_REORDER_PERSISTENCE_RIGHT_REENTRY
+```
+
+Evidence:
+
+- `hard-rom/inspect/v0.sidebar-kotlin-rewrite.2/interaction-v0.sidebar-kotlin-rewrite.2-20260803-181844.txt`.
+
+The next narrow gate is to determine why the physical opposite-side attempt
+still reached the app as mode 2. The Kotlin Binder preserves the caller's mode;
+the log therefore points first to the framework/gesture request boundary rather
+than the pure reducer or magnification planner. Do not mark left/right parity as
+accepted until a real type-1 request and visible left-mode window geometry are
+captured.
+
+### 2026-08-03: Sidebar Kotlin Rewrite .2 Framework Type-1 and Left Geometry PASS
+
+Follow-up source tracing found that the previous manual instruction conflated
+two separate OEM inputs. `PhoneWindowManagerSMT` implements the squeeze and
+smart-key One Step actions as fixed-right toggles:
+
+```text
+enterRightSidebar(104)
+enterRightSidebar(105)
+```
+
+Those hardware inputs contain no left/right coordinate, so their repeated
+`requestZoom(mode=2)` calls are stock behavior, not mode coercion in the Kotlin
+rewrite. The true left-mode gesture starts in the upper-left corner and moves
+diagonally down/right. `SystemGesturesPointerEventListenerThumb` recognizes it
+as `SWIPE_FROM_TOP_LEFT_SIDEBAR`; `DisplayPolicySmtEx` then calls
+`enterLeftSidebar(100)`. Decompiled `SidebarHelper` and
+`WindowManagerServiceSmtEx` preserve mode 1 through WindowManager transact 2001
+and the bound `IAppSidebarService.requestZoom` call.
+
+The current `.2` device was already open in right mode during the first injected
+probe, so that observation was discarded. A controlled rerun first used the
+existing WindowManager transaction only to return to hidden state, proving
+`sidebar_switch_status=0` and `side_bar_zoom_type=-1`. Replaying the actual
+upper-left diagonal gesture through Android input then produced:
+
+```text
+AFTER_LEFT_GESTURE 1 1
+SidebarHelper: requestZoomWithCheck : mode-1 reason-100
+WindowManagerSmtEx: <type:1scaleX:0.7472,scaleY:0.7472,
+  offsetX:273.024,offsetY:591.552,...cropRect:Rect(0, 0 - 1080, 2340)>
+```
+
+The read-only verifier quantified the resulting geometry:
+
+```text
+physical_size=1080x2340
+left_scaled_content=807x1748
+left_sidebar_width=273
+left_geometry_match=1
+sidebar_content_attrs=mAttrs={(0,0)(807x1748) gr=BOTTOM RIGHT ...
+left_content_window_match=1
+opposite_side_left_mode=PASS_FRAMEWORK_REASON_100_LOG_HAS_TYPE_1
+left_window_geometry=PASS_BOTTOM_RIGHT_ALIGNED_CONTENT_LEFT_SIDEBAR
+result=PASS_MANUAL_INTERACTION_SIDEBAR_KOTLIN_REWRITE_2
+```
+
+The formula also closes exactly: `273.024 + 1080 * 0.7472 = 1080` and
+`591.552 + 2340 * 0.7472 = 2340`. The main display is therefore scaled and
+anchored at the physical bottom-right while 273 px is exposed on the left for
+One Step. The captured screenshot visually agrees: the One Step tools/task
+column is on the left and Settings is shifted right.
+
+This result changes no APK, framework jar, ROM image, slot, settings
+configuration, process, or database content beyond the temporary UI
+enter/exit interaction. It closes the `.2` type-1 propagation and left-window
+geometry gate on the already-flashed APK hash
+`0d6566217c3d74239131e6844811d757827662ea917f221d93b1f9a3a49fd503`.
+There is no justification for a `.3` framework patch or reflash. The verifier
+was corrected to require a real reason-100 type-1 log and bottom-right-aligned
+left geometry instead of incorrectly requiring final type 2.
+
+Evidence:
+
+- `hard-rom/inspect/v0.sidebar-kotlin-rewrite.2/type1-trace/type1-geometry-v0.sidebar-kotlin-rewrite.2-20260803-185758.txt`;
+- `hard-rom/inspect/v0.sidebar-kotlin-rewrite.2/type1-trace/left-gesture-from-hidden.png`.
+
+### 2026-08-03: Sidebar Kotlin Rewrite .3 Visual-Restoration APK Ready; Image Build Blocked by Free-Space Gate
+
+The next priority changed from the remaining `.2` interaction matrix to visual
+restoration against the last pre-rewrite Sidebar. The retained OEM carrier and
+the `v0.agent0.9-worker-a11y-targets` entered-state screenshot establish the
+first exact shell target:
+
+- the 592 px top window keeps its large reserved area, but the visible icon row
+  is confined to the original bottom-aligned 60 dp strip;
+- icons are 45 dp, icon-only, and begin after the stock 4 dp spacer;
+- the fixed tool order is pin, recent history, then dictionary before app rows;
+- the side area has no Kotlin title, content-kind button stack, task heading, or
+  text buttons; it is three 579 px task cells with 5 px gaps and the retained
+  `task_view_bg` nine-patch.
+
+The geometry is now owned by a pure `SidebarVisualPlanner`. On the physical
+1080x2340 R2 metrics it characterizes both sides: the top strip is
+`(0,442)-(1080,592)`; the right side region is
+`(807,592)-(1080,2340)` with cells starting at x=812, while the left side
+region is `(0,592)-(273,2340)` with cells ending at x=268. Each cell is 579 px
+high and adjacent cells are separated by 5 px. The Android views consume this
+plan rather than maintaining a second geometry calculation.
+
+Twelve JVM test classes now contain 39 passing tests. Release/R8 and the carrier
+builder pass. The exact `.3` carrier still changes only `classes.dex`, retains
+the kg2 manifest/resources/signing-block boundary, and contains the required
+visual resource markers:
+
+```text
+variant=v0.sidebar-kotlin-rewrite.3
+apk_sha256=0400c3d0d96e53dbf9e9961d82cac3846bf88d4aebfbf24bce76418b9d9ea399
+classes_dex_sha256=c17ef346e987b745048726ec32b46b3587dede793052c2e519fa4099550bd3f1
+changed_members=classes.dex
+flash_gate=offline-only-explicit-confirmation-required
+```
+
+The sparse-image build did not start. Its pre-write safety gate measured only
+14 GiB available and rejected the run because it requires at least 20 GiB:
+
+```text
+error: less than 20 GiB free before ROM build
+```
+
+No image was partially created, no prior candidate was removed, and no device
+write, reboot, fastboot command, or `/data` mutation occurred. The current
+physical B-slot image remains `.2`. The exact superseded local artifacts that
+could provide sufficient space are `.0` sparse (8.1 GiB), `.1` sparse (8.1
+GiB), and `.1` system_b (3.0 GiB). They must not be deleted without an explicit
+cleanup decision; keep `.2`, the accepted kg2 source, and the v0.4 rollback.
+
+### 2026-08-03: Confirmed Sidebar .0/.1 Cleanup, .3 Image Build and Offline Gates PASS
+
+The user supplied the exact cleanup/build authorization:
+
+```text
+确认删除 .0/.1 Sidebar 旧镜像以构建 .3
+```
+
+After resolving and hashing each target, the following three superseded local
+large artifacts were permanently deleted:
+
+```text
+hard-rom/build/super-otatrust-v0.sidebar-kotlin-rewrite.sparse.img
+  sha256=7c3aa9b707bf5cbf8f9716c998052e060e5d1034350fbfa69a6b8af4e1800eef
+  displayed_size=8.1G
+hard-rom/build/super-otatrust-v0.sidebar-kotlin-rewrite.1.sparse.img
+  sha256=52d4694d5912d812935116ee13683536d64104714a21c37e06eb4452d6d5e344
+  displayed_size=8.1G
+hard-rom/build/system-otatrust-v0.sidebar-kotlin-rewrite.1.img
+  sha256=95e353c241cf4f471b4ceb497953202bca698bdc862feabd4cf9ad13b708486d
+  displayed_size=3.0G
+```
+
+The deletion is not locally recoverable, but the artifacts are reproducible
+from retained sources/scripts and their manifests/reports remain. Free space
+rose from 14 GiB to 31 GiB. Read-only checks confirmed that `.2`, the accepted
+kg2 rollback/source, and the v0.4 cold rollback were retained.
+
+The `.3` ROM builder then ran from the accepted kg2 source with the exact
+reviewed carrier:
+
+```text
+variant=v0.sidebar-kotlin-rewrite.3
+apk_sha256=0400c3d0d96e53dbf9e9961d82cac3846bf88d4aebfbf24bce76418b9d9ea399
+classes_dex_sha256=c17ef346e987b745048726ec32b46b3587dede793052c2e519fa4099550bd3f1
+system_b_sha256=0ddab8270b4d708680d8224b8430bed31efc2648c558038cf03dd1a28809d5b7
+super_sparse_sha256=9376a83f033d9afc2d566fa1ece62c3e0ad1b3f9970d1791835f535a11584806
+final_free_blocks=14991
+result=PASS_BUILD_SIDEBAR_KOTLIN_REWRITE
+```
+
+The independent verifier rehashed the APK, system_b, final 8.1 GiB sparse
+image, AVB/FEC/ext4 state, OEM signing-block carrier, manifest/OEM ABI, and all
+nine logical partition extents. It also proved the `.1`, `.2`, and `.3`
+production markers survived R8:
+
+```text
+accessibility_observer_and_registration_retry=ok
+app_strip_reorder_and_selection_limit=ok
+stock_visual_shell_geometry_and_assets=ok
+frozen_retained_partitions=ok
+result=PASS_OFFLINE_IMAGE_SIDEBAR_KOTLIN_REWRITE_3
+result=PASS_OFFLINE_PREFLIGHT_SIDEBAR_KOTLIN_REWRITE_3
+```
+
+Evidence:
+
+- build:
+  `hard-rom/inspect/v0.sidebar-kotlin-rewrite.3/build-v0.sidebar-kotlin-rewrite.3-20260803-192303.txt`;
+- independent image verification:
+  `hard-rom/inspect/v0.sidebar-kotlin-rewrite.3/verify-v0.sidebar-kotlin-rewrite.3-offline-image-20260803-193014.txt`;
+- local-only preflight:
+  `hard-rom/inspect/v0.sidebar-kotlin-rewrite.3/preflight-v0.sidebar-kotlin-rewrite.3-offline-20260803-193114.txt`.
+
+No USB, ADB, fastboot, flash, reboot, `misc` erase, or `/data` mutation was
+performed. The physical B slot remains `.2`. `.3` is only an offline-ready
+visual candidate; pixel parity still requires a separately confirmed flash and
+live screenshot comparison.
+
+### 2026-08-03: Sidebar Kotlin Rewrite .3 B-slot Flash/Read-only PASS, 1:1 Visual Scoped FAIL
+
+The user supplied the exact flash confirmation:
+
+```text
+确认刷入 v0.sidebar-kotlin-rewrite.3 B 槽
+```
+
+Connected preflight rehashed the exact sparse image as
+`9376a83f033d9afc2d566fa1ece62c3e0ad1b3f9970d1791835f535a11584806`
+and confirmed the v0.4 rollback. The bootloader guard proved
+`current-slot=b`, `unlocked=yes`, and `is-userspace=no`. Fastboot wrote all 9/9
+sparse chunks in 232.287 seconds, erased `misc`, and rebooted:
+
+```text
+result=PASS_FASTBOOT_GUARD_SIDEBAR_KOTLIN_REWRITE_3
+result=PASS_FLASH_COMMANDS_SIDEBAR_KOTLIN_REWRITE_3
+boot_poll=1|_b|stopped|orange
+result=PASS_BOOT_WAIT_SIDEBAR_KOTLIN_REWRITE_3
+```
+
+The post-boot verifier then proved the exact live APK hash
+`0400c3d0d96e53dbf9e9961d82cac3846bf88d4aebfbf24bce76418b9d9ea399`,
+PackageManager signing version 3, shared UID/real UID 1000, stable PID 3254,
+system_server binding, four providers/windows, root uid 0, SELinux Enforcing,
+Launcher focus, and hidden Keyguard:
+
+```text
+result=PASS_READ_ONLY_SIDEBAR_KOTLIN_REWRITE_3
+```
+
+The display initially slept, so the first black screenshot was rejected as a
+power-state artifact. After waking the display, right and left WindowManager
+entries both rendered. The large reserved top area, icon-only strip, and three
+task cells are present, and the previous Kotlin headings/text buttons are gone.
+No Sidebar crash/ANR or `NoSuchMethodError`, `AbstractMethodError`,
+`UnsatisfiedLinkError`, or `VerifyError` marker appeared.
+
+The 1080x2340 pixel comparison nevertheless rejects 1:1 parity:
+
+```text
+reference reserved top = #000000
+.3 reserved top        = #171717
+reference icon strip   = #1a1a1a, rows 437..586
+.3 icon strip          = #2f2f2f, rows 442..591
+result=SCOPED_FAIL_VISUAL_PARITY_SIDEBAR_KOTLIN_REWRITE_3_BACKGROUND_AND_PIXEL_GEOMETRY
+```
+
+The mismatch is source-backed. The v0.29 pre-rewrite shell preserved an empty
+`top_area_title_view` with `sidebar_topview_top_bg`, while
+`top_area_content_view` retained 2 dp (5 px at 400 dpi) bottom padding. `.3`
+omits that empty top layer, paints `sidebar_gap_background_color` across the
+full root, and bottom-aligns its strip without the 5 px gap. The OEM side layout
+also specifies 267 px task items with literal 6 px margins inside the 273 px
+root, while `.3` derives 268 px items and 5 px gaps. The next visual candidate
+should make only these minimal corrections; the `.3` functional and package/
+window health results remain valid.
+
+Evidence:
+
+- flash: `hard-rom/inspect/v0.sidebar-kotlin-rewrite.3/flash-v0.sidebar-kotlin-rewrite.3-20260803-194058.txt`;
+- boot: `hard-rom/inspect/v0.sidebar-kotlin-rewrite.3/boot-wait-v0.sidebar-kotlin-rewrite.3-20260803-194058.txt`;
+- latest read-only verification: `hard-rom/inspect/v0.sidebar-kotlin-rewrite.3/verify-v0.sidebar-kotlin-rewrite.3-device-read-only-20260803-195146.txt`;
+- right screenshot: `hard-rom/inspect/v0.sidebar-kotlin-rewrite.3/visual-live-20260803-1947/right-entry-awake.png`;
+- left screenshot: `hard-rom/inspect/v0.sidebar-kotlin-rewrite.3/visual-live-20260803-1947/left-entry-awake.png`;
+- visual comparison: `hard-rom/inspect/v0.sidebar-kotlin-rewrite.3/visual-live-20260803-1947/visual-comparison-v0.sidebar-kotlin-rewrite.3.txt`.
+
+### 2026-08-03: Sidebar Kotlin Rewrite .4 Minimal Pixel Contract Offline PASS
+
+The user requested the narrow candidate boundary:
+
+```text
+制作最小 .4，只修复这些背景、5px padding 和任务格几何，不改动已经通过验证的 Kotlin 功能核心
+```
+
+The final source trace reduced the top-background fix to the Android view shell.
+The retained OEM `sidebar_topview_bottom_bg` is translucent: `.3` composed it
+over `sidebar_gap_background_color`, producing the measured `#2f2f2f`. `.4`
+restores a black root, which leaves the reserved region `#000000` and composes
+the strip to the reference `#1a1a1a`. The pure planner subtracts the retained
+5 px content-bottom padding before placing the 150 px strip, producing
+`(0,437)-(1080,587)` and leaving rows 587..591 black.
+
+The task plan now uses the OEM public geometry directly rather than deriving it
+from the 5 px resource margin: 267x579 px cells, literal 6 px vertical spacing,
+and a 6 px horizontal inset on the right. The exact pure rectangles are:
+
+```text
+right: (813,592)-(1080,1171), (813,1177)-(1080,1756), (813,1762)-(1080,2341)
+left:  (0,592)-(267,1171),    (0,1177)-(267,1756),    (0,1762)-(267,2341)
+```
+
+The last child is clipped by one pixel at the 2340 px parent edge, matching the
+retained 1748 px OEM side root. The right/left visual planner tests were first
+observed RED at the new constructor/layout contracts, then passed GREEN. The
+complete 12-class/39-test JVM suite and release/R8 build pass.
+
+Only the visual planner and Android visual shell changed. The immutable
+reducer, observer-driven accessibility compatibility, bounded framework
+registration retry, Binder/service layer, Provider persistence, app-strip
+reorder, 20-app policy, gesture type propagation, and task behavior were not
+edited. The carrier again changes only `classes.dex`; its verifier proves the
+earlier production markers survived together with the `.4` geometry markers:
+
+```text
+accessibility_observer_and_registration_retry=ok
+app_strip_reorder_and_selection_limit=ok
+stock_visual_shell_geometry_and_assets=ok
+black_background_padding_and_oem_task_geometry=ok
+```
+
+Candidate identity:
+
+```text
+variant=v0.sidebar-kotlin-rewrite.4
+apk_sha256=c499ae8ab90b5797b90e434c64608dd84e592919b7722809fb71f4d4a8db66ac
+classes_dex_sha256=5970276df7c6d828550b4da0146a72601f507a98e7d2429895d5b453048984b1
+system_b_sha256=377f4b943ab84d57b0b46cc99cb8d9a50c230c9f05b7a3db5f6e9db9ca4c3c3a
+super_sparse_sha256=e2c4f0e111800b713543da1b3bd23983e9dca575306eb16e7e3333eb5d42974a
+final_free_blocks=14991
+```
+
+The independent verifier rehashed the final APK, 3.0 GiB system_b, 8.1 GiB
+sparse image, AVB/FEC/ext4 state, OEM signing-block carrier, manifest/OEM ABI,
+and every logical extent. All eight retained non-system_b partitions remain
+byte-identical to the accepted kg2 source:
+
+```text
+frozen_retained_partitions=ok
+result=PASS_BUILD_SIDEBAR_KOTLIN_REWRITE
+result=PASS_OFFLINE_IMAGE_SIDEBAR_KOTLIN_REWRITE_4
+result=PASS_OFFLINE_PREFLIGHT_SIDEBAR_KOTLIN_REWRITE_4
+```
+
+Evidence:
+
+- build: `hard-rom/inspect/v0.sidebar-kotlin-rewrite.4/build-v0.sidebar-kotlin-rewrite.4-20260803-200603.txt`;
+- independent image verification: `hard-rom/inspect/v0.sidebar-kotlin-rewrite.4/verify-v0.sidebar-kotlin-rewrite.4-offline-image-20260803-201044.txt`;
+- local-only preflight: `hard-rom/inspect/v0.sidebar-kotlin-rewrite.4/preflight-v0.sidebar-kotlin-rewrite.4-offline-20260803-201150.txt`.
+
+No USB, ADB, fastboot, flash, reboot, `misc` erase, or `/data` mutation was
+performed. The physical B slot remains `.3`. Connected preflight and live
+pixel acceptance require a new exact confirmation:
+
+```text
+确认刷入 v0.sidebar-kotlin-rewrite.4 B 槽
+```
+
+### 2026-08-03: Sidebar Kotlin Rewrite .4 B-slot Flash, Read-only, and Health PASS
+
+The user supplied the exact flash confirmation:
+
+```text
+确认刷入 v0.sidebar-kotlin-rewrite.4 B 槽
+```
+
+The flash helper rehashed sparse candidate
+`e2c4f0e111800b713543da1b3bd23983e9dca575306eb16e7e3333eb5d42974a`,
+verified the v0.4 rollback, matched the independent `.4` offline report, and
+observed the live pre-mutation state `1|_b|stopped|orange` with root uid 0 and
+SELinux Enforcing. After entering the bootloader, the mandatory guard proved:
+
+```text
+current-slot=b
+unlocked=yes
+is-userspace=no
+result=PASS_FASTBOOT_GUARD_SIDEBAR_KOTLIN_REWRITE_4
+```
+
+Fastboot sent and wrote all 9/9 sparse chunks in 234.808 seconds. `erase misc`
+and reboot both returned `OKAY`:
+
+```text
+result=PASS_FLASH_COMMANDS_SIDEBAR_KOTLIN_REWRITE_4
+boot_poll=1|_b|stopped|orange
+result=PASS_BOOT_WAIT_SIDEBAR_KOTLIN_REWRITE_4
+```
+
+The dedicated post-boot verifier proved the exact device APK hash
+`c499ae8ab90b5797b90e434c64608dd84e592919b7722809fb71f4d4a8db66ac`,
+PackageManager signing version 3, shared UID/real UID 1000, PID 3236,
+system_server binding, all four Providers and four Sidebar windows, root uid 0,
+SELinux Enforcing, Launcher focus, and hidden Keyguard:
+
+```text
+result=PASS_READ_ONLY_SIDEBAR_KOTLIN_REWRITE_4
+```
+
+A separate 10-second read-only health gate retained PID 3236, found zero target
+Sidebar crash/ANR and ABI markers, observed the framework-to-app bound-service
+marker, and reproduced the accepted optional registration boundary: neither
+shell nor root publishes a global ServiceManager `sidebar` service, and the
+20-attempt registration retry exhausts without affecting the healthy bound
+path:
+
+```text
+sidebar_process_stable=ok
+sidebar_target_crash_or_anr_count=0
+sidebar_target_abi_error_count=0
+framework_bound_service_marker_count=1
+optional_registration_exhausted_marker_count=1
+result=PASS_POST_FLASH_HEALTH_SIDEBAR_KOTLIN_REWRITE_4_WITH_OPTIONAL_REGISTRATION_EXHAUSTED
+```
+
+Evidence:
+
+- flash: `hard-rom/inspect/v0.sidebar-kotlin-rewrite.4/flash-v0.sidebar-kotlin-rewrite.4-20260803-202218.txt`;
+- boot: `hard-rom/inspect/v0.sidebar-kotlin-rewrite.4/boot-wait-v0.sidebar-kotlin-rewrite.4-20260803-202218.txt`;
+- dedicated device verification: `hard-rom/inspect/v0.sidebar-kotlin-rewrite.4/verify-v0.sidebar-kotlin-rewrite.4-device-read-only-20260803-202723.txt`;
+- short health: `hard-rom/inspect/v0.sidebar-kotlin-rewrite.4/health-v0.sidebar-kotlin-rewrite.4-20260803-202751.txt`.
+
+This closes flash/boot/package/window/process health, not the visual gate. No
+touch input was injected. The user must enter One Step from both sides and then
+the screenshots must be compared against the retained pre-rewrite reference
+before 1:1 parity can be accepted.
+
+### 2026-08-03: Sidebar Kotlin Rewrite .5 Visual-Gap and Three-Tool Repair Offline PASS
+
+The user rejected three remaining `.4` surfaces: dark seams between task
+windows, insufficient visual gap between horizontal app icons, and nonworking
+pin/recent/dictionary tools. Static stock/source/resource tracing preserved the
+real 6 px task spacing but moved its underlay to retained `task_view_bg`,
+restored the 45 dp slot/41 dp frame/about-32 dp icon-content ratio, and mapped
+the three tool contracts to the pin Provider, recent-photo mode, and dictionary
+WindowManager/result path.
+
+The Kotlin implementation keeps the accepted reducer, observer-driven
+accessibility state, bounded registration, zoom/type path, app-order
+persistence, and 20-app selection policy. It adds pure
+`AppStripVisualPolicy`, `TopToolPolicy`, and `DictionaryResultPolicy` plus thin
+OEM-effect adapters. Fifteen test classes/47 JVM tests and release/R8 pass. The
+carrier changes only `classes.dex`; compile-only OEM/hidden ABI declarations do
+not enter the APK.
+
+The first build attempt was intentionally stopped by the free-space gate. The
+user then gave exact confirmation to delete only the historical `.2` sparse
+body. The 8,713,627,856-byte
+`hard-rom/build/super-otatrust-v0.sidebar-kotlin-rewrite.2.sparse.img` was
+removed; `.3`, current physical `.4`, accepted kg2, and v0.4 cold rollback
+images were confirmed present. `.2` manifests, hashes, source, and live reports
+remain. Available space rose from about 14 GiB to about 23 GiB, allowing `.5`
+to build.
+
+Candidate identity:
+
+```text
+variant=v0.sidebar-kotlin-rewrite.5
+apk_sha256=54399ae9e132f16a1e3b380be78009d9e4d924073eab4d53429f3a0b30d69657
+classes_dex_sha256=f486f6996c23e9f52214a0871e4630f30c2eae1c265db45d13e008b126ece7e0
+system_b_sha256=e1cc0458ef7bc7be65bdd21d95d258d88f090f985615646fffb58062e9b1e21d
+super_sparse_sha256=ddd55d57bc91c656d4ca0ca46560aab30181e588cf2d485273e96e276731c129
+final_free_blocks=14987
+```
+
+The independent verifier checked final artifact hashes, AVB/FEC/ext4, OEM
+carrier boundary, manifest/OEM ABI, inherited `.1`-`.4` contracts, `.5` tool
+markers, and every sparse logical extent. All eight non-system_b partitions
+remain byte-identical to the accepted kg2 source. The local-only preflight then
+rehashed the candidate and both rollback images:
+
+```text
+frozen_retained_partitions=ok
+stock_icon_frame_gap_and_three_tool_contracts=ok
+result=PASS_BUILD_SIDEBAR_KOTLIN_REWRITE
+result=PASS_OFFLINE_IMAGE_SIDEBAR_KOTLIN_REWRITE_5
+result=PASS_OFFLINE_PREFLIGHT_SIDEBAR_KOTLIN_REWRITE_5
+```
+
+Evidence:
+
+- build: `hard-rom/inspect/v0.sidebar-kotlin-rewrite.5/build-v0.sidebar-kotlin-rewrite.5-20260803-215356.txt`;
+- independent image verification: `hard-rom/inspect/v0.sidebar-kotlin-rewrite.5/verify-v0.sidebar-kotlin-rewrite.5-offline-image-20260803-215927.txt`;
+- local-only preflight: `hard-rom/inspect/v0.sidebar-kotlin-rewrite.5/preflight-v0.sidebar-kotlin-rewrite.5-offline-20260803-220026.txt`.
+
+No USB, ADB, fastboot, flash, reboot, `misc` erase, or `/data` mutation was
+performed. The physical B slot remains `.4`. Pixel parity and live PIN,
+recent-photo, and dictionary Provider/WindowManager behavior are not claimed.
+The exact next flash phrase is:
+
+```text
+确认刷入 v0.sidebar-kotlin-rewrite.5 B 槽
+```
+
+### 2026-08-03: Sidebar Kotlin Rewrite .5 B-slot Flash, Delayed Read-only, and Health PASS
+
+The user supplied the exact confirmation above. Connected preflight rehashed
+candidate sparse
+`ddd55d57bc91c656d4ca0ca46560aab30181e588cf2d485273e96e276731c129`,
+the v0.4 cold rollback, the `.5` verifier, and the latest independent offline
+report. Live pre-mutation state was `1|_b|stopped|orange`, root uid 0, and
+SELinux Enforcing. The bootloader guard then proved:
+
+```text
+current-slot=b
+unlocked=yes
+is-userspace=no
+result=PASS_FASTBOOT_GUARD_SIDEBAR_KOTLIN_REWRITE_5
+```
+
+Fastboot sent and wrote all 9/9 sparse chunks in 233.920 seconds. `erase misc`
+and reboot returned `OKAY`; boot reached `_b` with boot animation stopped and
+verified boot orange:
+
+```text
+result=PASS_FLASH_COMMANDS_SIDEBAR_KOTLIN_REWRITE_5
+boot_poll=1|_b|stopped|orange
+result=PASS_BOOT_WAIT_SIDEBAR_KOTLIN_REWRITE_5
+```
+
+The automatic read-only verifier started while SidebarService was only about
+two seconds old. It proved the exact live APK hash
+`54399ae9e132f16a1e3b380be78009d9e4d924073eab4d53429f3a0b30d69657`,
+PackageManager v3/shared UID 1000, PID 3277, system_server binding, and
+top/content windows, then stopped because side/suck windows had not yet been
+created. This is recorded as a boot-time readiness/timing result, not hidden.
+
+A separate read-only rerun when SidebarService was about eleven seconds old
+saw all four windows and returned:
+
+```text
+sidebar_windows=ok
+result=PASS_READ_ONLY_SIDEBAR_KOTLIN_REWRITE_5
+```
+
+That PASS also proves all four Providers, exact package path/hash, root,
+Enforcing SELinux, Launcher focus, and hidden Keyguard. A 10-second health gate
+kept PID 3277 stable and found no target crash/ANR or ABI markers. The optional
+global ServiceManager registration still exhausts because shell and root both
+report `Service sidebar: not found`, while the actual framework bound-service
+marker is present:
+
+```text
+sidebar_pid_before=3277
+sidebar_pid_after=3277
+sidebar_process_stable=ok
+sidebar_target_crash_or_anr_count=0
+sidebar_target_abi_error_count=0
+framework_bound_service_marker_count=1
+optional_registration_exhausted_marker_count=1
+result=PASS_POST_FLASH_HEALTH_SIDEBAR_KOTLIN_REWRITE_5_WITH_OPTIONAL_REGISTRATION_EXHAUSTED
+```
+
+Evidence:
+
+- flash: `hard-rom/inspect/v0.sidebar-kotlin-rewrite.5/flash-v0.sidebar-kotlin-rewrite.5-20260803-221649.txt`;
+- boot and initial timing result: `hard-rom/inspect/v0.sidebar-kotlin-rewrite.5/boot-wait-v0.sidebar-kotlin-rewrite.5-20260803-221649.txt`;
+- delayed device PASS: `hard-rom/inspect/v0.sidebar-kotlin-rewrite.5/verify-v0.sidebar-kotlin-rewrite.5-device-read-only-20260803-222202.txt`;
+- health PASS: `hard-rom/inspect/v0.sidebar-kotlin-rewrite.5/health-v0.sidebar-kotlin-rewrite.5-20260803-222215.txt`.
+
+The physical B slot now runs `.5`. This closes flash, boot, PackageManager,
+Binder, Provider, window-readiness-after-startup, and short process-health
+gates. It does not prove visual parity or PIN, recent-photo, and dictionary
+interaction. No touch input or settings write was performed during automated
+verification; those three behaviors remain the next manual gate.

@@ -99,6 +99,134 @@ accepted Keyguard rollback behavior line: v0.kg2-torch-observer-null-guard
   Do not restore the file without exactly:
   确认临时恢复 IMG_1107.MOV 进行媒体解析测试.
 
+previous physical Sidebar line: v0.sidebar-kotlin-rewrite
+  flashed to B after the exact phrase on 2026-08-03. Connected preflight
+  matched candidate sparse
+  `7c3aa9b707bf5cbf8f9716c998052e060e5d1034350fbfa69a6b8af4e1800eef`,
+  v0.4 rollback, offline evidence, and live `_b`/root/SELinux state. Fastboot
+  proved current-slot b, unlocked yes, and is-userspace no; all 9 sparse chunks
+  wrote, `misc` erased, and reboot succeeded. Boot wait passed with
+  `1|_b|stopped|orange`. `PASS_READ_ONLY_SIDEBAR_KOTLIN_REWRITE` proves the
+  exact device APK hash
+  `9dc5cf393e3985dd5f5c2b87e72f658229a6efac628192a5e44d9cb23e12969d`,
+  android.uid.system/1000, a stable Sidebar process, system_server service
+  binding, all four providers and windows, settings resolution, Launcher
+  focus, and Keyguard hidden. The follow-up result is
+  `PASS_POST_FLASH_HEALTH_SIDEBAR_KOTLIN_REWRITE` with zero target fatal/ABI
+  markers. The copied OEM v2/v3 block remains invalid under standard APK
+  content-integrity checking, but the real PackageManager scan accepted it.
+  The first user-performed One Step entry gate later failed. Read-only logs
+  prove reason-100 and hardware squeeze reason-104 reached the Kotlin Binder
+  and were rejected as `ACCESSIBILITY_ENABLED`. Stock initializes its blocker
+  false and updates it only after an enabled-service observer event; Kotlin
+  eagerly reads the already-enabled Smartisax Accessibility service on each
+  request. Result is
+  `FAIL_INTERACTION_SIDEBAR_KOTLIN_REWRITE_ACCESSIBILITY_STATE_COMPAT`.
+  No diagnostic setting write, process restart, reboot, or rollback occurred.
+  Keep v0.kg2-torch-observer-null-guard as the latest fully accepted rollback
+  baseline. The repair is now prepared offline as
+  `v0.sidebar-kotlin-rewrite.1`: immutable observer-driven accessibility state,
+  visible-state force exit, and a pure 500 ms/20-attempt framework-registration
+  retry policy all have 34 JVM tests. APK/system/sparse hashes are
+  `2f6039e247f86d1fc1a13cf481c8adc2122889adfc8e0b36a80edc85f581cd3f`,
+  `95e353c241cf4f471b4ceb497953202bca698bdc862feabd4cf9ad13b708486d`,
+  and `52d4694d5912d812935116ee13683536d64104714a21c37e06eb4452d6d5e344`.
+  Independent offline result is
+  `PASS_OFFLINE_IMAGE_SIDEBAR_KOTLIN_REWRITE_1`; local preflight is
+  `PASS_OFFLINE_PREFLIGHT_SIDEBAR_KOTLIN_REWRITE_1`.
+
+previous physical Sidebar compatibility line: v0.sidebar-kotlin-rewrite.1
+  Its observer-driven accessibility repair passed unlocked basic entry and is
+  retained by `.2`. Evidence:
+  `hard-rom/inspect/v0.sidebar-kotlin-rewrite.1/verify-manual-entry-unlocked-20260803-172208.txt`.
+
+previous physical Sidebar second-half line: v0.sidebar-kotlin-rewrite.2
+  It adds
+  pure app-strip reorder, stock-compatible descending weights, batched sync
+  Provider persistence, the 20-app picker limit, and enter/exit/opposite-side
+  re-entry characterization. 11 test classes/37 JVM tests, release/R8,
+  carrier-only `classes.dex`, AVB/FEC/ext4, all nine sparse extents, and local
+  rollback preflight pass. APK/system/sparse hashes are
+  `0d6566217c3d74239131e6844811d757827662ea917f221d93b1f9a3a49fd503`,
+  `ff53821e7da3c3bba60222353bd3cc6968e164cf20597f80d0c0ec3c6acddced`,
+  and `5be1000ed07277c7ab107efde706e17347b267f1093ddf6a7915f10a2df6b523`.
+  Offline results are `PASS_OFFLINE_IMAGE_SIDEBAR_KOTLIN_REWRITE_2` and
+  `PASS_OFFLINE_PREFLIGHT_SIDEBAR_KOTLIN_REWRITE_2`. After the exact phrase,
+  connected preflight, fastboot b/yes/no guard, 9/9 sparse writes, misc erase,
+  reboot, `1|_b|stopped|orange`, and the dedicated read-only verifier passed.
+  The exact APK runs as UID 1000/PID 3326 with system_server binding, four
+  providers/windows, Launcher focused, and Keyguard hidden. Ten-second health
+  keeps the same PID with zero target crash/ANR or ABI markers. The optional
+  20-attempt registration still exhausts because shell/root see no global
+  ServiceManager `sidebar` entry; the bound framework-to-app path is healthy.
+  The manual gate proves drag reorder, normalized/persisted DB weights, type-2
+  exit/re-entry, and real framework reason-100 type-1 entry. Order changed from
+  APatch/FileManager/Security/Music to APatch/Music/Security/FileManager; 14
+  active weights are unique 13..0. The final top/side windows are visible and
+  target crash/ABI counts are zero. Framework tracing proves squeeze/smart-key
+  One Step is fixed-right (`enterRightSidebar(104/105)`) and must not be used to
+  test the opposite side. From hidden state, use the upper-left diagonal
+  gesture, which calls `enterLeftSidebar(100)`. The live type-1 magnification is
+  scale 0.7472, offset 273.024/591.552, crop 1080x2340, with 807x1748 content
+  bottom-right aligned and a 273 px left Sidebar. Do not patch the framework or
+  Kotlin reducer/planner for the earlier type-2-only observation.
+  Evidence:
+  `hard-rom/inspect/v0.sidebar-kotlin-rewrite.2/interaction-v0.sidebar-kotlin-rewrite.2-20260803-181844.txt` and
+  `hard-rom/inspect/v0.sidebar-kotlin-rewrite.2/type1-trace/type1-geometry-v0.sidebar-kotlin-rewrite.2-20260803-185758.txt`.
+
+previous physical Sidebar visual line: v0.sidebar-kotlin-rewrite.3
+  Connected preflight, fastboot b/yes/no guard, 9/9 sparse writes, misc erase,
+  boot, and dedicated read-only verification pass. Exact live APK hash is
+  `0400c3d0d96e53dbf9e9961d82cac3846bf88d4aebfbf24bce76418b9d9ea399`;
+  UID 1000/PID 3254, system_server binding, four providers/windows, root,
+  SELinux, Launcher, and Keyguard gates pass. Left/right entry and removal of
+  the old Kotlin debug chrome pass, but 1:1 visual parity is a scoped FAIL:
+  `.3` paints `#171717/#2f2f2f` instead of `#000000/#1a1a1a`, places the strip
+  5 px low, and uses derived 268 px/5 px cells instead of OEM 267 px/6 px.
+
+previous physical Sidebar pixel correction: v0.sidebar-kotlin-rewrite.4
+  This is a minimal visual-shell-only correction on `.3`: black top root,
+  retained 5 px content-bottom padding, and exact 267x579 px cells with 6 px
+  spacing. It does not edit the reducer, accessibility compatibility,
+  registration retry, Binder/service code, Provider persistence, app-strip
+  policy, or gesture propagation. 39 JVM tests, release/R8, APK carrier,
+  system_b/sparse build, independent offline image verification, and local-only
+  preflight pass. APK/system/sparse hashes are
+  `c499ae8ab90b5797b90e434c64608dd84e592919b7722809fb71f4d4a8db66ac`,
+  `377f4b943ab84d57b0b46cc99cb8d9a50c230c9f05b7a3db5f6e9db9ca4c3c3a`,
+  and `e2c4f0e111800b713543da1b3bd23983e9dca575306eb16e7e3333eb5d42974a`.
+  After the exact phrase `确认刷入 v0.sidebar-kotlin-rewrite.4 B 槽`, connected
+  preflight, fastboot b/yes/no guard, all 9/9 writes in 234.808 seconds, misc
+  erase, reboot, and `1|_b|stopped|orange` boot pass. The exact APK runs at UID
+  1000/PID 3236 with system_server binding, four providers/windows, root,
+  SELinux, Launcher, and Keyguard gates passing. Ten-second health keeps the
+  same PID and reports zero target crash/ANR and ABI markers. User interaction
+  rejects the remaining surface: task spacing renders as dark seams, app icon
+  visual gaps are too small, and pin/recent/dictionary are nonfunctional.
+
+current physical Sidebar visual/tool correction: v0.sidebar-kotlin-rewrite.5
+  Keep the `.1`-`.4` functional core and contracts. The task area now uses the
+  retained `task_view_bg` underlay behind the real 6 px structural spacing;
+  pure `AppStripVisualPolicy` restores the stock 45 dp slot/41 dp frame/about
+  32 dp content ratio; pure `TopToolPolicy` and `DictionaryResultPolicy` drive
+  thin OEM adapters for pin Provider, recent-photo toggle, and dictionary
+  WindowManager/result behavior. Fifteen test classes/47 JVM tests, release/R8,
+  classes.dex-only carrier, AVB/FEC/ext4, all nine sparse extents, and local-only
+  preflight pass. APK/system/sparse hashes are
+  `54399ae9e132f16a1e3b380be78009d9e4d924073eab4d53429f3a0b30d69657`,
+  `e1cc0458ef7bc7be65bdd21d95d258d88f090f985615646fffb58062e9b1e21d`,
+  and `ddd55d57bc91c656d4ca0ca46560aab30181e588cf2d485273e96e276731c129`.
+  After the exact phrase `确认刷入 v0.sidebar-kotlin-rewrite.5 B 槽`, connected
+  preflight, fastboot b/yes/no guard, 9/9 writes in 233.920 seconds, misc erase,
+  reboot, and `1|_b|stopped|orange` boot pass. The first device verifier ran
+  while SidebarService was about two seconds old and caught only top/content;
+  a delayed rerun at about eleven seconds saw all four windows and passed. The
+  exact APK runs at UID 1000/PID 3277 with PackageManager signing v3,
+  system_server binding, four Providers/windows, Launcher, and Keyguard gates
+  passing. Ten-second health keeps PID 3277 with zero target crash/ANR or ABI
+  markers. Pixel parity and all three OEM tool interactions remain manual live
+  gates.
+
 current live Smartisax lock-screen restore line: v0.agent0.15-lock-screen-restore
   flashed to B slot after exact confirmation and read-only verified. It updates
   Smartisax to v0.7.16/versionCode 67 on top of live/read-only v0.agent0.14, removes

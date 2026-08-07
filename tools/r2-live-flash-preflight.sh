@@ -11,6 +11,11 @@ report_required_regex_extra=""
 report_required_regex_extra2=""
 report_required_regex_extra3=""
 report_required_regex_extra4=""
+report_required_regex_extra5=""
+report_required_regex_extra6=""
+report_required_regex_extra7=""
+report_required_regex_extra8=""
+report_required_regex_extra9=""
 
 die() {
   echo "error: $*" >&2
@@ -78,6 +83,21 @@ check_report() {
   fi
   if [ -n "${report_required_regex_extra4:-}" ] && ! grep -Eq "$report_required_regex_extra4" "$report"; then
     die "latest offline report is missing fourth extra required evidence for ${label}: ${report}"
+  fi
+  if [ -n "${report_required_regex_extra5:-}" ] && ! grep -Eq "$report_required_regex_extra5" "$report"; then
+    die "latest offline report is missing fifth extra required evidence for ${label}: ${report}"
+  fi
+  if [ -n "${report_required_regex_extra6:-}" ] && ! grep -Eq "$report_required_regex_extra6" "$report"; then
+    die "latest offline report is missing sixth extra required evidence for ${label}: ${report}"
+  fi
+  if [ -n "${report_required_regex_extra7:-}" ] && ! grep -Eq "$report_required_regex_extra7" "$report"; then
+    die "latest offline report is missing seventh extra required evidence for ${label}: ${report}"
+  fi
+  if [ -n "${report_required_regex_extra8:-}" ] && ! grep -Eq "$report_required_regex_extra8" "$report"; then
+    die "latest offline report is missing eighth extra required evidence for ${label}: ${report}"
+  fi
+  if [ -n "${report_required_regex_extra9:-}" ] && ! grep -Eq "$report_required_regex_extra9" "$report"; then
+    die "latest offline report is missing ninth extra required evidence for ${label}: ${report}"
   fi
   printf 'OK   %-22s %s\n' "${label} evidence" "$report"
 }
@@ -223,6 +243,12 @@ Variants:
   v0.kg2-native-dock-phase1-shadow-repair Native Dock 71/0.7.20 system-version repair for the rejected /data update shadow
   v0.kg2-native-dock-visual-restoration Native Dock visual restoration from current main
   v0.kg2-native-dock-visual-restoration-v74 Native Dock production visual restoration 74/0.7.23
+  v0.sidebar-kotlin-rewrite complete Kotlin/functional-core Sidebar rewrite candidate on accepted kg2
+  v0.sidebar-kotlin-rewrite.1 minimal observer-driven accessibility compatibility and framework registration retry repair
+  v0.sidebar-kotlin-rewrite.2 application-strip reorder persistence and stock-compatible 20-app selection limit
+  v0.sidebar-kotlin-rewrite.3 stock-shell visual restoration on top of the .2 interaction tranche
+  v0.sidebar-kotlin-rewrite.4 minimal black-background, 5px-padding, and OEM task-cell geometry correction
+  v0.sidebar-kotlin-rewrite.5 stock visual-gap correction and three top-tool behavior restoration
   v0.media1-qcom-extractor-fallback disable public QCOM extractor plugin names while retaining byte-identical .no rollback payloads
   v0.24-cleaner-apk-only-locale-prune latest eleven APK-only language-prune candidate
   v0.25-settings-noop-on-v0.24  SettingsSmartisan no-op gate rebased on live-verified v0.24
@@ -1583,6 +1609,104 @@ case "$variant" in
     report_required_regex_extra3='raw_layout=ok'
     live_verify="tools/r2-verify-v0.kg2-native-dock-visual-restoration-v74-device.sh --read-only"
     gate_note="Production Native Kotlin Dock visual restoration from current main, versionCode 74/versionName 0.7.23. It incorporates the live-v73 switch repair, keeps WebView map-only, retains the original Smartisax signer, hidden held stock inode, frozen kg2 payloads, and four WebRTC ABIs. This preflight is read-only; any flash still requires a separate exact B-slot confirmation."
+    ;;
+  v0.sidebar-kotlin-rewrite)
+    image="${ROOT_DIR}/hard-rom/build/super-otatrust-v0.sidebar-kotlin-rewrite.sparse.img"
+    image_hash="7c3aa9b707bf5cbf8f9716c998052e060e5d1034350fbfa69a6b8af4e1800eef"
+    verifier="${ROOT_DIR}/tools/r2-verify-sidebar-kotlin-rewrite.sh"
+    report_dir="${ROOT_DIR}/hard-rom/inspect/v0.sidebar-kotlin-rewrite"
+    report_pattern="verify-v0.sidebar-kotlin-rewrite-offline-image-*.txt"
+    report_required_regex='result=PASS_OFFLINE_IMAGE_SIDEBAR_KOTLIN_REWRITE'
+    report_required_regex_extra='system_b_avb_fec_ext4=ok'
+    report_required_regex_extra2='frozen_retained_partitions=ok'
+    report_required_regex_extra3='candidate_kotlin_sidebar_signature_boundary=expected_invalid_carried_oem_block'
+    report_required_regex_extra4='manifest_components_and_oem_abi=ok'
+    live_verify="tools/r2-verify-sidebar-kotlin-rewrite-device.sh --read-only"
+    gate_note="Complete Kotlin rewrite of Sidebar/One Step on the accepted kg2 baseline. The functional core is JVM-tested and the offline candidate preserves package/components/providers/windows plus all non-system_b partitions. Its copied 4096-byte OEM v2/v3 certificate block has the same known invalid content-integrity boundary as the accepted patched Sidebar, so boot/package parsing and all interactive behavior remain a high-risk live acceptance gate."
+    ;;
+  v0.sidebar-kotlin-rewrite.1)
+    image="${ROOT_DIR}/hard-rom/build/super-otatrust-v0.sidebar-kotlin-rewrite.1.sparse.img"
+    image_hash="52d4694d5912d812935116ee13683536d64104714a21c37e06eb4452d6d5e344"
+    verifier="${ROOT_DIR}/tools/r2-verify-sidebar-kotlin-rewrite-1.sh"
+    report_dir="${ROOT_DIR}/hard-rom/inspect/v0.sidebar-kotlin-rewrite.1"
+    report_pattern="verify-v0.sidebar-kotlin-rewrite.1-offline-image-*.txt"
+    report_required_regex='result=PASS_OFFLINE_IMAGE_SIDEBAR_KOTLIN_REWRITE_1'
+    report_required_regex_extra='system_b_avb_fec_ext4=ok'
+    report_required_regex_extra2='frozen_retained_partitions=ok'
+    report_required_regex_extra3='candidate_kotlin_sidebar_signature_boundary=expected_invalid_carried_oem_block'
+    report_required_regex_extra4='manifest_components_and_oem_abi=ok'
+    report_required_regex_extra5='accessibility_observer_and_registration_retry=ok'
+    live_verify="tools/r2-verify-sidebar-kotlin-rewrite-1-device.sh --read-only"
+    gate_note="Minimal Kotlin Sidebar compatibility repair on the accepted kg2 baseline. It preserves the functional core and OEM carrier while matching stock observer-driven accessibility startup semantics and adding a pure, bounded 20-attempt framework callback registration retry policy. Offline gates preserve all non-system_b partitions. The copied OEM v2/v3 certificate block keeps the known invalid content-integrity boundary; boot/package parsing and manual One Step entry remain separate live gates."
+    ;;
+  v0.sidebar-kotlin-rewrite.2)
+    image="${ROOT_DIR}/hard-rom/build/super-otatrust-v0.sidebar-kotlin-rewrite.2.sparse.img"
+    image_hash="5be1000ed07277c7ab107efde706e17347b267f1093ddf6a7915f10a2df6b523"
+    verifier="${ROOT_DIR}/tools/r2-verify-sidebar-kotlin-rewrite-2.sh"
+    report_dir="${ROOT_DIR}/hard-rom/inspect/v0.sidebar-kotlin-rewrite.2"
+    report_pattern="verify-v0.sidebar-kotlin-rewrite.2-offline-image-*.txt"
+    report_required_regex='result=PASS_OFFLINE_IMAGE_SIDEBAR_KOTLIN_REWRITE_2'
+    report_required_regex_extra='system_b_avb_fec_ext4=ok'
+    report_required_regex_extra2='frozen_retained_partitions=ok'
+    report_required_regex_extra3='candidate_kotlin_sidebar_signature_boundary=expected_invalid_carried_oem_block'
+    report_required_regex_extra4='manifest_components_and_oem_abi=ok'
+    report_required_regex_extra5='app_strip_reorder_and_selection_limit=ok'
+    live_verify="tools/r2-verify-sidebar-kotlin-rewrite-2-device.sh --read-only"
+    gate_note="Second-half Kotlin Sidebar interaction tranche on the live-accepted .1 behavior. It adds pure app-strip reordering with stock-compatible descending weights, batched Provider persistence, and a pure 20-app picker limit while retaining the observer and registration compatibility repair. Offline gates preserve all non-system_b partitions. Actual drag/drop persistence, app launch, visual parity, and repeated entry/exit remain separate live acceptance gates."
+    ;;
+  v0.sidebar-kotlin-rewrite.3)
+    image="${ROOT_DIR}/hard-rom/build/super-otatrust-v0.sidebar-kotlin-rewrite.3.sparse.img"
+    image_hash="9376a83f033d9afc2d566fa1ece62c3e0ad1b3f9970d1791835f535a11584806"
+    verifier="${ROOT_DIR}/tools/r2-verify-sidebar-kotlin-rewrite-3.sh"
+    report_dir="${ROOT_DIR}/hard-rom/inspect/v0.sidebar-kotlin-rewrite.3"
+    report_pattern="verify-v0.sidebar-kotlin-rewrite.3-offline-image-*.txt"
+    report_required_regex='result=PASS_OFFLINE_IMAGE_SIDEBAR_KOTLIN_REWRITE_3'
+    report_required_regex_extra='system_b_avb_fec_ext4=ok'
+    report_required_regex_extra2='frozen_retained_partitions=ok'
+    report_required_regex_extra3='candidate_kotlin_sidebar_signature_boundary=expected_invalid_carried_oem_block'
+    report_required_regex_extra4='manifest_components_and_oem_abi=ok'
+    report_required_regex_extra5='accessibility_observer_and_registration_retry=ok'
+    report_required_regex_extra6='app_strip_reorder_and_selection_limit=ok'
+    report_required_regex_extra7='stock_visual_shell_geometry_and_assets=ok'
+    live_verify="tools/r2-verify-sidebar-kotlin-rewrite-3-device.sh --read-only"
+    gate_note="Kotlin Sidebar visual-restoration candidate on top of the .2 interaction tranche. It restores the retained stock bottom strip, stock-height icon-only top tools, and three stock task-view cells through a pure visual planner while preserving the earlier functional core and compatibility policies. Offline evidence cannot establish pixel parity; live launch, screenshot comparison, drag/drop persistence, and repeated entry/exit remain separate acceptance gates."
+    ;;
+  v0.sidebar-kotlin-rewrite.4)
+    image="${ROOT_DIR}/hard-rom/build/super-otatrust-v0.sidebar-kotlin-rewrite.4.sparse.img"
+    image_hash="e2c4f0e111800b713543da1b3bd23983e9dca575306eb16e7e3333eb5d42974a"
+    verifier="${ROOT_DIR}/tools/r2-verify-sidebar-kotlin-rewrite-4.sh"
+    report_dir="${ROOT_DIR}/hard-rom/inspect/v0.sidebar-kotlin-rewrite.4"
+    report_pattern="verify-v0.sidebar-kotlin-rewrite.4-offline-image-*.txt"
+    report_required_regex='result=PASS_OFFLINE_IMAGE_SIDEBAR_KOTLIN_REWRITE_4'
+    report_required_regex_extra='system_b_avb_fec_ext4=ok'
+    report_required_regex_extra2='frozen_retained_partitions=ok'
+    report_required_regex_extra3='candidate_kotlin_sidebar_signature_boundary=expected_invalid_carried_oem_block'
+    report_required_regex_extra4='manifest_components_and_oem_abi=ok'
+    report_required_regex_extra5='accessibility_observer_and_registration_retry=ok'
+    report_required_regex_extra6='app_strip_reorder_and_selection_limit=ok'
+    report_required_regex_extra7='stock_visual_shell_geometry_and_assets=ok'
+    report_required_regex_extra8='black_background_padding_and_oem_task_geometry=ok'
+    live_verify="tools/r2-verify-sidebar-kotlin-rewrite-4-device.sh --read-only"
+    gate_note="Minimal visual-contract correction on top of the live-launched .3 candidate. It changes only the black top background, retained 5px content padding, and stock 267x579px task cells with 6px spacing; the Kotlin functional core, accessibility compatibility, framework registration retry, app-strip persistence, and selection policy remain unchanged. Offline evidence cannot establish pixel parity; live launch and screenshot comparison remain separate acceptance gates."
+    ;;
+  v0.sidebar-kotlin-rewrite.5)
+    image="${ROOT_DIR}/hard-rom/build/super-otatrust-v0.sidebar-kotlin-rewrite.5.sparse.img"
+    image_hash="ddd55d57bc91c656d4ca0ca46560aab30181e588cf2d485273e96e276731c129"
+    verifier="${ROOT_DIR}/tools/r2-verify-sidebar-kotlin-rewrite-5.sh"
+    report_dir="${ROOT_DIR}/hard-rom/inspect/v0.sidebar-kotlin-rewrite.5"
+    report_pattern="verify-v0.sidebar-kotlin-rewrite.5-offline-image-*.txt"
+    report_required_regex='result=PASS_OFFLINE_IMAGE_SIDEBAR_KOTLIN_REWRITE_5'
+    report_required_regex_extra='system_b_avb_fec_ext4=ok'
+    report_required_regex_extra2='frozen_retained_partitions=ok'
+    report_required_regex_extra3='candidate_kotlin_sidebar_signature_boundary=expected_invalid_carried_oem_block'
+    report_required_regex_extra4='manifest_components_and_oem_abi=ok'
+    report_required_regex_extra5='accessibility_observer_and_registration_retry=ok'
+    report_required_regex_extra6='app_strip_reorder_and_selection_limit=ok'
+    report_required_regex_extra7='stock_visual_shell_geometry_and_assets=ok'
+    report_required_regex_extra8='black_background_padding_and_oem_task_geometry=ok'
+    report_required_regex_extra9='stock_icon_frame_gap_and_three_tool_contracts=ok'
+    live_verify="tools/r2-verify-sidebar-kotlin-rewrite-5-device.sh --read-only"
+    gate_note="Focused visual and behavior correction on top of .4. It paints the task-area underlay with the retained stock background so structural task-cell spacing does not render as dark seams, restores the stock 45dp slot/41dp frame/icon-content ratio for the app strip, and reconnects PIN, recent-photo, and dictionary tools through pure policies plus thin OEM boundary adapters. Offline evidence cannot establish pixel parity or live OEM Provider/WindowManager behavior; launch, screenshot comparison, and all three tools remain separate live acceptance gates."
     ;;
   v0.media1|v0.media1-qcom-extractor-fallback)
     variant="v0.media1-qcom-extractor-fallback"

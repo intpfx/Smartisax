@@ -10,6 +10,11 @@ This directory is split by evidence, topic indexes, research notes, legacy exper
 - `index/current-route.md` - primary route files and static source entrypoints.
 - `rom-archive.md` - local/SSDUSB image retention and cold rollback map.
 - `v0.5-debloat-candidates.md` - debloat candidate inventory.
+- `research/sidebar-kotlin-rewrite-feasibility.md` - implementation-backed
+  Kotlin/functional-core Sidebar rewrite study, base/`.1` live diagnosis, `.2`
+  app-strip interaction candidate, live type-1/left-geometry acceptance,
+  `.3`/`.4` visual diagnosis, and live-flashed/read-only `.5` gap plus
+  three-tool repair awaiting manual interaction acceptance.
 
 ## Topic Indexes
 

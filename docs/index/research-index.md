@@ -206,6 +206,17 @@ research/sidebar-one-step-source-audit.md
   v0.29 live-verified topbar cleanup that preserves a blank topbar slot while
   deleting stock controls/text and their code bindings.
 
+research/sidebar-kotlin-rewrite-feasibility.md
+  Implementation-backed feasibility study for replacing Sidebar/One Step with
+  Kotlin. It records the functional-core/imperative-shell architecture, OEM ABI
+  and package contracts, 47 JVM tests, carrier and signature boundary, failed
+  shared-block in-place attempt, corrected 64 MiB system_b growth, base live
+  interaction diagnosis, `.1` compatibility repair, `.2` app-strip reorder /
+  20-app policy candidate, real framework type-1/left-geometry acceptance,
+  `.3`/`.4` visual diagnosis, live-flashed/read-only `.5` task-gap/app-icon/
+  three-tool repair, independent sparse-extent verification, startup window
+  readiness timing, risk matrix, and staged manual acceptance gate.
+
 research/sidebar-font-ocr-removal-plan.md
   Focused removal plan for retiring the Sidebar/One Step font OCR feature. It
   maps the default-off setting state, stale tool-button database risk, top-area

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="com.smartisanos.keyguard.ACCESS_CALL" />
+
+    <application
+        android:name=".SidebarApplication"
+        android:allowBackup="false"
+        android:directBootAware="true"
+        android:label="Sidebar Kotlin rewrite">
+        <service
+            android:name=".SidebarService"
+            android:directBootAware="true"
+            android:exported="true" />
+        <receiver
+            android:name=".DictionaryReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="smartisanos.intent.action.FOORESULT_DISMISS" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

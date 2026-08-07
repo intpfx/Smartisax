@@ -5,3 +5,5 @@ dependencyResolutionManagement {
 }
 rootProject.name = "Smartisax"
 include(":apps:SmartisaxShell")
+include(":apps:SidebarRewrite")
+include(":apps:SidebarRewriteStubs")

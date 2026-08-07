@@ -1,0 +1,475 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Independent offline verifier for the Kotlin rewrite of Smartisan One Step.
+# It intentionally stops before every USB, adb, fastboot, reboot, and flash
+# boundary.
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+DEBUGFS="${DEBUGFS:-/opt/homebrew/opt/e2fsprogs/sbin/debugfs}"
+E2FSCK="${E2FSCK:-/opt/homebrew/opt/e2fsprogs/sbin/e2fsck}"
+AVBTOOL="${AVBTOOL:-${ROOT_DIR}/hard-rom/tools/avbtool.py}"
+LPDUMP="${LPDUMP:-${ROOT_DIR}/third_party/lpunpack_and_lpmake_cmake/bin/lpdump}"
+EXTENT_TOOL="${EXTENT_TOOL:-${ROOT_DIR}/tools/r2-sparse-extent-tool.py}"
+DEXDUMP="${DEXDUMP:-${HOME}/Library/Android/sdk/build-tools/35.0.0/dexdump}"
+APKSIGNER="${APKSIGNER:-${ROOT_DIR}/third_party/android-build-tools/build-tools_r35.0.1_macosx/android-15/apksigner}"
+JAVA="${JAVA:-/opt/homebrew/opt/openjdk@21/bin/java}"
+
+VARIANT="${VARIANT:-v0.sidebar-kotlin-rewrite}"
+RESULT_TAG="${RESULT_TAG:-SIDEBAR_KOTLIN_REWRITE}"
+APK_ARTIFACT_TAG="${APK_ARTIFACT_TAG:-sidebar-kotlin-rewrite}"
+SOURCE_VARIANT="v0.kg2-torch-observer-null-guard"
+SOURCE_SYSTEM_B="${ROOT_DIR}/hard-rom/build/system-otatrust-v0.kg2-torch-observer-null-guard.img"
+SOURCE_SYSTEM_B_SHA256="0efd2006a2569e1ddc4350aa18de162dfdb37d56ba3353557a5edb8b6771fffa"
+SOURCE_SPARSE="${ROOT_DIR}/hard-rom/build/super-otatrust-v0.kg2-torch-observer-null-guard.sparse.img"
+SOURCE_SPARSE_SHA256="160ce0055b33517db545e0c653d456b313f92c4449d0d22d9df56ccb50806362"
+SOURCE_APK_SHA256="2ceb4dca8d6e9b2c709cf19064b064d3376e24a12190592ca3cf969cdf6206af"
+
+SYSTEM_B_IMG="${ROOT_DIR}/hard-rom/build/system-otatrust-${VARIANT}.img"
+SYSTEM_B_SHA256="${SYSTEM_B_SHA256:-92cbb921aa6880a07cacb91d8fce296a803e64ecce7f6c3f829b5b09e060d9c8}"
+SUPER_SPARSE="${ROOT_DIR}/hard-rom/build/super-otatrust-${VARIANT}.sparse.img"
+SUPER_SPARSE_SHA256="${SUPER_SPARSE_SHA256:-7c3aa9b707bf5cbf8f9716c998052e060e5d1034350fbfa69a6b8af4e1800eef}"
+MANIFEST="${ROOT_DIR}/hard-rom/build/super-otatrust-${VARIANT}.SHA256SUMS.txt"
+LOCAL_APK="${LOCAL_APK:-${ROOT_DIR}/hard-rom/build/apk/com.smartisanos.${APK_ARTIFACT_TAG}-v2cert.apk}"
+LOCAL_APK_SHA256="${LOCAL_APK_SHA256:-9dc5cf393e3985dd5f5c2b87e72f658229a6efac628192a5e44d9cb23e12969d}"
+CLASSES_DEX_SHA256="${CLASSES_DEX_SHA256:-0780803cdd6ff51069d44883cfbeb8a886e9ae8b3d9b312e0036ac4f070c2afb}"
+
+SYSTEM_B_PARTITION_SIZE=3250384896
+SYSTEM_B_EXT4_SIZE=3199012864
+SYSTEM_B_FREE_BLOCKS="${SYSTEM_B_FREE_BLOCKS:-14992}"
+E2FSPROGS_FAKE_TIME=1785600000
+APK_PATH="/system/priv-app/Sidebar/Sidebar.apk"
+PACKAGE_DIR="/system/priv-app/Sidebar"
+SYSTEM_SELABEL="u:object_r:system_file:s0"
+
+INSPECT_DIR="${ROOT_DIR}/hard-rom/inspect/${VARIANT}"
+VERIFY_WORK_DIR="${ROOT_DIR}/hard-rom/work/${VARIANT}/verify-$(date '+%Y%m%d-%H%M%S')"
+REPORT="${INSPECT_DIR}/verify-${VARIANT}-offline-image-$(date '+%Y%m%d-%H%M%S').txt"
+PURE_EXT4="${VERIFY_WORK_DIR}/system-b-pure-ext4.img"
+PREFIX_RAW="${VERIFY_WORK_DIR}/candidate-super-prefix.raw.img"
+
+usage() {
+  cat <<'USAGE'
+Usage:
+  tools/r2-verify-sidebar-kotlin-rewrite.sh --offline-image
+
+Independently verifies the local Kotlin Sidebar APK, system_b, and sparse super.
+It never accesses a device and never calls adb or fastboot.
+USAGE
+}
+
+die() { echo "error: $*" >&2; exit 1; }
+need_file() { [ -f "$1" ] || die "missing file: $1"; }
+need_executable() { [ -x "$1" ] || die "missing executable: $1"; }
+sha256_one() { shasum -a 256 "$1" | awk '{print $1}'; }
+size_bytes() { stat -f %z "$1" 2>/dev/null || stat -c %s "$1"; }
+read_u32_le() { od -An -tu4 -j "$2" -N 4 "$1" | tr -d '[:space:]'; }
+
+require_hash() {
+  local path="$1" expected="$2" actual
+  need_file "$path"
+  actual="$(sha256_one "$path")"
+  [ "$actual" = "$expected" ] \
+    || die "hash mismatch for ${path}: actual=${actual} expected=${expected}"
+}
+
+manifest_value() {
+  awk -F= -v key="$2" '$1 == key {print substr($0, length(key) + 2); exit}' "$1"
+}
+
+debugfs_dump() {
+  local image="$1" source="$2" output="$3"
+  [ ! -e "$output" ] || die "refusing to overwrite dump: $output"
+  "$DEBUGFS" -R "dump ${source} ${output}" "$image" >/dev/null 2>&1
+  need_file "$output"
+}
+
+debugfs_stat_value() {
+  "$DEBUGFS" -R stats "$1" 2>/dev/null \
+    | awk -F: -v key="$2" '$1 == key {gsub(/^[ \t]+/, "", $2); print $2; exit}'
+}
+
+fsck_ro() {
+  local image="$1" report="$2" result_code=0
+  "$E2FSCK" -fn "$image" > "$report" 2>&1 || result_code=$?
+  [ "$result_code" -eq 0 ] || die "e2fsck -fn failed with exit ${result_code}"
+}
+
+dump_sparse_prefix() {
+  python3 - "$1" "$2" <<'PY'
+import struct
+import sys
+from pathlib import Path
+
+source, output = map(Path, sys.argv[1:])
+limit = 8 * 1024 * 1024
+with source.open("rb") as src, output.open("xb") as dst:
+    header = src.read(28)
+    magic, _major, _minor, file_header_size, chunk_header_size, block_size, _blocks, chunks, _checksum = struct.unpack("<IHHHHIIII", header)
+    if magic != 0xED26FF3A or chunk_header_size != 12:
+        raise SystemExit("unsupported Android sparse image")
+    src.seek(file_header_size)
+    written = 0
+    for _ in range(chunks):
+        kind, _reserved, blocks, total_size = struct.unpack("<HHII", src.read(12))
+        data_size = total_size - chunk_header_size
+        wanted = min(blocks * block_size, max(0, limit - written))
+        if kind == 0xCAC1:
+            data = src.read(data_size)
+            dst.write(data[:wanted])
+        elif kind == 0xCAC2:
+            fill = src.read(4)
+            if data_size > 4:
+                src.seek(data_size - 4, 1)
+            dst.write((fill * ((wanted + 3) // 4))[:wanted])
+        elif kind == 0xCAC3:
+            if data_size:
+                src.seek(data_size, 1)
+            dst.write(b"\0" * wanted)
+        elif kind == 0xCAC4:
+            src.seek(data_size, 1)
+        else:
+            raise SystemExit(f"unsupported sparse chunk: {kind:#x}")
+        written += blocks * block_size
+        if written >= limit:
+            break
+PY
+}
+
+parse_partition_extent() {
+  python3 - "$1" "$2" <<'PY'
+import re
+import sys
+
+path, wanted = sys.argv[1:]
+current = None
+found = []
+for line in open(path, encoding="utf-8"):
+    match = re.match(r"\s*Name:\s+(\S+)", line)
+    if match:
+        current = match.group(1)
+        continue
+    match = re.match(r"\s*(\d+)\s+\.\.\s+(\d+)\s+linear\s+super\s+(\d+)", line)
+    if match and current == wanted:
+        found.append(tuple(map(int, match.groups())))
+if len(found) != 1 or found[0][0] != 0:
+    raise SystemExit(f"unexpected extent layout for {wanted}: {found}")
+logical_start, logical_end, physical_start = found[0]
+print(physical_start, logical_end - logical_start + 1)
+PY
+}
+
+verify_sparse_extent() {
+  local name="$1" expected_start="$2" expected_sectors="$3" expected_hash="$4"
+  local actual_start actual_sectors actual_hash
+  read -r actual_start actual_sectors < <(parse_partition_extent "${VERIFY_WORK_DIR}/lpdump-slot1.txt" "$name")
+  [ "$actual_start" -eq "$expected_start" ] \
+    || die "${name} start sector mismatch: ${actual_start} != ${expected_start}"
+  [ "$actual_sectors" -eq "$expected_sectors" ] \
+    || die "${name} sector count mismatch: ${actual_sectors} != ${expected_sectors}"
+  actual_hash="$("$EXTENT_TOOL" --sparse "$SUPER_SPARSE" --extent "${actual_start}:${actual_sectors}" \
+    | awk -F= '$1 == "sha256" {print $2; exit}')"
+  [ "$actual_hash" = "$expected_hash" ] \
+    || die "${name} extent hash mismatch: ${actual_hash} != ${expected_hash}"
+  printf 'partition_%s=%s:%s sha256=%s\n' "$name" "$actual_start" "$actual_sectors" "$actual_hash"
+}
+
+verify_apk_delta_and_signing_block() {
+  python3 - "$1" "$2" <<'PY'
+import hashlib
+import struct
+import sys
+import zipfile
+from pathlib import Path
+
+base_path, candidate_path = map(Path, sys.argv[1:])
+
+def members(path):
+    with zipfile.ZipFile(path) as archive:
+        return {info.filename: archive.read(info.filename) for info in archive.infolist() if not info.is_dir()}
+
+def signing_block(path):
+    data = path.read_bytes()
+    eocd = data.rfind(b"PK\x05\x06")
+    if eocd < 0:
+        raise SystemExit(f"EOCD missing: {path}")
+    central_offset = struct.unpack_from("<I", data, eocd + 16)[0]
+    if data[central_offset - 16:central_offset] != b"APK Sig Block 42":
+        raise SystemExit(f"APK signing block magic missing: {path}")
+    block_size = struct.unpack_from("<Q", data, central_offset - 24)[0]
+    block_start = central_offset - block_size - 8
+    block = data[block_start:central_offset]
+    if block_start < 0 or len(block) != block_size + 8:
+        raise SystemExit(f"invalid APK signing block bounds: {path}")
+    if struct.unpack_from("<Q", block, 0)[0] != block_size:
+        raise SystemExit(f"APK signing block size mismatch: {path}")
+    return block
+
+before, after = members(base_path), members(candidate_path)
+if set(before) != set(after):
+    raise SystemExit("APK member set changed")
+changed = sorted(name for name in before if hashlib.sha256(before[name]).digest() != hashlib.sha256(after[name]).digest())
+if changed != ["classes.dex"]:
+    raise SystemExit(f"unexpected APK member delta: {changed}")
+base_block, candidate_block = signing_block(base_path), signing_block(candidate_path)
+if base_block != candidate_block or len(candidate_block) != 4096:
+    raise SystemExit("OEM APK signing-block carrier differs")
+print("apk_changed_members=classes.dex")
+print(f"apk_v2v3_carrier_bytes={len(candidate_block)}")
+print(f"apk_v2v3_carrier_sha256={hashlib.sha256(candidate_block).hexdigest()}")
+PY
+}
+
+verify_expected_invalid_signature() {
+  local label="$1" apk="$2" output result_code=0
+  output="${VERIFY_WORK_DIR}/${label}-apksigner.txt"
+  PATH="$(dirname "$JAVA"):${PATH}" "$APKSIGNER" verify --verbose --print-certs \
+    --min-sdk-version 25 "$apk" > "$output" 2>&1 || result_code=$?
+  [ "$result_code" -ne 0 ] || die "${label} unexpectedly has a content-valid APK signature"
+  grep -Fq 'DOES NOT VERIFY' "$output" || die "${label} signature failure boundary changed"
+  grep -Fq 'CHUNKED_SHA256 digest mismatch' "$output" \
+    || die "${label} signature failure is not the expected carried-block digest mismatch"
+  echo "${label}_signature_boundary=expected_invalid_carried_oem_block"
+}
+
+cleanup() {
+  rm -f "$PURE_EXT4" "$PREFIX_RAW"
+}
+
+case "${1:-}" in
+  --offline-image) ;;
+  -h|--help|help|"") usage; exit 0 ;;
+  *) usage >&2; exit 2 ;;
+esac
+
+for tool in "$DEBUGFS" "$E2FSCK" "$LPDUMP" "$EXTENT_TOOL" "$DEXDUMP" "$APKSIGNER" "$JAVA"; do
+  need_executable "$tool"
+done
+need_file "$AVBTOOL"
+for file in "$SOURCE_SYSTEM_B" "$SOURCE_SPARSE" "$SYSTEM_B_IMG" "$SUPER_SPARSE" "$MANIFEST" "$LOCAL_APK"; do
+  need_file "$file"
+done
+
+mkdir -p "$VERIFY_WORK_DIR" "$INSPECT_DIR"
+trap cleanup EXIT
+{
+  echo "# ${VARIANT} independent offline verification"
+  echo "boundary=offline only; no USB, no adb, no fastboot, no flash, no reboot, no /data mutation"
+  echo
+
+  echo "## frozen artifacts and manifest"
+  require_hash "$SOURCE_SYSTEM_B" "$SOURCE_SYSTEM_B_SHA256"
+  require_hash "$SOURCE_SPARSE" "$SOURCE_SPARSE_SHA256"
+  require_hash "$SYSTEM_B_IMG" "$SYSTEM_B_SHA256"
+  require_hash "$SUPER_SPARSE" "$SUPER_SPARSE_SHA256"
+  require_hash "$LOCAL_APK" "$LOCAL_APK_SHA256"
+  [ "$(manifest_value "$MANIFEST" source_variant)" = "$SOURCE_VARIANT" ] || die "manifest source variant mismatch"
+  [ "$(manifest_value "$MANIFEST" system_b_sha256)" = "$SYSTEM_B_SHA256" ] || die "manifest system hash mismatch"
+  [ "$(manifest_value "$MANIFEST" super_sparse_sha256)" = "$SUPER_SPARSE_SHA256" ] || die "manifest sparse hash mismatch"
+  [ "$(manifest_value "$MANIFEST" changed_partitions)" = "system_b" ] || die "manifest changed partition boundary mismatch"
+  echo "artifact_hashes=ok"
+
+  echo "## AVB/FEC and ext4"
+  [ "$(size_bytes "$SYSTEM_B_IMG")" -eq "$SYSTEM_B_PARTITION_SIZE" ] || die "system_b partition size mismatch"
+  python3 "$AVBTOOL" info_image --image "$SYSTEM_B_IMG" > "${VERIFY_WORK_DIR}/system-b-avb-info.txt"
+  grep -q "Image size:               ${SYSTEM_B_PARTITION_SIZE} bytes" "${VERIFY_WORK_DIR}/system-b-avb-info.txt" \
+    || die "AVB image size mismatch"
+  grep -q "Original image size:      ${SYSTEM_B_EXT4_SIZE} bytes" "${VERIFY_WORK_DIR}/system-b-avb-info.txt" \
+    || die "AVB original image size mismatch"
+  grep -q 'FEC num roots:         2' "${VERIFY_WORK_DIR}/system-b-avb-info.txt" || die "FEC roots missing"
+  cp -c "$SYSTEM_B_IMG" "$PURE_EXT4"
+  python3 "$AVBTOOL" erase_footer --image "$PURE_EXT4"
+  [ "$(size_bytes "$PURE_EXT4")" -eq "$SYSTEM_B_EXT4_SIZE" ] || die "pure ext4 size mismatch"
+  fsck_ro "$PURE_EXT4" "${VERIFY_WORK_DIR}/system-b-e2fsck-fn.txt"
+  [ "$(debugfs_stat_value "$PURE_EXT4" 'Block count')" -eq "$((SYSTEM_B_EXT4_SIZE / 4096))" ] \
+    || die "ext4 block count mismatch"
+  [ "$(debugfs_stat_value "$PURE_EXT4" 'Free blocks')" -eq "$SYSTEM_B_FREE_BLOCKS" ] \
+    || die "ext4 free block count mismatch"
+  [ "$(read_u32_le "$PURE_EXT4" 1072)" = "$E2FSPROGS_FAKE_TIME" ] || die "ext4 wtime changed"
+  [ "$(read_u32_le "$PURE_EXT4" 1088)" = "$E2FSPROGS_FAKE_TIME" ] || die "ext4 lastcheck changed"
+  echo "system_b_avb_fec_ext4=ok"
+
+  echo "## embedded Kotlin Sidebar and OEM carrier boundary"
+  source_apk="${VERIFY_WORK_DIR}/Sidebar-source.apk"
+  embedded_apk="${VERIFY_WORK_DIR}/Sidebar-candidate.apk"
+  classes_dex="${VERIFY_WORK_DIR}/classes.dex"
+  debugfs_dump "$SOURCE_SYSTEM_B" "$APK_PATH" "$source_apk"
+  debugfs_dump "$PURE_EXT4" "$APK_PATH" "$embedded_apk"
+  require_hash "$source_apk" "$SOURCE_APK_SHA256"
+  require_hash "$embedded_apk" "$LOCAL_APK_SHA256"
+  cmp -s "$embedded_apk" "$LOCAL_APK" || die "embedded APK differs from reviewed local carrier"
+  unzip -t "$embedded_apk" >/dev/null
+  unzip -p "$embedded_apk" classes.dex > "$classes_dex"
+  require_hash "$classes_dex" "$CLASSES_DEX_SHA256"
+  verify_apk_delta_and_signing_block "$source_apk" "$embedded_apk"
+  verify_expected_invalid_signature source_oem_sidebar "$source_apk"
+  verify_expected_invalid_signature candidate_kotlin_sidebar "$embedded_apk"
+  "$DEBUGFS" -R "stat ${APK_PATH}" "$PURE_EXT4" 2>/dev/null > "${VERIFY_WORK_DIR}/Sidebar.stat.txt"
+  grep -q 'Type: regular.*Mode:  0644' "${VERIFY_WORK_DIR}/Sidebar.stat.txt" || die "Sidebar mode changed"
+  grep -q 'User:[[:space:]]*0[[:space:]]*Group:[[:space:]]*0' "${VERIFY_WORK_DIR}/Sidebar.stat.txt" \
+    || die "Sidebar owner changed"
+  grep -Fq "security.selinux (25) = \"${SYSTEM_SELABEL}" "${VERIFY_WORK_DIR}/Sidebar.stat.txt" \
+    || die "Sidebar SELinux label changed"
+  echo "embedded_sidebar_carrier=ok"
+
+  echo "## manifest component and compile-only OEM ABI boundary"
+  "$DEXDUMP" -d "$classes_dex" > "${VERIFY_WORK_DIR}/dexdump.txt"
+  required_classes=(
+    'Lcom/smartisanos/sidebar/SidebarApplication;'
+    'Lcom/smartisanos/sidebar/SidebarService;'
+    'Lcom/smartisanos/sidebar/SidebarBackupAgent;'
+    'Lcom/smartisanos/sidebar/DictionaryReceiver;'
+    'Lcom/smartisanos/sidebar/comm/BootCompleteReceiver;'
+    'Lcom/smartisanos/sidebar/comm/DingDingReceiver;'
+    'Lcom/smartisanos/sidebar/toparea/receiver/ShortcutReceiver;'
+    'Lcom/smartisanos/sidebar/toparea/receiver/SyncDataReceiver;'
+    'Lcom/smartisanos/sidebar/toparea/receiver/PickedContactReceiver;'
+    'Lcom/smartisanos/sidebar/toparea/receiver/FlightNumQueryResultReceiver;'
+    'Lcom/smartisanos/sidebar/toparea/receiver/KeyguardReceiver;'
+    'Lcom/smartisanos/sidebar/toparea/widget/receiver/MmsCardDataReceiver;'
+    'Lcom/smartisanos/sidebar/storage/SidebarCallProvider;'
+    'Lcom/smartisanos/sidebar/storage/db/SidebarSyncProvider;'
+    'Lcom/smartisanos/sidebar/storage/db/IdeaPillsSyncProvider;'
+    'Lcom/smartisanos/sidebar/storage/ForceTouchProvider;'
+    'Lcom/smartisanos/sidebar/revone/ClipBordActivity;'
+    'Lcom/smartisanos/sidebar/setting/SettingActivity;'
+    'Lcom/smartisanos/sidebar/setting/RevOneSettingActivity;'
+    'Lcom/smartisanos/sidebar/setting/AddContactActivity;'
+    'Lcom/smartisanos/sidebar/setting/AddApplicationActivity;'
+    'Lcom/smartisanos/sidebar/setting/AddResolveInfoGroupActivtiy;'
+    'Lcom/smartisanos/sidebar/setting/ToolsSwitchActivity;'
+    'Lcom/smartisanos/sidebar/setting/SectorItemSettingActivity;'
+    'Lcom/smartisanos/sidebar/setting/ThumbTriggerAreaOptionsActivity;'
+    'Lcom/smartisanos/sidebar/revone/sticky/RecentFileStickyActivity;'
+    'Lcom/smartisanos/sidebar/revone/sticky/RecentPhotoStickyActivity;'
+    'Lcom/smartisanos/sidebar/revone/sticky/ClipboardStickyActivity;'
+    'Lcom/smartisanos/sidebar/revone/sticky/QuickSnippetStickActivity;'
+    'Landroid/support/v4/app/CoreComponentFactory;'
+    'Lcom/squareup/leakcanary/internal/DisplayLeakActivity;'
+  )
+  for descriptor in "${required_classes[@]}"; do
+    grep -Fq "Class descriptor  : '${descriptor}'" "${VERIFY_WORK_DIR}/dexdump.txt" \
+      || die "missing manifest component class: ${descriptor}"
+  done
+  for descriptor in \
+    'Lsmartisanos/view/ActivityStackView;' \
+    'Lsmartisanos/api/WindowManagerSmt;' \
+    'Lsmartisanos/api/LayoutParamsSmt;' \
+    'Landroid/view/WindowManagerGlobal;' \
+    'Landroid/view/FooDisplayResultInfo;' \
+    'Lcom/android/internal/sidebar/ISidebar;' \
+    'Lcom/android/internal/sidebar/ISidebarService;' \
+    'Lcom/android/internal/sidebar/ILauncher;'
+  do
+    ! grep -Fq "Class descriptor  : '${descriptor}'" "${VERIFY_WORK_DIR}/dexdump.txt" \
+      || die "compile-only OEM stub leaked into production dex: ${descriptor}"
+  done
+  for reference in \
+    'Lsmartisanos/view/ActivityStackView;' \
+    'Lsmartisanos/api/WindowManagerSmt;' \
+    'Landroid/view/WindowManagerGlobal;' \
+    'Landroid/view/FooDisplayResultInfo;' \
+    'Lcom/android/internal/sidebar/ISidebarService;'
+  do
+    grep -aFq "$reference" "$classes_dex" || die "missing OEM runtime reference: ${reference}"
+  done
+  if [ "$RESULT_TAG" = "SIDEBAR_KOTLIN_REWRITE_1" ] || \
+    [ "$RESULT_TAG" = "SIDEBAR_KOTLIN_REWRITE_2" ] || \
+    [ "$RESULT_TAG" = "SIDEBAR_KOTLIN_REWRITE_3" ] || \
+    [ "$RESULT_TAG" = "SIDEBAR_KOTLIN_REWRITE_4" ] || \
+    [ "$RESULT_TAG" = "SIDEBAR_KOTLIN_REWRITE_5" ]; then
+    for compatibility_marker in \
+      'enabled_accessibility_services' \
+      'AccessibilityServicesChanged' \
+      'FrameworkRegistrationPolicy'
+    do
+      grep -aFq "$compatibility_marker" "$classes_dex" \
+        || die "missing Sidebar .1 compatibility marker: ${compatibility_marker}"
+    done
+    echo "accessibility_observer_and_registration_retry=ok"
+  fi
+  if [ "$RESULT_TAG" = "SIDEBAR_KOTLIN_REWRITE_2" ] || \
+    [ "$RESULT_TAG" = "SIDEBAR_KOTLIN_REWRITE_3" ] || \
+    [ "$RESULT_TAG" = "SIDEBAR_KOTLIN_REWRITE_4" ] || \
+    [ "$RESULT_TAG" = "SIDEBAR_KOTLIN_REWRITE_5" ]; then
+    for interaction_marker in \
+      'SidebarAppStripOrder' \
+      'REJECT_LIMIT'
+    do
+      grep -aFq "$interaction_marker" "$classes_dex" \
+        || die "missing Sidebar .2 interaction marker: ${interaction_marker}"
+    done
+    echo "app_strip_reorder_and_selection_limit=ok"
+  fi
+  if [ "$RESULT_TAG" = "SIDEBAR_KOTLIN_REWRITE_3" ] || \
+    [ "$RESULT_TAG" = "SIDEBAR_KOTLIN_REWRITE_4" ] || \
+    [ "$RESULT_TAG" = "SIDEBAR_KOTLIN_REWRITE_5" ]; then
+    visual_history_marker="recent_history_icon"
+    if [ "$RESULT_TAG" = "SIDEBAR_KOTLIN_REWRITE_5" ]; then
+      visual_history_marker="onestep_history_normal"
+    fi
+    for visual_marker in \
+      'sidebar_topview_bottom_bg' \
+      'task_view_bg' \
+      "$visual_history_marker"
+    do
+      grep -aFq "$visual_marker" "$classes_dex" \
+        || die "missing Sidebar .3 visual-restoration marker: ${visual_marker}"
+    done
+    echo "stock_visual_shell_geometry_and_assets=ok"
+  fi
+  if [ "$RESULT_TAG" = "SIDEBAR_KOTLIN_REWRITE_4" ] || \
+    [ "$RESULT_TAG" = "SIDEBAR_KOTLIN_REWRITE_5" ]; then
+    for visual_contract_marker in \
+      'side_area_item_width' \
+      'side_area_item_height' \
+      'task_view_item_margin'
+    do
+      grep -aFq "$visual_contract_marker" "$classes_dex" \
+        || die "missing Sidebar .4 visual-contract marker: ${visual_contract_marker}"
+    done
+    echo "black_background_padding_and_oem_task_geometry=ok"
+  fi
+  if [ "$RESULT_TAG" = "SIDEBAR_KOTLIN_REWRITE_5" ]; then
+    for restored_tool_marker in \
+      'pin_current_task' \
+      'tnt_translate_mode' \
+      'showFooDisplay' \
+      'FooResultDisplay' \
+      'onestep_history_down' \
+      'onestep_dict_entry_down'
+    do
+      grep -aFq "$restored_tool_marker" "$classes_dex" \
+        || die "missing Sidebar .5 restored-tool marker: ${restored_tool_marker}"
+    done
+    echo "stock_icon_frame_gap_and_three_tool_contracts=ok"
+  fi
+  echo "manifest_components_and_oem_abi=ok"
+
+  echo "## logical partition metadata and sparse extent hashes"
+  dump_sparse_prefix "$SUPER_SPARSE" "$PREFIX_RAW"
+  "$LPDUMP" -s 0 "$PREFIX_RAW" > "${VERIFY_WORK_DIR}/lpdump-slot0.txt"
+  "$LPDUMP" -s 1 "$PREFIX_RAW" > "${VERIFY_WORK_DIR}/lpdump-slot1.txt"
+  grep -q 'Metadata version: 10.0' "${VERIFY_WORK_DIR}/lpdump-slot1.txt" || die "metadata version changed"
+  grep -q 'Metadata max size: 65536 bytes' "${VERIFY_WORK_DIR}/lpdump-slot1.txt" || die "metadata max size changed"
+  grep -q 'Metadata slot count: 3' "${VERIFY_WORK_DIR}/lpdump-slot1.txt" || die "metadata slot count changed"
+  [ "$(grep -c 'Maximum size: 5364514816 bytes' "${VERIFY_WORK_DIR}/lpdump-slot1.txt")" -eq 2 ] \
+    || die "dynamic group limits changed"
+  verify_sparse_extent system_a 2048 5961552 ed8dc9ba6a704f5cd9eb9fa812dbcfce860a219fe2d6c47404f06cd575a32108
+  verify_sparse_extent product_a 5963776 499640 582138953c49dd7600e62c892ea238821aa9a81e96909c64746efee424a93a00
+  verify_sparse_extent vendor_a 6463488 1839392 bd9be6dc075740e3e5ec214a617fddb54763d330a4ece3f3987c73e2097e344d
+  verify_sparse_extent odm_a 8304640 1792 20103d3dde8c2085fc3d85b35f933bf0699371ae60a4e288b3e6c8ae51a559dd
+  verify_sparse_extent system_b 8306688 6348408 "$SYSTEM_B_SHA256"
+  verify_sparse_extent system_ext_b 14655488 578352 3f994cb1a7f2e82af007969ce7035e0ded83da90a0bef20f6142ac7e303c4f6a
+  verify_sparse_extent product_b 15235072 334200 21757366972626221c8a1cb2c4492a4edc812f037814c94bebe5e127abc23b57
+  verify_sparse_extent vendor_b 15570944 1696608 f97230d6c810f08008180b9e1a56ec95d51bf7cc63df78ceffec9e2a37dca44f
+  verify_sparse_extent odm_b 17268736 2064 8ffd2ccb8585e8cfb6ea7bcd108057025e33d47da4a5992fdd3ad71eb515474b
+  echo "frozen_retained_partitions=ok"
+  echo "sparse_system_b_slice=ok"
+  echo "raw_super_status=not_materialized_space_bounded"
+
+  echo "result=PASS_OFFLINE_IMAGE_${RESULT_TAG}"
+} 2>&1 | tee "$REPORT"
+
+echo "Offline verify report: ${REPORT}"
+echo "Flash gate: exact user confirmation remains required."

@@ -26,7 +26,163 @@ fastboot -s REDACTED_DEVICE_SERIAL getvar current-slot
 fastboot -s REDACTED_DEVICE_SERIAL getvar is-userspace
 ```
 
-## Stable Baselines
+## Current Physical And Stable Baselines
+
+Previous physical test image:
+
+```text
+v0.sidebar-kotlin-rewrite
+hard-rom/build/super-otatrust-v0.sidebar-kotlin-rewrite.sparse.img
+sha256: 7c3aa9b707bf5cbf8f9716c998052e060e5d1034350fbfa69a6b8af4e1800eef
+local image status: removed on 2026-08-03 after explicit cleanup confirmation;
+                    reports and checksum evidence remain
+status: confirmed B-slot flash, boot wait, dedicated read-only verifier, and
+        short health audit PASS; first manual One Step entry diagnostic FAIL
+        on 2026-08-03
+proof: package path/hash, uid 1000, process, system_server service binding,
+       four providers, four windows, Launcher/Keyguard, and zero target
+       fatal/ABI markers
+boundary: manual requests reach Kotlin Binder but are rejected as
+          ACCESSIBILITY_ENABLED due eager-read startup incompatibility; not a
+          functional or visual baseline
+accepted rollback: v0.kg2-torch-observer-null-guard
+  hard-rom/build/super-otatrust-v0.kg2-torch-observer-null-guard.sparse.img
+  sha256: 160ce0055b33517db545e0c653d456b313f92c4449d0d22d9df56ccb50806362
+```
+
+Previous physical Sidebar compatibility candidate:
+
+```text
+v0.sidebar-kotlin-rewrite.1
+hard-rom/build/super-otatrust-v0.sidebar-kotlin-rewrite.1.sparse.img
+sha256: 52d4694d5912d812935116ee13683536d64104714a21c37e06eb4452d6d5e344
+local image status: sparse and system_b removed on 2026-08-03 after explicit
+                    cleanup confirmation; reports and checksum evidence remain
+status: 34 JVM tests, release/R8, independent offline verification, confirmed
+        B-slot flash, boot, and dedicated read-only device verification PASS
+repair: observer-driven accessibility state plus bounded framework registration
+live boundary: framework registration retries exhaust because this ROM has no
+               global ServiceManager sidebar entry; bound zoom path is healthy;
+               first attempt correctly hit KEYGUARD_SHOWING before dismiss;
+               unlocked retry entered type-2 with top/side windows visible
+result: PASS_MANUAL_ENTRY_SIDEBAR_KOTLIN_REWRITE_1_UNLOCKED
+evidence: hard-rom/inspect/v0.sidebar-kotlin-rewrite.1/verify-manual-entry-unlocked-20260803-172208.txt
+```
+
+Previous physical Sidebar second-half candidate:
+
+```text
+v0.sidebar-kotlin-rewrite.2
+hard-rom/build/super-otatrust-v0.sidebar-kotlin-rewrite.2.sparse.img
+sha256: 5be1000ed07277c7ab107efde706e17347b267f1093ddf6a7915f10a2df6b523
+status: 37 JVM tests, release/R8, independent offline image verification,
+        connected preflight, B-slot flash, boot, and read-only device PASS
+scope: pure app-strip reorder, stock weight normalization, batched Provider
+       persistence, 20-app limit, and enter/exit/opposite-side re-entry contract
+results: PASS_OFFLINE_IMAGE_SIDEBAR_KOTLIN_REWRITE_2
+         PASS_OFFLINE_PREFLIGHT_SIDEBAR_KOTLIN_REWRITE_2
+         connected preflight exit 0
+         PASS_READ_ONLY_SIDEBAR_KOTLIN_REWRITE_2
+         PASS_POST_FLASH_HEALTH_SIDEBAR_KOTLIN_REWRITE_2_WITH_OPTIONAL_REGISTRATION_EXHAUSTED
+physical boundary: B slot previously ran .2; PID 3326/UID 1000, system_server binding,
+                   four providers/windows, zero target crash/ABI markers;
+                   manual reorder/persistence and right exit/reentry pass;
+                   framework reason-100 type-1 entry and exact left geometry pass
+gesture boundary: squeeze/smart-key is fixed-right by OEM design; use the
+                  upper-left diagonal gesture from hidden state for type 1
+interaction result: PASS_MANUAL_INTERACTION_SIDEBAR_KOTLIN_REWRITE_2
+evidence: hard-rom/inspect/v0.sidebar-kotlin-rewrite.2/type1-trace/type1-geometry-v0.sidebar-kotlin-rewrite.2-20260803-185758.txt
+```
+
+Previous physical Sidebar visual-restoration candidate:
+
+```text
+v0.sidebar-kotlin-rewrite.3
+hard-rom/build/super-otatrust-v0.sidebar-kotlin-rewrite.3.sparse.img
+sha256: 9376a83f033d9afc2d566fa1ece62c3e0ad1b3f9970d1791835f535a11584806
+system_b sha256: 0ddab8270b4d708680d8224b8430bed31efc2648c558038cf03dd1a28809d5b7
+APK sha256: 0400c3d0d96e53dbf9e9961d82cac3846bf88d4aebfbf24bce76418b9d9ea399
+status: 39 JVM tests and release/R8 pass; builder, independent offline image
+        verifier, connected preflight, confirmed B-slot flash, boot, and
+        dedicated read-only device verification pass
+scope: pure visual planner; stock bottom-aligned top strip, 45 dp icon-only
+       tools, retained stock tool order/assets, and three task_view_bg cells
+results: PASS_OFFLINE_IMAGE_SIDEBAR_KOTLIN_REWRITE_3
+         PASS_OFFLINE_PREFLIGHT_SIDEBAR_KOTLIN_REWRITE_3
+         PASS_FASTBOOT_GUARD_SIDEBAR_KOTLIN_REWRITE_3
+         PASS_FLASH_COMMANDS_SIDEBAR_KOTLIN_REWRITE_3
+         PASS_BOOT_WAIT_SIDEBAR_KOTLIN_REWRITE_3
+         PASS_READ_ONLY_SIDEBAR_KOTLIN_REWRITE_3
+physical boundary: B slot previously ran .3; live APK hash matches; PID 3254/UID 1000,
+                   system_server binding, four providers/windows, root,
+                   SELinux, Launcher, and Keyguard gates pass
+visual boundary: left/right entry and shell simplification pass, but 1:1 fails;
+                 top colors differ, the strip is 5 px low, and the planner's
+                 268 px/5 px task geometry differs from OEM 267 px/6 px
+evidence: hard-rom/inspect/v0.sidebar-kotlin-rewrite.3/verify-v0.sidebar-kotlin-rewrite.3-device-read-only-20260803-195146.txt
+visual evidence: hard-rom/inspect/v0.sidebar-kotlin-rewrite.3/visual-live-20260803-1947/visual-comparison-v0.sidebar-kotlin-rewrite.3.txt
+```
+
+Previous physical Sidebar pixel correction:
+
+```text
+v0.sidebar-kotlin-rewrite.4
+hard-rom/build/super-otatrust-v0.sidebar-kotlin-rewrite.4.sparse.img
+sha256: e2c4f0e111800b713543da1b3bd23983e9dca575306eb16e7e3333eb5d42974a
+system_b sha256: 377f4b943ab84d57b0b46cc99cb8d9a50c230c9f05b7a3db5f6e9db9ca4c3c3a
+APK sha256: c499ae8ab90b5797b90e434c64608dd84e592919b7722809fb71f4d4a8db66ac
+status: 39 JVM tests and release/R8 pass; builder, independent offline image
+        verifier, connected preflight, flash, boot, dedicated device verifier,
+        and short health gate pass
+scope: visual shell only; black top base, retained 5 px content-bottom gap,
+       and exact 267x579 px task cells with literal 6 px spacing
+results: PASS_OFFLINE_IMAGE_SIDEBAR_KOTLIN_REWRITE_4
+         PASS_OFFLINE_PREFLIGHT_SIDEBAR_KOTLIN_REWRITE_4
+         PASS_FASTBOOT_GUARD_SIDEBAR_KOTLIN_REWRITE_4
+         PASS_FLASH_COMMANDS_SIDEBAR_KOTLIN_REWRITE_4
+         PASS_BOOT_WAIT_SIDEBAR_KOTLIN_REWRITE_4
+         PASS_READ_ONLY_SIDEBAR_KOTLIN_REWRITE_4
+         PASS_POST_FLASH_HEALTH_SIDEBAR_KOTLIN_REWRITE_4_WITH_OPTIONAL_REGISTRATION_EXHAUSTED
+functional boundary: immutable reducer, accessibility compatibility,
+                     registration retry, Binder, Provider persistence,
+                     app-strip policy, and gesture propagation are unchanged
+live boundary: physical B slot previously ran .4; exact APK hash, UID 1000/PID 3236,
+               system_server binding, four providers/windows, root, SELinux,
+               Launcher, Keyguard, and 10-second stability pass; left/right 1:1
+               screenshots remain manual
+evidence: hard-rom/inspect/v0.sidebar-kotlin-rewrite.4/verify-v0.sidebar-kotlin-rewrite.4-device-read-only-20260803-202723.txt
+```
+
+Current physical Sidebar visual/tool correction:
+
+```text
+v0.sidebar-kotlin-rewrite.5
+hard-rom/build/super-otatrust-v0.sidebar-kotlin-rewrite.5.sparse.img
+sha256: ddd55d57bc91c656d4ca0ca46560aab30181e588cf2d485273e96e276731c129
+system_b sha256: e1cc0458ef7bc7be65bdd21d95d258d88f090f985615646fffb58062e9b1e21d
+APK sha256: 54399ae9e132f16a1e3b380be78009d9e4d924073eab4d53429f3a0b30d69657
+status: 15 test classes/47 JVM tests, release/R8, classes.dex-only carrier,
+        independent offline image verification, local preflight, confirmed
+        B-slot flash, boot, delayed device verifier, and health gate pass
+scope: retained task background underlay, stock app slot/frame/content ratio,
+       and pure-policy PIN/recent/dictionary restoration with thin OEM adapters
+results: PASS_OFFLINE_IMAGE_SIDEBAR_KOTLIN_REWRITE_5
+         PASS_OFFLINE_PREFLIGHT_SIDEBAR_KOTLIN_REWRITE_5
+         PASS_FASTBOOT_GUARD_SIDEBAR_KOTLIN_REWRITE_5
+         PASS_FLASH_COMMANDS_SIDEBAR_KOTLIN_REWRITE_5
+         PASS_BOOT_WAIT_SIDEBAR_KOTLIN_REWRITE_5
+         PASS_READ_ONLY_SIDEBAR_KOTLIN_REWRITE_5
+         PASS_POST_FLASH_HEALTH_SIDEBAR_KOTLIN_REWRITE_5_WITH_OPTIONAL_REGISTRATION_EXHAUSTED
+physical boundary: B slot runs .5; 9/9 writes in 233.920 seconds, misc erased,
+                   boot reached 1|_b|stopped|orange
+live boundary: exact APK hash, UID 1000/PID 3277, system_server binding, four
+               Providers/windows, root, SELinux, Launcher, Keyguard, and
+               10-second stability pass. The first verifier at about two
+               seconds saw only two windows; the delayed rerun passed all four.
+               Task seams, icon spacing, pixel parity, and all three top-tool
+               interactions remain user/manual checks.
+evidence: hard-rom/inspect/v0.sidebar-kotlin-rewrite.5/verify-v0.sidebar-kotlin-rewrite.5-device-read-only-20260803-222202.txt
+```
 
 Fast local rollback:
 
@@ -42,6 +198,10 @@ Current local large-image retention after the latest cleanup:
 ```text
 keep as direct flash/rollback targets:
   hard-rom/build/super-otatrust-v0.4-debloat-exact-current.sparse.img
+  hard-rom/build/super-otatrust-v0.kg2-torch-observer-null-guard.sparse.img
+  hard-rom/build/super-otatrust-v0.sidebar-kotlin-rewrite.3.sparse.img
+  hard-rom/build/super-otatrust-v0.sidebar-kotlin-rewrite.4.sparse.img
+  hard-rom/build/super-otatrust-v0.sidebar-kotlin-rewrite.5.sparse.img
   hard-rom/build/super-otatrust-v0.35.2-webview-m150-clean-product-residue.sparse.img
     current live-proven WebView cleanup image; removes old product WebView
     backup/oat residue on top of v0.35.1
@@ -81,6 +241,7 @@ retired local verifier partition intermediates:
   hard-rom/build/system-otatrust-v0.29-sidebar-topbar-hide.img
 
 removed from Mac-local direct flash targets:
+  v0.sidebar-kotlin-rewrite sparse, v0.sidebar-kotlin-rewrite.1 sparse and system_b,
   v0.5, v0.6, v0.7, v0.8, v0.10, v0.12, SystemUI certprobe no-op,
   v0.17a sparse, v0.17b sparse, v0.17-all, v0.22, v0.24, v0.25,
   SystemUI certprobe no-op on v0.24, v0.11, v0.11.1, v0.26a.2,

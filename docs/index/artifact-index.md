@@ -173,6 +173,68 @@ tools/r2-sparse-partition-patch.py
   sparse output directly when a partition range crosses FILL/DONT_CARE chunks,
   avoiding a full raw-super expansion.
 
+apps/SidebarRewrite/
+apps/SidebarRewriteStubs/
+tools/r2-build-sidebar-kotlin-rewrite-apk.sh
+tools/r2-hardrom-build-sidebar-kotlin-rewrite.sh
+tools/r2-sparse-extent-tool.py
+tools/r2-verify-sidebar-kotlin-rewrite.sh
+tools/r2-sidebar-kotlin-rewrite-offline-preflight.sh
+tools/r2-verify-sidebar-kotlin-rewrite-device.sh
+tools/r2-verify-sidebar-kotlin-rewrite-1.sh
+tools/r2-sidebar-kotlin-rewrite-1-offline-preflight.sh
+tools/r2-verify-sidebar-kotlin-rewrite-1-device.sh
+tools/r2-verify-sidebar-kotlin-rewrite-2.sh
+tools/r2-sidebar-kotlin-rewrite-2-offline-preflight.sh
+tools/r2-verify-sidebar-kotlin-rewrite-2-device.sh
+tools/r2-live-flash-sidebar-kotlin-rewrite-2.sh
+tools/r2-verify-sidebar-kotlin-rewrite-2-health.sh
+tools/r2-verify-sidebar-kotlin-rewrite-2-interaction.sh
+tools/r2-verify-sidebar-kotlin-rewrite-3.sh
+tools/r2-sidebar-kotlin-rewrite-3-offline-preflight.sh
+tools/r2-verify-sidebar-kotlin-rewrite-3-device.sh
+tools/r2-live-flash-sidebar-kotlin-rewrite-3.sh
+tools/r2-verify-sidebar-kotlin-rewrite-4.sh
+tools/r2-sidebar-kotlin-rewrite-4-offline-preflight.sh
+tools/r2-verify-sidebar-kotlin-rewrite-4-device.sh
+tools/r2-live-flash-sidebar-kotlin-rewrite-4.sh
+tools/r2-verify-sidebar-kotlin-rewrite-4-health.sh
+tools/r2-verify-sidebar-kotlin-rewrite-5.sh
+tools/r2-sidebar-kotlin-rewrite-5-offline-preflight.sh
+tools/r2-verify-sidebar-kotlin-rewrite-5-device.sh
+tools/r2-live-flash-sidebar-kotlin-rewrite-5.sh
+tools/r2-verify-sidebar-kotlin-rewrite-5-health.sh
+  Kotlin/functional-core replacement for `com.smartisanos.sidebar`, compile-only
+  current-ROM OEM ABI declarations, OEM APK carrier builder, 64 MiB system_b
+  growth/sparse-super builder, space-bounded sparse extent hasher/extractor,
+  independent offline verifier, local-only flash-readiness packet, and prepared
+  post-flash read-only verifier. The base `v0.sidebar-kotlin-rewrite` is the
+  previous physical/read-only-PASS but interaction-FAIL image. The `.1`
+  wrappers freeze the observer-driven accessibility and bounded-registration
+  repair previously proven on physical B with unlocked-entry PASS. The `.2`
+  wrappers freeze the app-strip reorder/persistence, 20-app picker limit, and
+  exit/re-entry contract candidate. `.2` is now the physical B-slot image with
+  connected preflight, flash, boot, dedicated read-only, and short process-
+  health PASS. The interaction verifier proves drag reorder, normalized DB
+  persistence, right exit/re-entry, the framework reason-100 type-1 path, and
+  exact left-mode magnification/window geometry. The earlier partial result was
+  traced to use of the OEM squeeze path, which is fixed-right by design. The
+  `.3` wrappers freeze the pure visual-restoration plan and exact APK/system_b/
+  sparse hashes. `.3` is the current physical B-slot image: package/window and
+  left/right structure pass, while exact visual parity fails on background,
+  5 px placement, and task-cell geometry. The `.4` wrappers freeze the minimal
+  black-background, retained 5 px padding, and 267x579/6 px geometry correction.
+  Its independent offline image verifier, connected preflight, exact-confirmed
+  flash, boot, dedicated read-only verifier, and short health gate pass. `.4`
+  remains the current physical B-slot image, but the user rejected its visible
+  task seams, app-icon visual gaps, and three nonfunctional top tools. The `.5`
+  wrappers freeze the retained task-background underlay, stock app icon frame/
+  content ratio, PIN/recent/dictionary pure policies and OEM adapters, plus the
+  exact APK/system_b/sparse hashes. `.5` passes build, independent offline image
+  verification, local-only preflight, exact-confirmed B-slot flash, delayed
+  read-only device verification, and short process health. `.5` is now the
+  physical image; pixel parity and the three tool interactions remain manual.
+
 tools/r2-live-flash-preflight.sh
   Read-only flash preflight for the current live gates. It verifies expected
   sparse-image hashes, v0.4 rollback readiness, latest offline evidence reports,
