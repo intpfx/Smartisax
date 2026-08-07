@@ -198,55 +198,18 @@ Current local large-image retention after the latest cleanup:
 ```text
 keep as direct flash/rollback targets:
   hard-rom/build/super-otatrust-v0.4-debloat-exact-current.sparse.img
-  hard-rom/build/super-otatrust-v0.kg2-torch-observer-null-guard.sparse.img
-  hard-rom/build/super-otatrust-v0.sidebar-kotlin-rewrite.3.sparse.img
-  hard-rom/build/super-otatrust-v0.sidebar-kotlin-rewrite.4.sparse.img
   hard-rom/build/super-otatrust-v0.sidebar-kotlin-rewrite.5.sparse.img
-  hard-rom/build/super-otatrust-v0.35.2-webview-m150-clean-product-residue.sparse.img
-    current live-proven WebView cleanup image; removes old product WebView
-    backup/oat residue on top of v0.35.1
-  hard-rom/build/super-otatrust-v0.36.1-smartisax-shell-debloat-arsc-align.sparse.img
-    current live-verified Smartisax browser/Home system-shell follow-up; fixes
-    v0.36 target R+ resources.arsc alignment failure
-  hard-rom/build/super-otatrust-v0.37a-textboom-live-system-base.sparse.img
-    flashed and pre-clean live-verified TextBoom v3.2.2 live APK system-base
-    promotion; the first PackageManager cleanup attempt failed, so active
-    TextBoom still resolves from the /data/app updated-system shadow
-  hard-rom/build/super-otatrust-v0.37b-textboom-live-system-libs-deodex.sparse.img
-    built, offline-verified, live-preflighted, flashed, read-only verified, and
-    post-shadow-repair verified follow-up that keeps the TextBoom v3.2.2
-    system APK byte-identical, adds the 13 system-side armeabi-v7a native
-    libraries under /system/app/TextBoom/lib/arm, removes stale TextBoom
-    oat/vdex, and has Big Bang BOOM_TEXT functional proof from the system
-    package
-  hard-rom/build/super-otatrust-v0.38-sidebar-font-ocr-disabled.sparse.img
-    previous live-verified Sidebar font OCR stage-1 behavioral stop; retained
-    Sidebar/One Step panel, Big Bang/TextBoom, M150 WebView, BrowserChrome,
-    and Smartisax
-  hard-rom/build/super-otatrust-v0.39-sidebar-font-ocr-deleted.sparse.img
-    current live-verified B-slot target; deletes Sidebar/One Step font OCR
-    classes and Sidebar-local Intsig/CamScanner SDK copy while retaining the
-    Sidebar panel, Big Bang/TextBoom, M150 WebView, BrowserChrome, and
-    Smartisax
 
-retired local verifier partition intermediates:
-  hard-rom/build/system-otatrust-v0.17a-system-apk-only-locale-prune.img
-  hard-rom/build/product-otatrust-v0.17b-product-system_ext-apk-only-locale-prune.img
-  hard-rom/build/system_ext-otatrust-v0.17b-product-system_ext-apk-only-locale-prune.img
-  hard-rom/build/system-otatrust-v0.26a.2-launcher-entry-hide-v2cert-cachebump.img
-  hard-rom/build/system-otatrust-v0.26b-sara-launcher-entry-hide-v2cert-cachebump.img
-  hard-rom/build/system-otatrust-v0.26c-sidebar-launcher-entry-hide-v2cert-cachebump.img
-  hard-rom/build/system-otatrust-v0.27-cloud-service-debloat.img
-  hard-rom/build/system-otatrust-v0.28-wallet-handshaker-debloat.img
-  hard-rom/build/system-otatrust-v0.29-sidebar-topbar-hide.img
+v0.4 is the cold rollback baseline. Sidebar `.5` is the current physical
+candidate and has flash, boot, delayed read-only, and health PASS evidence;
+pixel parity and PIN/recent/dictionary interactions remain manual gates.
 
-removed from Mac-local direct flash targets:
-  v0.sidebar-kotlin-rewrite sparse, v0.sidebar-kotlin-rewrite.1 sparse and system_b,
-  v0.5, v0.6, v0.7, v0.8, v0.10, v0.12, SystemUI certprobe no-op,
-  v0.17a sparse, v0.17b sparse, v0.17-all, v0.22, v0.24, v0.25,
-  SystemUI certprobe no-op on v0.24, v0.11, v0.11.1, v0.26a.2,
-  v0.26b, v0.26c, v0.27, v0.28, v0.34 sparse, v0.35 sparse,
-  v0.35.1 sparse, and the v0.17a/v0.17b partition intermediates listed above.
+removed on 2026-08-07 while retaining scripts, manifests, hashes, and reports:
+  v0.kg2-torch-observer-null-guard sparse and system_b
+  v0.kg2-native-dock-visual-restoration-v74 sparse
+  v0.sidebar-kotlin-rewrite.3 sparse
+  v0.sidebar-kotlin-rewrite.4 sparse and system_b
+  v0.sidebar-kotlin-rewrite.5 system_b intermediate
 Check docs/rom-archive.md before assuming a historical sparse path exists.
 ```
 

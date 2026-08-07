@@ -1588,27 +1588,16 @@ case "$variant" in
     gate_note="First Keyguard behavior candidate on top of the live-accepted v0.kg2 no-op. It changes only classes2.dex KeyguardViewManager\$4.onChange(Z)V, adding a null guard before setTorchState, while retaining the original Smartisan certificate shell, held stock inode, package/shared-UID identity, and every unrelated payload. Flash only after its independent exact B-slot confirmation."
     ;;
   v0.kg2-native-dock|v0.kg2-native-dock-phase1)
-    die "v0.kg2-native-dock-phase1 is retired historical evidence. Use v0.kg2-native-dock-visual-restoration-v74."
+    die "v0.kg2-native-dock-phase1 is retired historical evidence. Use v0.sidebar-kotlin-rewrite.5."
     ;;
   v0.kg2-native-dock-phase1-shadow-repair)
-    die "v0.kg2-native-dock-phase1-shadow-repair is retired historical evidence. Use v0.kg2-native-dock-visual-restoration-v74."
+    die "v0.kg2-native-dock-phase1-shadow-repair is retired historical evidence. Use v0.sidebar-kotlin-rewrite.5."
     ;;
   v0.kg2-native-dock-visual-restoration)
-    die "v0.kg2-native-dock-visual-restoration is superseded and must not be flashed. Use v0.kg2-native-dock-visual-restoration-v74."
+    die "v0.kg2-native-dock-visual-restoration is superseded and must not be flashed. Use v0.sidebar-kotlin-rewrite.5."
     ;;
   v0.kg2-native-dock-visual-restoration-v74)
-    variant="v0.kg2-native-dock-visual-restoration-v74"
-    image="${ROOT_DIR}/hard-rom/build/super-otatrust-v0.kg2-native-dock-visual-restoration-v74.sparse.img"
-    image_hash="a7080de7958c991850378aa45dd88fbb4ed28c2b6280faddddec9378345a10d7"
-    verifier="${ROOT_DIR}/tools/r2-verify-v0.kg2-native-dock-visual-restoration-v74.sh"
-    report_dir="${ROOT_DIR}/hard-rom/inspect/v0.kg2-native-dock-visual-restoration-v74"
-    report_pattern="verify-v0.kg2-native-dock-visual-restoration-v74-offline-image-*.txt"
-    report_required_regex='result=PASS_OFFLINE_IMAGE_V0KG2_NATIVE_DOCK_VISUAL_RESTORATION_V74'
-    report_required_regex_extra='smartisax_native_dock_apk=ok'
-    report_required_regex_extra2='frozen_kg2_retained_partitions=ok'
-    report_required_regex_extra3='raw_layout=ok'
-    live_verify="tools/r2-verify-v0.kg2-native-dock-visual-restoration-v74-device.sh --read-only"
-    gate_note="Production Native Kotlin Dock visual restoration from current main, versionCode 74/versionName 0.7.23. It incorporates the live-v73 switch repair, keeps WebView map-only, retains the original Smartisax signer, hidden held stock inode, frozen kg2 payloads, and four WebRTC ABIs. This preflight is read-only; any flash still requires a separate exact B-slot confirmation."
+    die "v0.kg2-native-dock-visual-restoration-v74 is retired historical evidence. Use v0.sidebar-kotlin-rewrite.5."
     ;;
   v0.sidebar-kotlin-rewrite)
     image="${ROOT_DIR}/hard-rom/build/super-otatrust-v0.sidebar-kotlin-rewrite.sparse.img"

@@ -409,3 +409,41 @@ kept:
 free-space result:
   about 14 GiB -> about 23 GiB after deletion -> about 14 GiB after .5 build
 ```
+
+## 2026-08-07 Single-Worktree And Two-ROM Cleanup
+
+At the user's request, the local repository was consolidated to one `main`
+branch and the default worktree. The default worktree's Sidebar `.5` source,
+tools, and evidence were committed after its JVM, release, Python, and Agent
+offline gates passed. Three dirty historical worktrees were preserved as Git
+stashes before all auxiliary worktrees and unregistered fixture directories
+were removed.
+
+The local ROM policy was reduced to the original cold rollback and the latest
+physical health-verified candidate. Both retained hashes were rechecked before
+removing the superseded images:
+
+```text
+kept:
+  hard-rom/build/super-otatrust-v0.4-debloat-exact-current.sparse.img
+    sha256 313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5
+  hard-rom/build/super-otatrust-v0.sidebar-kotlin-rewrite.5.sparse.img
+    sha256 ddd55d57bc91c656d4ca0ca46560aab30181e588cf2d485273e96e276731c129
+
+removed while retaining scripts, manifests, hashes, and text evidence:
+  hard-rom/build/super-otatrust-v0.kg2-torch-observer-null-guard.sparse.img
+  hard-rom/build/super-otatrust-v0.kg2-native-dock-visual-restoration-v74.sparse.img
+  hard-rom/build/super-otatrust-v0.sidebar-kotlin-rewrite.3.sparse.img
+  hard-rom/build/super-otatrust-v0.sidebar-kotlin-rewrite.4.sparse.img
+  hard-rom/build/system-otatrust-v0.kg2-torch-observer-null-guard.img
+  hard-rom/build/system-otatrust-v0.sidebar-kotlin-rewrite.4.img
+  hard-rom/build/system-otatrust-v0.sidebar-kotlin-rewrite.5.img
+
+free-space result:
+  about 22 GiB before consolidation -> about 82 GiB available
+```
+
+Sidebar `.5` is stable within the recorded flash, boot, package/UID,
+Provider/window, delayed read-only, and short health gates. Pixel parity and
+PIN/recent/dictionary interaction acceptance remain manual and must not be
+upgraded to a full functional-acceptance claim.

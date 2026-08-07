@@ -757,56 +757,13 @@ current retained Smartisax sparse images:
   Rollback v0.4 sparse:
   `hard-rom/build/super-otatrust-v0.4-debloat-exact-current.sparse.img`
   sha256 `313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5`.
-  Previous live v0.portal6g sparse:
-  `hard-rom/build/super-otatrust-v0.portal6g-rvfc-media-tail.sparse.img`
-  sha256 `d3a938546f197e54ea1f7c08bf300b8d61bf91b9c389bca92a9ddfa018a038fb`.
-  Previous live v0.agent0.8 sparse:
-  `hard-rom/build/super-otatrust-v0.agent0.8-onestep-a11y-nodes.sparse.img`
-  sha256 `3f0ea7fb8f3bed0dcf9e8c3582e40c02f0b2db59991ef606a887b8d7cd979f8b`.
-  Previous live v0.agent0.9 sparse:
-  `hard-rom/build/super-otatrust-v0.agent0.9-worker-a11y-targets.sparse.img`
-  sha256 `648320622194a61fa0f4c4b9d30f5d395c6f20928e5c53bd98896c4a705a6cfc`.
-  Previous live v0.agent0.10 sparse:
-  `hard-rom/build/super-otatrust-v0.agent0.10-finish-target-verify.sparse.img`
-  sha256 `66ce7c3013138f05e7789d851ebadd8f5cb686b208084331270b11e82df0d8bc`.
-  Previous live v0.agent0.11 sparse:
-  `hard-rom/build/super-otatrust-v0.agent0.11-map-home-native-heading.sparse.img`
-  sha256 `3c41951b595adc53e457be2d55eacc512dffaa49aded058362302745ba2083c4`.
-  Previous live v0.agent0.12 sparse:
-  `hard-rom/build/super-otatrust-v0.agent0.12-dock-settings-polish.sparse.img`
-  sha256 `d25e67eb19cfc775b0083d315706ad95610d5b1c679a3a20f1fb4b4eb9d59066`.
-  Previous live v0.agent0.13 sparse:
-  `hard-rom/build/super-otatrust-v0.agent0.13-dock-quick-toggles.sparse.img`
-  sha256 `7c7e6c8bdedc57174c43fe9078cf242119d50ab85c23cedcf700839777fb2f98`.
-  Previous live v0.agent0.14 sparse:
-  `hard-rom/build/super-otatrust-v0.agent0.14-dock-quick-toggles-scroll.sparse.img`
-  sha256 `27873bb6a989371189e76cb73802b599fcf8431c2110565c7157488292f33d2c`.
-  Current live v0.agent0.15 lock-screen restore sparse:
-  `hard-rom/build/super-otatrust-v0.agent0.15-lock-screen-restore.sparse.img`
-  sha256 `5c4500fb5c95092887b5621a451f0f6277902b64ad416d1474f6f5106f349649`.
-  Retained raw system_b images:
-  `hard-rom/build/system-otatrust-v0.agent0.9-worker-a11y-targets.img`
-  sha256 `65867365776dbf8d4c73c1ab26a16f8e9d8bf5e47758909b811b698586cf589f`;
-  `hard-rom/build/system-otatrust-v0.agent0.10-finish-target-verify.img`
-  sha256 `79508a660d2b412fba6eb94582f11aba4947ce4e2fa85e500d33742eb2ad2ca0`;
-  `hard-rom/build/system-otatrust-v0.agent0.11-map-home-native-heading.img`
-  sha256 `6d8e1e52522b4cb3f393b0f3d596e8acf4573096ef8e4b1c3127ea134e051873`;
-  `hard-rom/build/system-otatrust-v0.agent0.12-dock-settings-polish.img`
-  sha256 `3f276839875ab07eae35d1b0de9af440d33d4db104ad480e094217b37378ae77`;
-  `hard-rom/build/system-otatrust-v0.agent0.13-dock-quick-toggles.img`
-  sha256 `63f4d002432ae8ac568814c2cd9213b9fb2a0f96f9775b0453f4d445a5793ae2`;
-  `hard-rom/build/system-otatrust-v0.agent0.14-dock-quick-toggles-scroll.img`
-  sha256 `3e95b1ebca9b00a33dfae2dd25f5768a30ce4d36e2b5c0d866a7fa9af7b0a749`;
-  `hard-rom/build/system-otatrust-v0.agent0.15-lock-screen-restore.img`
-  sha256 `64e2ffe273caa585e1c8713a4f028f3d9976ce9224b0ed2340797fe7538acfc9`;
-  v0.agent0.15 is the current live verifier/debug system_b.
-  To recover local free space to about 50 GiB on 2026-07-01, removed
-  regenerable `hard-rom/work/*`, superseded Agent sparse images v0.agent0
-  through v0.agent0.7, superseded Portal sparse images v0.portal5y through
-  v0.portal6f, and old raw system_b intermediates. Free space rose from about
-  2.6 GiB to 61 GiB before the v0.agent0.10 rebuild and is about 53 GiB after
-  v0.agent0.10 build/offline/preflight. Scripts, manifests, docs, checksum
-  files, and inspect reports remain for removed variants.
+  Current physical Sidebar `.5` sparse:
+  `hard-rom/build/super-otatrust-v0.sidebar-kotlin-rewrite.5.sparse.img`
+  sha256 `ddd55d57bc91c656d4ca0ca46560aab30181e588cf2d485273e96e276731c129`.
+  These are the only local ROM images larger than 100 MiB after the 2026-08-07
+  cleanup. Scripts, manifests, SHA256SUMS, inspect reports, and source remain
+  for retired variants. `.5` has flash/boot/read-only/health PASS evidence;
+  pixel parity and the three top-tool interactions remain manual gates.
 
 next Smartisax/HandShaker replacement step:
   Run a fresh-code in-app-browser or supported Chromium strict smoke through

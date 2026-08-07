@@ -14,6 +14,7 @@ SHADOW_FLASH = ROOT / "tools/r2-live-flash-v0.kg2-native-dock-phase1-shadow-repa
 SHADOW_DEVICE_VERIFY = ROOT / "tools/r2-verify-v0.kg2-native-dock-phase1-shadow-repair-device.sh"
 SHADOW_VARIANT = "v0.kg2-native-dock-phase1-shadow-repair"
 V74_VARIANT = "v0.kg2-native-dock-visual-restoration-v74"
+CURRENT_VARIANT = "v0.sidebar-kotlin-rewrite.5"
 V74_FLASH = ROOT / "tools/r2-live-flash-v0.kg2-native-dock-visual-restoration-v74.sh"
 V74_DEVICE_VERIFY = ROOT / "tools/r2-verify-v0.kg2-native-dock-visual-restoration-v74-device.sh"
 CANONICAL_TOOL_ROOT = ROOT.parents[1]
@@ -55,7 +56,7 @@ class NativeDockFlashGateTest(unittest.TestCase):
 
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(f"{SHADOW_VARIANT} is retired", result.stdout + result.stderr)
-        self.assertIn(f"Use {V74_VARIANT}.", result.stdout + result.stderr)
+        self.assertIn(f"Use {CURRENT_VARIANT}.", result.stdout + result.stderr)
         for tool in (SHADOW_FLASH, SHADOW_DEVICE_VERIFY):
             help_result = subprocess.run(
                 [str(tool), "--help"], cwd=ROOT, text=True, capture_output=True, check=False
@@ -116,7 +117,7 @@ class NativeDockFlashGateTest(unittest.TestCase):
 
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(f"{VARIANT} is retired", result.stdout + result.stderr)
-        self.assertIn(f"Use {V74_VARIANT}.", result.stdout + result.stderr)
+        self.assertIn(f"Use {CURRENT_VARIANT}.", result.stdout + result.stderr)
 
     def test_post_flash_tools_expose_the_exact_variant_without_contacting_a_device(self):
         for tool in (FLASH, DEVICE_VERIFY):
@@ -311,7 +312,7 @@ class NativeDockFlashGateTest(unittest.TestCase):
             wrapper,
         )
 
-    def test_preflight_refuses_an_invalid_candidate_digest_before_device_checks(self):
+    def test_preflight_refuses_the_retired_v74_candidate_before_device_checks(self):
         with tempfile.TemporaryDirectory() as temporary:
             fake_bin = pathlib.Path(temporary)
             for command in ("adb", "fastboot"):
@@ -340,7 +341,8 @@ class NativeDockFlashGateTest(unittest.TestCase):
             )
 
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("candidate sparse hash mismatch", result.stdout + result.stderr)
+        self.assertIn(f"{V74_VARIANT} is retired historical evidence", result.stdout + result.stderr)
+        self.assertIn(f"Use {CURRENT_VARIANT}.", result.stdout + result.stderr)
         self.assertNotIn("device-command-should-not-run", result.stdout + result.stderr)
 
     def test_flash_wrapper_refuses_an_inexact_confirmation_without_transport_access(self):
