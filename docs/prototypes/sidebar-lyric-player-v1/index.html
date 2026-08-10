@@ -1,0 +1,955 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>一步 · 歌词播放器视觉伴随稿 02</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --paper: #f5f1e8;
+      --muted: rgba(245, 241, 232, .48);
+      --accent: #d8b47a;
+      --page: #080808;
+      --line: rgba(255, 255, 255, .12);
+      --lyric-progress: 62%;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body { min-height: 100%; }
+
+    body {
+      margin: 0;
+      background:
+        radial-gradient(circle at 50% -20%, rgba(92, 58, 33, .25), transparent 42%),
+        var(--page);
+      color: var(--paper);
+      font-family: "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button { font: inherit; }
+
+    .page {
+      width: min(1180px, calc(100% - 40px));
+      margin: 0 auto;
+      padding: 38px 0 44px;
+    }
+
+    .page-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 28px;
+      margin-bottom: 24px;
+    }
+
+    .eyebrow {
+      margin: 0 0 8px;
+      color: rgba(245, 241, 232, .38);
+      font-size: 11px;
+      font-weight: 650;
+      letter-spacing: .18em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(24px, 3vw, 38px);
+      font-weight: 620;
+      letter-spacing: -.045em;
+    }
+
+    .mode-switch {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      padding: 3px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, .035);
+    }
+
+    .mode-switch button {
+      min-width: 82px;
+      height: 34px;
+      padding: 0 16px;
+      border: 0;
+      border-radius: 999px;
+      background: transparent;
+      color: rgba(245, 241, 232, .45);
+      cursor: pointer;
+      transition: color .24s ease, background .24s ease;
+    }
+
+    .mode-switch button.is-active {
+      background: rgba(245, 241, 232, .92);
+      color: #111;
+    }
+
+    .frame {
+      position: relative;
+      overflow: hidden;
+      width: 100%;
+      aspect-ratio: 1080 / 720;
+      border-top: 1px solid rgba(255, 255, 255, .16);
+      border-bottom: 1px solid rgba(255, 255, 255, .12);
+      background: #0c0c0c;
+      isolation: isolate;
+      box-shadow: 0 42px 110px rgba(0, 0, 0, .46);
+    }
+
+    .real-ui {
+      position: absolute;
+      inset: 0 auto auto 0;
+      z-index: 0;
+      display: block;
+      width: 100%;
+      height: auto;
+      user-select: none;
+      pointer-events: none;
+    }
+
+    .player {
+      position: absolute;
+      inset: 0 0 auto;
+      z-index: 2;
+      width: 100%;
+      height: 60.694%; /* 437 / 720 */
+      overflow: hidden;
+      cursor: pointer;
+      background: #170c08;
+      outline: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .artwork-atmosphere,
+    .color-wash,
+    .dark-veil,
+    .grain,
+    .control-scrim,
+    .punch-hole-mask {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .artwork-atmosphere {
+      inset: -15%;
+      background-image: url("../../../hard-rom/inspect/v0.sidebar-top-music.2/interaction-20260809-unlocked/00-unlocked-baseline.png");
+      background-size: 100% auto;
+      background-position: center top;
+      filter: blur(42px) saturate(1.28) contrast(1.05);
+      transform: scale(1.07);
+      animation: atmosphereDrift 17s ease-in-out infinite alternate;
+    }
+
+    .color-wash {
+      background:
+        radial-gradient(ellipse at 79% 18%, rgba(184, 130, 65, .30), transparent 42%),
+        radial-gradient(ellipse at 16% 92%, rgba(102, 25, 20, .30), transparent 46%),
+        linear-gradient(118deg, rgba(0, 0, 0, .78) 0%, rgba(10, 6, 5, .30) 43%, rgba(26, 13, 6, .12) 100%);
+      mix-blend-mode: screen;
+    }
+
+    .dark-veil {
+      background:
+        linear-gradient(90deg, rgba(0, 0, 0, .54) 0%, rgba(0, 0, 0, .17) 52%, rgba(0, 0, 0, .22) 100%),
+        linear-gradient(180deg, rgba(0, 0, 0, .20), rgba(0, 0, 0, .09) 52%, rgba(0, 0, 0, .42));
+    }
+
+    .grain {
+      opacity: .12;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E");
+      mix-blend-mode: soft-light;
+    }
+
+    .punch-hole-mask {
+      z-index: 8;
+      background:
+        radial-gradient(
+          ellipse 24% 78% at -1.5% -7%,
+          #000 0 42%,
+          rgba(0, 0, 0, .985) 53%,
+          rgba(0, 0, 0, .82) 65%,
+          rgba(0, 0, 0, .34) 79%,
+          transparent 100%
+        ),
+        linear-gradient(
+          180deg,
+          rgba(0, 0, 0, .66) 0%,
+          rgba(0, 0, 0, .25) 5.5%,
+          transparent 18%
+        );
+    }
+
+    .punch-hole-mask::after {
+      position: absolute;
+      top: -28%;
+      left: -9%;
+      width: 25%;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 246, 230, .045);
+      background:
+        repeating-radial-gradient(
+          circle at 50% 50%,
+          transparent 0 8px,
+          rgba(255, 246, 230, .022) 8.5px 9px
+        ),
+        #000;
+      content: "";
+      box-shadow:
+        20px 16px 50px rgba(0, 0, 0, .72),
+        0 0 0 1px rgba(0, 0, 0, .72);
+    }
+
+    .lyric-canvas {
+      position: absolute;
+      inset: 0;
+      z-index: 4;
+      transform: translateY(0);
+      transform-origin: center;
+      transition:
+        opacity .48s ease,
+        filter .58s cubic-bezier(.22, .82, .2, 1),
+        transform .58s cubic-bezier(.22, .82, .2, 1);
+    }
+
+    .lyric {
+      position: absolute;
+      margin: 0;
+      white-space: nowrap;
+      letter-spacing: -.055em;
+      transform-origin: left center;
+      transition:
+        opacity .48s ease,
+        filter .48s ease,
+        transform .58s cubic-bezier(.22, .82, .2, 1);
+      user-select: none;
+    }
+
+    .lyric.past {
+      top: 12.6%;
+      left: 21.8%;
+      max-width: 71%;
+      overflow: hidden;
+      color: rgba(245, 241, 232, .25);
+      font-size: clamp(15px, 2.55vw, 31px);
+      font-weight: 560;
+      filter: blur(.15px);
+    }
+
+    .lyric.current {
+      top: 35%;
+      left: 5.7%;
+      max-width: 91%;
+      overflow: hidden;
+      font-size: clamp(34px, 6.25vw, 76px);
+      font-weight: 720;
+      line-height: 1;
+      color: transparent;
+      background:
+        linear-gradient(
+          90deg,
+          #fffdf7 0%,
+          #fffdf7 var(--lyric-progress),
+          rgba(245, 241, 232, .46) calc(var(--lyric-progress) + 1%),
+          rgba(245, 241, 232, .46) 100%
+        );
+      -webkit-background-clip: text;
+      background-clip: text;
+      text-shadow: 0 14px 42px rgba(0, 0, 0, .22);
+      animation: lyricBreathe 5.8s ease-in-out infinite;
+    }
+
+    .lyric.next {
+      top: 61.8%;
+      left: 8.7%;
+      max-width: 72%;
+      overflow: hidden;
+      color: rgba(245, 241, 232, .30);
+      font-size: clamp(18px, 3.15vw, 38px);
+      font-weight: 610;
+    }
+
+    .track-whisper {
+      position: absolute;
+      left: 5.8%;
+      bottom: 6.9%;
+      z-index: 5;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: rgba(245, 241, 232, .44);
+      font-size: clamp(9px, 1.15vw, 13px);
+      font-weight: 590;
+      letter-spacing: .04em;
+      transition: opacity .32s ease, transform .45s ease;
+    }
+
+    .track-whisper::before {
+      width: 28px;
+      height: 1px;
+      content: "";
+      background: rgba(245, 241, 232, .38);
+    }
+
+    .mode-hint {
+      position: absolute;
+      right: 4.3%;
+      bottom: 6.9%;
+      z-index: 5;
+      color: rgba(245, 241, 232, .27);
+      font-size: clamp(8px, 1vw, 11px);
+      font-weight: 560;
+      letter-spacing: .08em;
+      transition: opacity .32s ease;
+    }
+
+    .control-scrim {
+      z-index: 5;
+      opacity: 0;
+      background:
+        radial-gradient(circle at 50% 49%, rgba(5, 4, 3, .10) 0%, rgba(2, 2, 2, .42) 56%, rgba(0, 0, 0, .66) 100%),
+        linear-gradient(180deg, rgba(0, 0, 0, .08), rgba(0, 0, 0, .48));
+      transition: opacity .38s ease;
+    }
+
+    .controls {
+      --control-size: clamp(58px, 7.2vw, 86px);
+      --play-size: clamp(72px, 9.1vw, 108px);
+      --control-gap: clamp(20px, 3.5vw, 44px);
+      position: absolute;
+      inset: 0;
+      z-index: 7;
+      opacity: 0;
+      transform: scale(.92);
+      pointer-events: none;
+      transition:
+        opacity .34s ease,
+        transform .52s cubic-bezier(.22, .82, .2, 1);
+    }
+
+    .track-meta {
+      position: absolute;
+      right: 5.8%;
+      bottom: 8.7%;
+      left: 5.8%;
+      min-width: 0;
+      padding-right: 130px;
+    }
+
+    .track-title {
+      overflow: hidden;
+      margin: 0 0 5px;
+      color: rgba(255, 253, 248, .96);
+      font-size: clamp(13px, 1.8vw, 21px);
+      font-weight: 670;
+      letter-spacing: -.035em;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .track-artist {
+      margin: 0;
+      color: rgba(245, 241, 232, .47);
+      font-size: clamp(9px, 1.15vw, 13px);
+      font-weight: 520;
+      letter-spacing: .035em;
+    }
+
+    .transport {
+      position: absolute;
+      top: 48%;
+      left: 50%;
+      display: flex;
+      align-items: center;
+      gap: var(--control-gap);
+      transform: translate(-50%, -50%);
+    }
+
+    .control-button {
+      position: relative;
+      display: grid;
+      width: var(--control-size);
+      height: var(--control-size);
+      place-items: center;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: rgba(255, 253, 248, .78);
+      cursor: pointer;
+      box-shadow: none;
+      transition: color .2s ease, opacity .2s ease, transform .2s ease;
+    }
+
+    .control-button:hover {
+      color: #fff;
+      transform: scale(1.06);
+    }
+
+    .control-button:active { transform: scale(.86); }
+
+    .control-button.play {
+      width: var(--play-size);
+      height: var(--play-size);
+    }
+
+    .control-button svg {
+      width: 56%;
+      height: 56%;
+      overflow: visible;
+      fill: none;
+      filter:
+        drop-shadow(0 1px 0 rgba(255, 255, 255, .16))
+        drop-shadow(0 7px 10px rgba(0, 0, 0, .42));
+      transition: filter .2s ease, transform .2s ease;
+    }
+
+    .control-button.play svg {
+      width: 60%;
+      height: 60%;
+    }
+
+    .control-button:hover svg {
+      filter:
+        brightness(1.08)
+        drop-shadow(0 1px 0 rgba(255, 255, 255, .22))
+        drop-shadow(0 9px 13px rgba(0, 0, 0, .48));
+      transform: translateY(-1px);
+    }
+
+    .icon-face {
+      stroke: rgba(255, 255, 255, .46);
+      stroke-width: .65;
+      paint-order: stroke fill;
+    }
+
+    .icon-glint {
+      fill: none;
+      stroke: rgba(255, 255, 255, .36);
+      stroke-width: .8;
+      stroke-linecap: round;
+    }
+
+    .persistent-progress {
+      position: absolute;
+      z-index: 10;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 28px;
+      touch-action: none;
+      cursor: ew-resize;
+      outline: none;
+    }
+
+    .timeline-track,
+    .timeline-fill {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      height: 4px;
+      border-radius: 999px;
+      transition: height .2s ease;
+    }
+
+    .timeline-track {
+      right: 0;
+      background: rgba(255, 255, 255, .20);
+    }
+
+    .timeline-fill {
+      width: 49.8%;
+      background: linear-gradient(90deg, rgba(245, 241, 232, .84), var(--accent));
+      box-shadow: 0 0 18px rgba(216, 180, 122, .38);
+    }
+
+    .timeline-fill::after {
+      position: absolute;
+      bottom: 0;
+      right: -3px;
+      width: 7px;
+      height: 7px;
+      content: "";
+      border-radius: 50%;
+      background: #fffdf8;
+      box-shadow: 0 0 13px rgba(255, 255, 255, .50);
+      transform: scale(1);
+      transform-origin: 50% 100%;
+      transition: transform .2s ease, opacity .2s ease;
+    }
+
+    .persistent-progress:hover .timeline-track,
+    .persistent-progress:hover .timeline-fill,
+    .persistent-progress:focus-visible .timeline-track,
+    .persistent-progress:focus-visible .timeline-fill,
+    .persistent-progress.is-seeking .timeline-track,
+    .persistent-progress.is-seeking .timeline-fill {
+      height: 6px;
+    }
+
+    .persistent-progress:hover .timeline-fill::after,
+    .persistent-progress:focus-visible .timeline-fill::after,
+    .persistent-progress.is-seeking .timeline-fill::after {
+      transform: scale(1.45);
+    }
+
+    .timecode {
+      position: absolute;
+      right: 5.8%;
+      bottom: 9.2%;
+      pointer-events: none;
+      color: rgba(245, 241, 232, .42);
+      font-size: clamp(8px, 1vw, 11px);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: .06em;
+    }
+
+    .player.is-control .control-scrim { opacity: 1; }
+
+    .player.is-control .controls {
+      opacity: 1;
+      transform: scale(1);
+      pointer-events: auto;
+    }
+
+    .player.is-control .lyric-canvas {
+      opacity: .28;
+      filter: blur(clamp(7px, 1.05vw, 13px));
+      transform: scale(1.045);
+    }
+
+    .player.is-control .track-whisper,
+    .player.is-control .mode-hint {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+
+    .player:focus-visible {
+      box-shadow: inset 0 0 0 2px rgba(216, 180, 122, .7);
+    }
+
+    .caption-row {
+      display: grid;
+      grid-template-columns: 1.15fr .85fr;
+      gap: 64px;
+      padding: 24px 2px 0;
+      color: rgba(245, 241, 232, .50);
+    }
+
+    .caption-row p {
+      max-width: 640px;
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.72;
+    }
+
+    .caption-row strong {
+      color: rgba(245, 241, 232, .88);
+      font-weight: 610;
+    }
+
+    .specs {
+      display: flex;
+      justify-content: flex-end;
+      gap: 24px;
+      margin: 0;
+    }
+
+    .specs div { min-width: 90px; }
+
+    .specs dt {
+      margin-bottom: 5px;
+      color: rgba(245, 241, 232, .28);
+      font-size: 10px;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    .specs dd {
+      margin: 0;
+      color: rgba(245, 241, 232, .72);
+      font-size: 12px;
+    }
+
+    @keyframes atmosphereDrift {
+      from { transform: scale(1.07) translate3d(-1.2%, -.6%, 0); }
+      to { transform: scale(1.13) translate3d(1.4%, .8%, 0); }
+    }
+
+    @keyframes lyricBreathe {
+      0%, 100% { filter: brightness(.96); }
+      50% { filter: brightness(1.07); }
+    }
+
+    @media (max-width: 760px) {
+      .page {
+        width: 100%;
+        padding: 24px 0 32px;
+      }
+
+      .page-head {
+        align-items: center;
+        padding: 0 16px;
+        margin-bottom: 18px;
+      }
+
+      .eyebrow { display: none; }
+
+      .mode-switch button {
+        min-width: 62px;
+        height: 30px;
+        padding: 0 12px;
+        font-size: 12px;
+      }
+
+      .frame { border-radius: 0; }
+
+      .caption-row {
+        grid-template-columns: 1fr;
+        gap: 18px;
+        padding: 18px 16px 0;
+      }
+
+      .specs { justify-content: flex-start; }
+      .mode-hint { display: none; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        scroll-behavior: auto !important;
+        animation-duration: .001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .001ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="page-head">
+      <div>
+        <p class="eyebrow">One Step · Lyric Surface / Visual Companion 02</p>
+        <h1>让歌词成为整个播放器</h1>
+      </div>
+      <nav class="mode-switch" aria-label="预览模式">
+        <button class="is-active" type="button" data-mode="immersive">沉浸</button>
+        <button type="button" data-mode="control">控制</button>
+      </nav>
+    </header>
+
+    <section class="frame" aria-label="一步顶部播放器真实比例预览">
+      <img
+        class="real-ui"
+        src="../../../hard-rom/inspect/v0.sidebar-top-music.2/interaction-20260809-unlocked/00-unlocked-baseline.png"
+        alt="当前一步界面，用于保留下方应用条的真实比例参照"
+      >
+
+      <div
+        id="player"
+        class="player"
+        role="button"
+        tabindex="0"
+        aria-label="点击显示或隐藏播放器控制"
+        aria-pressed="false"
+      >
+        <div class="artwork-atmosphere"></div>
+        <div class="color-wash"></div>
+        <div class="dark-veil"></div>
+        <div class="grain"></div>
+        <div class="punch-hole-mask"></div>
+
+        <div class="lyric-canvas" aria-live="polite">
+          <p class="lyric past" data-lyric="past">风穿过旧城的拱门</p>
+          <p class="lyric current" data-lyric="current">我们在时间之外重逢</p>
+          <p class="lyric next" data-lyric="next">让所有未说完的故事继续</p>
+        </div>
+
+        <div class="track-whisper">爱在西元前 · 周杰伦</div>
+        <div class="mode-hint">轻触画面 · 显示控制</div>
+        <div class="control-scrim"></div>
+
+        <div class="controls" aria-hidden="true">
+          <div class="track-meta">
+            <p class="track-title">爱在西元前</p>
+            <p class="track-artist">周杰伦 · 范特西</p>
+          </div>
+
+          <div class="transport">
+            <button class="control-button" type="button" data-action="previous" aria-label="上一首">
+              <svg viewBox="0 0 32 32" aria-hidden="true">
+                <defs>
+                  <linearGradient id="previous-metal" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="#fffefa"/>
+                    <stop offset=".46" stop-color="#e9e3d9"/>
+                    <stop offset="1" stop-color="#a99e90"/>
+                  </linearGradient>
+                </defs>
+                <rect class="icon-face" x="4.4" y="8" width="5" height="16" rx="2.5" fill="url(#previous-metal)"/>
+                <path class="icon-face" d="M24.1 7.75c1.65-1.03 3.8.15 3.8 2.1v12.3c0 1.95-2.15 3.13-3.8 2.1l-9.7-6.15a2.48 2.48 0 0 1 0-4.2l9.7-6.15Z" fill="url(#previous-metal)"/>
+                <path class="icon-glint" d="m24.4 9.6-8.7 5.5"/>
+              </svg>
+            </button>
+            <button class="control-button play" type="button" data-action="play" aria-label="播放">
+              <svg class="play-icon" viewBox="0 0 32 32" aria-hidden="true">
+                <defs>
+                  <linearGradient id="play-metal" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="#fffefa"/>
+                    <stop offset=".46" stop-color="#e9e3d9"/>
+                    <stop offset="1" stop-color="#a99e90"/>
+                  </linearGradient>
+                </defs>
+                <path class="icon-face" d="M10.1 6.8C8.38 5.74 6.15 6.98 6.15 9v14c0 2.02 2.23 3.26 3.95 2.2l11.35-7c1.63-1 1.63-3.4 0-4.4l-11.35-7Z" fill="url(#play-metal)"/>
+                <path class="icon-glint" d="m9.2 8.8 10.7 6.6"/>
+              </svg>
+            </button>
+            <button class="control-button" type="button" data-action="next" aria-label="下一首">
+              <svg viewBox="0 0 32 32" aria-hidden="true">
+                <defs>
+                  <linearGradient id="next-metal" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="#fffefa"/>
+                    <stop offset=".46" stop-color="#e9e3d9"/>
+                    <stop offset="1" stop-color="#a99e90"/>
+                  </linearGradient>
+                </defs>
+                <g transform="translate(32 0) scale(-1 1)">
+                  <rect class="icon-face" x="4.4" y="8" width="5" height="16" rx="2.5" fill="url(#next-metal)"/>
+                  <path class="icon-face" d="M24.1 7.75c1.65-1.03 3.8.15 3.8 2.1v12.3c0 1.95-2.15 3.13-3.8 2.1l-9.7-6.15a2.48 2.48 0 0 1 0-4.2l9.7-6.15Z" fill="url(#next-metal)"/>
+                  <path class="icon-glint" d="m24.4 9.6-8.7 5.5"/>
+                </g>
+              </svg>
+            </button>
+          </div>
+
+          <div class="timecode"><span data-time="current">02:08</span> / <span data-time="duration">04:16</span></div>
+        </div>
+
+        <div
+          class="persistent-progress"
+          data-action="seek"
+          role="slider"
+          tabindex="0"
+          aria-label="播放进度"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="50"
+          aria-valuetext="02:08 / 04:16"
+        >
+          <div class="timeline-track"></div>
+          <div class="timeline-fill"></div>
+        </div>
+      </div>
+    </section>
+
+    <div class="caption-row">
+      <p><strong>歌词主导，进度常驻。</strong> 底部播放条始终可见并可直接拖动；轻触画面后，歌词退入柔焦，三枚大按钮在画面中央短暂浮现，四秒后自动回到沉浸状态。</p>
+      <dl class="specs">
+        <div><dt>Surface</dt><dd>1080 × 437</dd></div>
+        <div><dt>Control</dt><dd>居中 · 4 秒收起</dd></div>
+        <div><dt>Core</dt><dd>三行动态歌词</dd></div>
+      </dl>
+    </div>
+  </main>
+
+  <script>
+    const player = document.querySelector('#player');
+    const modeButtons = [...document.querySelectorAll('[data-mode]')];
+    const controls = player.querySelector('.controls');
+    const playButton = player.querySelector('[data-action="play"]');
+    const timeline = player.querySelector('.persistent-progress');
+    const timelineFill = player.querySelector('.timeline-fill');
+    const currentTime = player.querySelector('[data-time="current"]');
+
+    const lyricSets = [
+      ['风穿过旧城的拱门', '我们在时间之外重逢', '让所有未说完的故事继续'],
+      ['灯光落在安静的唱片上', '这一刻只需要听见', '世界会替我们慢下来'],
+      ['昨天仍在远处发亮', '沿着旋律回到你身旁', '下一句留给夜色回答'],
+    ];
+
+    const playIconMarkup = `
+      <svg class="play-icon" viewBox="0 0 32 32" aria-hidden="true">
+        <defs>
+          <linearGradient id="play-metal" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#fffefa"/>
+            <stop offset=".46" stop-color="#e9e3d9"/>
+            <stop offset="1" stop-color="#a99e90"/>
+          </linearGradient>
+        </defs>
+        <path class="icon-face" d="M10.1 6.8C8.38 5.74 6.15 6.98 6.15 9v14c0 2.02 2.23 3.26 3.95 2.2l11.35-7c1.63-1 1.63-3.4 0-4.4l-11.35-7Z" fill="url(#play-metal)"/>
+        <path class="icon-glint" d="m9.2 8.8 10.7 6.6"/>
+      </svg>`;
+
+    const pauseIconMarkup = `
+      <svg class="pause-icon" viewBox="0 0 32 32" aria-hidden="true">
+        <defs>
+          <linearGradient id="pause-metal" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#fffefa"/>
+            <stop offset=".46" stop-color="#e9e3d9"/>
+            <stop offset="1" stop-color="#a99e90"/>
+          </linearGradient>
+        </defs>
+        <rect class="icon-face" x="6.6" y="6" width="7" height="20" rx="3.5" fill="url(#pause-metal)"/>
+        <rect class="icon-face" x="18.4" y="6" width="7" height="20" rx="3.5" fill="url(#pause-metal)"/>
+        <path class="icon-glint" d="M9.3 8.3v12.6M21.1 8.3v12.6"/>
+      </svg>`;
+
+    let hideTimer = 0;
+    let lyricIndex = 0;
+    let playing = false;
+    let progress = 49.8;
+    let progressTimer = 0;
+    let seekingPointer = null;
+
+    function updateModeButtons(mode) {
+      modeButtons.forEach((button) => {
+        button.classList.toggle('is-active', button.dataset.mode === mode);
+      });
+    }
+
+    function clearHideTimer() {
+      window.clearTimeout(hideTimer);
+      hideTimer = 0;
+    }
+
+    function scheduleHide() {
+      clearHideTimer();
+      hideTimer = window.setTimeout(() => setControlMode(false), 4200);
+    }
+
+    function setControlMode(visible, autoHide = true) {
+      player.classList.toggle('is-control', visible);
+      player.setAttribute('aria-pressed', String(visible));
+      controls.setAttribute('aria-hidden', String(!visible));
+      updateModeButtons(visible ? 'control' : 'immersive');
+      if (visible && autoHide) scheduleHide();
+      else clearHideTimer();
+    }
+
+    function formatTime(seconds) {
+      const minutes = Math.floor(seconds / 60);
+      const rest = Math.floor(seconds % 60);
+      return `${String(minutes).padStart(2, '0')}:${String(rest).padStart(2, '0')}`;
+    }
+
+    function renderProgress() {
+      timelineFill.style.width = `${progress}%`;
+      const elapsed = formatTime(256 * progress / 100);
+      currentTime.textContent = elapsed;
+      timeline.setAttribute('aria-valuenow', String(Math.round(progress)));
+      timeline.setAttribute('aria-valuetext', `${elapsed} / 04:16`);
+      document.documentElement.style.setProperty('--lyric-progress', `${Math.min(92, Math.max(18, progress + 12))}%`);
+    }
+
+    function seekFromClientX(clientX) {
+      const bounds = timeline.getBoundingClientRect();
+      progress = Math.min(100, Math.max(0, (clientX - bounds.left) / bounds.width * 100));
+      renderProgress();
+    }
+
+    function setPlaying(nextPlaying) {
+      playing = nextPlaying;
+      playButton.setAttribute('aria-label', playing ? '暂停' : '播放');
+      playButton.innerHTML = playing ? pauseIconMarkup : playIconMarkup;
+      window.clearInterval(progressTimer);
+      if (playing) {
+        progressTimer = window.setInterval(() => {
+          progress = (progress + .18) % 100;
+          renderProgress();
+        }, 460);
+      }
+    }
+
+    function showLyricSet(index) {
+      lyricIndex = (index + lyricSets.length) % lyricSets.length;
+      const [past, current, next] = lyricSets[lyricIndex];
+      player.querySelector('[data-lyric="past"]').textContent = past;
+      player.querySelector('[data-lyric="current"]').textContent = current;
+      player.querySelector('[data-lyric="next"]').textContent = next;
+      progress = lyricIndex === 0 ? 49.8 : lyricIndex === 1 ? 28.5 : 73.2;
+      renderProgress();
+    }
+
+    player.addEventListener('click', (event) => {
+      if (event.target.closest('.controls, .persistent-progress')) return;
+      setControlMode(!player.classList.contains('is-control'));
+    });
+
+    player.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        setControlMode(!player.classList.contains('is-control'));
+      }
+    });
+
+    controls.querySelectorAll('button[data-action]').forEach((button) => {
+      button.addEventListener('click', (event) => {
+        event.stopPropagation();
+        const action = button.dataset.action;
+        if (action === 'play') setPlaying(!playing);
+        if (action === 'previous') showLyricSet(lyricIndex - 1);
+        if (action === 'next') showLyricSet(lyricIndex + 1);
+        scheduleHide();
+      });
+    });
+
+    timeline.addEventListener('pointerdown', (event) => {
+      event.stopPropagation();
+      seekingPointer = event.pointerId;
+      timeline.setPointerCapture(event.pointerId);
+      timeline.classList.add('is-seeking');
+      seekFromClientX(event.clientX);
+      if (player.classList.contains('is-control')) scheduleHide();
+    });
+
+    timeline.addEventListener('pointermove', (event) => {
+      if (event.pointerId !== seekingPointer) return;
+      seekFromClientX(event.clientX);
+    });
+
+    function finishSeeking(event) {
+      if (event.pointerId !== seekingPointer) return;
+      seekFromClientX(event.clientX);
+      seekingPointer = null;
+      timeline.classList.remove('is-seeking');
+      if (player.classList.contains('is-control')) scheduleHide();
+    }
+
+    timeline.addEventListener('pointerup', finishSeeking);
+    timeline.addEventListener('pointercancel', () => {
+      seekingPointer = null;
+      timeline.classList.remove('is-seeking');
+    });
+
+    timeline.addEventListener('keydown', (event) => {
+      const step = event.shiftKey ? 10 : 2;
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') progress -= step;
+      else if (event.key === 'ArrowRight' || event.key === 'ArrowUp') progress += step;
+      else if (event.key === 'Home') progress = 0;
+      else if (event.key === 'End') progress = 100;
+      else return;
+      event.preventDefault();
+      progress = Math.min(100, Math.max(0, progress));
+      renderProgress();
+      if (player.classList.contains('is-control')) scheduleHide();
+    });
+
+    modeButtons.forEach((button) => {
+      button.addEventListener('click', () => {
+        // The external switch is for design inspection and therefore stays in
+        // the selected state. Tapping the player itself still uses auto-hide.
+        setControlMode(button.dataset.mode === 'control', false);
+      });
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) setPlaying(false);
+    });
+
+    renderProgress();
+    setControlMode(false);
+  </script>
+</body>
+</html>

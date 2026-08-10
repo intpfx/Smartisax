@@ -23,6 +23,17 @@ image builds, fastboot flashing, and live-device validation.
 - Keep the latest successful sparse image local for fast rollback. The v0.2
   no-appstore image is the cold rollback baseline and may need restoring from
   SSDUSB; check `docs/rom-archive.md` before referencing old paths.
+- At rest, keep at most three large ROM image bodies in `hard-rom/build/`,
+  counting both directly flashable `super-*.sparse.img` files and raw partition
+  `*.img` intermediates. Reserve the retained roles for current physical, one
+  rollback, and at most one pending/comparison body. Raw partition images may
+  exist transiently during an active build and independent verification, but
+  must be retired after the sparse candidate is accepted because they can be
+  re-extracted. Before producing another body, count both forms; if the cap is
+  occupied, stop and ask the user which exact superseded body to archive or
+  delete. Never silently overwrite or remove a retained image; preserve its
+  scripts, manifests, hashes, and text evidence. Source OTA ZIPs outside
+  `hard-rom/build/` are archives, not retained build-image slots.
 - After every flash, verify slot, `sys.boot_completed`, root, keyguard/launcher
   state, and package results before proceeding.
 - Record successful and failed experiments in `docs/hard-rom-ota-trust.md`.

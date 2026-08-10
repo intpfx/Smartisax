@@ -15,6 +15,10 @@ This directory is split by evidence, topic indexes, research notes, legacy exper
   app-strip interaction candidate, live type-1/left-geometry acceptance,
   `.3`/`.4` visual diagnosis, and live-flashed/read-only `.5` gap plus
   three-tool repair awaiting manual interaction acceptance.
+- `research/sidebar-top-music-player-design.md` - source-backed design for an
+  AMLL-inspired native music player in the proven 1080x437 Sidebar top slot,
+  using a pure Kotlin core plus MediaSession/Smartisan Music adapters without
+  changing the existing app-strip, task, provider, or window contracts.
 
 ## Topic Indexes
 

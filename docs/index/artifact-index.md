@@ -178,6 +178,75 @@ apps/SidebarRewriteStubs/
 tools/r2-build-sidebar-kotlin-rewrite-apk.sh
 tools/r2-hardrom-build-sidebar-kotlin-rewrite.sh
 tools/r2-sparse-extent-tool.py
+
+apps/SidebarTopMusic/
+  Isolated Kotlin/Android library for the OEM-carried One Step top music
+  surface. The immutable reducer, session/timing/LRC/layout policies are JVM
+  tested; MediaSession, stock Music Binder/broadcast, storage, bitmap, and
+  Canvas effects stay at the boundary.
+
+tools/r2-build-sidebar-top-music-apk.sh
+tools/r2-build-sidebar-top-music-1-apk.sh
+tools/r2-build-sidebar-top-music-2-apk.sh
+tools/r2-build-sidebar-top-music-3-apk.sh
+tools/r2-build-sidebar-top-music-3-1-apk.sh
+tools/r2-verify-sidebar-top-music-kotlin-abi.sh
+  Reproducible APK builder and final-DEX ABI gate for the top-music line. They preserve the
+  exact OEM manifest/classes.dex/app-strip layout, patches only the two existing
+  title-slot layouts, appends the isolated player as classes2.dex, and verifies
+  the signing-block boundary. It does not access the phone.
+tools/r2-hardrom-build-sidebar-top-music.sh
+tools/r2-verify-sidebar-top-music.sh
+tools/r2-sidebar-top-music-0-offline-preflight.sh
+tools/r2-live-flash-sidebar-top-music-0.sh
+tools/r2-verify-sidebar-top-music-device.sh
+tools/r2-verify-sidebar-top-music-health.sh
+tools/r2-hardrom-build-sidebar-top-music-1.sh
+tools/r2-verify-sidebar-top-music-1.sh
+tools/r2-live-flash-sidebar-top-music-1.sh
+tools/r2-verify-sidebar-top-music-1-device.sh
+tools/r2-verify-sidebar-top-music-1-health.sh
+tools/r2_patch_sidebar_top_music_2_foo_bridge.py
+tools/test_r2_patch_sidebar_top_music_2_foo_bridge.py
+tools/r2-build-services-sidebar-top-music-2-foo-bridge-jar.sh
+tools/r2-hardrom-build-sidebar-top-music-2.sh
+tools/r2-verify-sidebar-top-music-2-components.sh
+tools/r2-verify-sidebar-top-music-2.sh
+tools/r2-sidebar-top-music-2-offline-preflight.sh
+tools/r2-live-flash-sidebar-top-music-2.sh
+tools/r2-verify-sidebar-top-music-2-device.sh
+tools/r2-verify-sidebar-top-music-2-health.sh
+tools/r2-hardrom-build-sidebar-top-music-3.sh
+tools/r2-hardrom-build-sidebar-top-music-3-1.sh
+tools/r2-verify-sidebar-top-music-3-1-apk.sh
+tools/r2-verify-sidebar-top-music-3-1.sh
+tools/r2-live-flash-sidebar-top-music-3-1.sh
+tools/r2-verify-sidebar-top-music-3-1-device.sh
+tools/r2-verify-sidebar-top-music-3-1-health.sh
+tools/r2-sidebar-health-log-counts.py
+tools/test-r2-sidebar-health-log-counts.sh
+  Offline image builder/verifier, exact-confirmation flash wrapper, and
+  post-flash read-only/health verifiers for the OEM-carried native top music
+  line. Physical `.0` is rejected for a deterministic Kotlin ABI crash and
+  all-black UI. `.1` removes callable-reference ABI dependencies, repairs the
+  multi-line fatal-log gate, and is the immediate rollback image. `.2` adds pure
+  adaptive lyric geometry and deterministic artwork blur, plus a services.jar
+  FooDisplay bridge that replaces the broken reflected WMS lookup with the
+  existing display-aware `DisplayContentSmtEx` path. Its APK/services component
+  verification passes. After explicit OEM-restore sparse retirement, `.2`
+  build, complete independent offline verification, local/connected preflight,
+  confirmed B-slot flash, boot-Keyguard device verification, and short health
+  pass; `.2` is the current physical image. system_b/sparse hashes are
+  `e0f3b387f4c6680c3e0ffcaa0303138c9b421a6b92ac82af99e03ce2eeeee85c`
+  and `112a9be45bf025aeeea5cbaaa4504b43c6e74a90318a4e83bed72185ecf82219`.
+  Only system_b changes; all other logical partition hashes remain pinned to
+  `.1`. Unlocked visual/lyric/dictionary interaction acceptance remains open.
+  The `.3` APK/build entry implements the approved lyric-led immersive/control
+  companion, tactile plate-free transport glyphs, and bottom-flush draggable
+  progress. After exact `.1` sparse retirement, its 64 MiB-grown sparse passed
+  AVB/FEC/ext4, carrier, and nine-extent independent offline verification; the
+  raw intermediate was retired. v0.4, physical `.2`, and pending `.3` now fill
+  the three-image cap.
 tools/r2-verify-sidebar-kotlin-rewrite.sh
 tools/r2-sidebar-kotlin-rewrite-offline-preflight.sh
 tools/r2-verify-sidebar-kotlin-rewrite-device.sh
@@ -204,6 +273,11 @@ tools/r2-sidebar-kotlin-rewrite-5-offline-preflight.sh
 tools/r2-verify-sidebar-kotlin-rewrite-5-device.sh
 tools/r2-live-flash-sidebar-kotlin-rewrite-5.sh
 tools/r2-verify-sidebar-kotlin-rewrite-5-health.sh
+tools/r2-hardrom-build-sidebar-oem-restore.sh
+tools/r2-verify-sidebar-oem-restore.sh
+tools/r2-live-flash-sidebar-oem-restore.sh
+tools/r2-verify-sidebar-oem-restore-device.sh
+tools/r2-verify-sidebar-oem-restore-health.sh
   Kotlin/functional-core replacement for `com.smartisanos.sidebar`, compile-only
   current-ROM OEM ABI declarations, OEM APK carrier builder, 64 MiB system_b
   growth/sparse-super builder, space-bounded sparse extent hasher/extractor,
@@ -213,27 +287,30 @@ tools/r2-verify-sidebar-kotlin-rewrite-5-health.sh
   wrappers freeze the observer-driven accessibility and bounded-registration
   repair previously proven on physical B with unlocked-entry PASS. The `.2`
   wrappers freeze the app-strip reorder/persistence, 20-app picker limit, and
-  exit/re-entry contract candidate. `.2` is now the physical B-slot image with
+  exit/re-entry contract candidate. `.2` was a physical B-slot image with
   connected preflight, flash, boot, dedicated read-only, and short process-
   health PASS. The interaction verifier proves drag reorder, normalized DB
   persistence, right exit/re-entry, the framework reason-100 type-1 path, and
   exact left-mode magnification/window geometry. The earlier partial result was
   traced to use of the OEM squeeze path, which is fixed-right by design. The
   `.3` wrappers freeze the pure visual-restoration plan and exact APK/system_b/
-  sparse hashes. `.3` is the current physical B-slot image: package/window and
+  sparse hashes. `.3` was a physical B-slot image: package/window and
   left/right structure pass, while exact visual parity fails on background,
   5 px placement, and task-cell geometry. The `.4` wrappers freeze the minimal
   black-background, retained 5 px padding, and 267x579/6 px geometry correction.
   Its independent offline image verifier, connected preflight, exact-confirmed
   flash, boot, dedicated read-only verifier, and short health gate pass. `.4`
-  remains the current physical B-slot image, but the user rejected its visible
+  was a physical B-slot image, but the user rejected its visible
   task seams, app-icon visual gaps, and three nonfunctional top tools. The `.5`
   wrappers freeze the retained task-background underlay, stock app icon frame/
   content ratio, PIN/recent/dictionary pure policies and OEM adapters, plus the
   exact APK/system_b/sparse hashes. `.5` passes build, independent offline image
   verification, local-only preflight, exact-confirmed B-slot flash, delayed
-  read-only device verification, and short process health. `.5` is now the
-  physical image; pixel parity and the three tool interactions remain manual.
+  read-only device verification, and short process health. `.5` was the last
+  Kotlin physical image; the OEM-restore wrappers now restore the direct
+  pre-Kotlin Sidebar payload while retaining `.5`'s other eight logical
+  partitions. The OEM restore passes offline image, exact-confirmed B-slot
+  flash, boot, read-only package/window, and OEM-specific process-health gates.
 
 tools/r2-live-flash-preflight.sh
   Read-only flash preflight for the current live gates. It verifies expected

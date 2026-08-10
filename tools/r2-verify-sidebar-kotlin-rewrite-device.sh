@@ -11,6 +11,9 @@ ROOT_HELPER="${ROOT_HELPER:-${ROOT_DIR}/tools/r2-root.sh}"
 VARIANT="${VARIANT:-v0.sidebar-kotlin-rewrite}"
 RESULT_TAG="${RESULT_TAG:-SIDEBAR_KOTLIN_REWRITE}"
 EXPECTED_APK_SHA256="${EXPECTED_APK_SHA256:-9dc5cf393e3985dd5f5c2b87e72f658229a6efac628192a5e44d9cb23e12969d}"
+EXPECTED_SERVICES_JAR_SHA256="${EXPECTED_SERVICES_JAR_SHA256:-}"
+EXPECTED_KEYGUARD_MODE="${EXPECTED_KEYGUARD_MODE:-hidden}"
+SIDEBAR_WINDOW_MODE="${SIDEBAR_WINDOW_MODE:-required}"
 INSPECT_DIR="${ROOT_DIR}/hard-rom/inspect/${VARIANT}"
 REPORT="${INSPECT_DIR}/verify-${VARIANT}-device-read-only-$(date '+%Y%m%d-%H%M%S').txt"
 
@@ -95,6 +98,15 @@ mkdir -p "$INSPECT_DIR"
   done
   echo "sidebar_package_identity=ok"
 
+  if [ -n "$EXPECTED_SERVICES_JAR_SHA256" ]; then
+    echo "## system_server services.jar bridge"
+    live_services_hash="$("$ROOT_HELPER" cmd 'sha256sum /system/framework/services.jar' | awk '{print $1}' | tail -1)"
+    echo "services_live_sha256=${live_services_hash}"
+    [ "$live_services_hash" = "$EXPECTED_SERVICES_JAR_SHA256" ] \
+      || die "live services.jar hash mismatch"
+    echo "services_jar_bridge=ok"
+  fi
+
   echo "## process and framework binding"
   sidebar_pid="$(adb_shell 'pidof com.smartisanos.sidebar 2>/dev/null || true' | awk '{print $1}')"
   echo "sidebar_pid=${sidebar_pid:-none}"
@@ -111,12 +123,32 @@ mkdir -p "$INSPECT_DIR"
   echo "## windows and keyguard/launcher state"
   window_dump="$(adb_shell "dumpsys window | grep -E 'mCurrentFocus|mFocusedApp|isKeyguardShowing|sidebar_content_area|sidebar_top_area|sidebar_side_area_suck_view|sidebar_side_area_layout' | head -160")"
   printf '%s\n' "$window_dump"
-  for marker in sidebar_content_area sidebar_top_area sidebar_side_area_suck_view sidebar_side_area_layout; do
-    grep -Fq "$marker" <<<"$window_dump" || die "Sidebar window missing: ${marker}"
-  done
-  ! grep -Fq 'isKeyguardShowing=true' <<<"$window_dump" \
-    || die "keyguard is showing; unlock before final interactive acceptance"
-  echo "sidebar_windows=ok"
+  case "$SIDEBAR_WINDOW_MODE" in
+    required)
+      for marker in sidebar_content_area sidebar_top_area sidebar_side_area_suck_view sidebar_side_area_layout; do
+        grep -Fq "$marker" <<<"$window_dump" || die "Sidebar window missing: ${marker}"
+      done
+      echo "sidebar_windows=ok"
+      ;;
+    optional)
+      echo "sidebar_windows=deferred_until_manual_unlock_and_entry"
+      ;;
+    *) die "unknown SIDEBAR_WINDOW_MODE: ${SIDEBAR_WINDOW_MODE}" ;;
+  esac
+  case "$EXPECTED_KEYGUARD_MODE" in
+    hidden)
+      ! grep -Fq 'isKeyguardShowing=true' <<<"$window_dump" \
+        || die "keyguard is showing; unlock before final interactive acceptance"
+      echo "keyguard_mode=hidden"
+      ;;
+    showing)
+      grep -Fq 'isKeyguardShowing=true' <<<"$window_dump" \
+        || die "boot-time keyguard is not showing"
+      grep -Fq 'Keyguard' <<<"$window_dump" || die "Keyguard does not own focus"
+      echo "keyguard_mode=showing"
+      ;;
+    *) die "unknown EXPECTED_KEYGUARD_MODE: ${EXPECTED_KEYGUARD_MODE}" ;;
+  esac
 
   echo "## settings and component resolution"
   settings_dump="$(adb_shell 'settings get global side_bar_mode; settings get global side_bar_zoom_type; settings get global sidebar_switch_status; settings get global squeeze_side_buttons')"

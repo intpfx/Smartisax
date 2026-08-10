@@ -2,6 +2,21 @@
 
 This file was split out of the root `README.md` so active task notes can grow without bloating the project entrypoint. Verify against current device/image state before acting.
 
+## Normal Lock Screen
+
+The boot-time lock-screen restoration is complete without a ROM build. Current
+Smartisax `0.7.18/69` already inherits the accepted v0.agent0.15 removal of
+unconditional screen-on flags. A previous explicit restore changed
+`global stay_on_while_plugged_in=3` to `0` and proved the 30-second timeout
+could reach Asleep/display OFF with Keyguard showing. The `.3.2` post-flash
+read-only check now finds that `/data` value back at `3`; no write was
+authorized in the flash turn. `persist.smartisax.skip_keyguard` remains `0`,
+and the fresh `.3.2` boot reached a shown/visible Keyguard window with Keyguard
+focus before any input. Treat boot Keyguard as PASS but USB-powered automatic
+sleep as pending. Restore the global setting only after a new exact settings
+authorization, then repeat the delayed sleep gate. Do not change credentials,
+fingerprint, or face enrollment without separate authorization.
+
 ## Staged Smartisax Bugfix Line
 
 Stage 1 remains accepted as `v0.agent0.16.1-portal-stop-status` (Smartisax
@@ -60,7 +75,182 @@ authorized. Keep accepted Stage 2 and v0.4 images local as rollback targets;
 the next isolation gate must name all four exact HEIC paths and remain separate
 from `确认临时恢复 IMG_1107.MOV 进行媒体解析测试`.
 
+## Sidebar Top Music Player
+
+The next Sidebar feature line is specified in
+`docs/research/sidebar-top-music-player-design.md`. It fills only the proven
+`(0,0)-(1080,437)` blank title slot above the unchanged app strip with an
+AMLL-inspired native compact music player. The implementation route is a pure
+Kotlin state/reducer/policy core with thin generic MediaSession, stock
+Smartisan Music Binder/broadcast, local LRC, artwork, and View adapters. The
+first candidate deliberately excludes AMLL source vendoring, WebView/Pixi,
+network lyrics, word-level karaoke, and continuous fluid animation.
+
+The `v0.sidebar-top-music.0` implementation was built, independently
+offline-verified, and flashed to the physical B slot, but is rejected. Its 11 JVM tests,
+warnings-as-errors Kotlin
+build, AGP-compatible D8, isolated namespace, ZIP/decode/signing boundary,
+exact carrier hash, unchanged manifest/OEM `classes.dex`/app-strip layout,
+two-layout mount scope, new `classes2.dex`, ext4/fsck, AVB/FEC, sparse metadata,
+and all nine logical partition hashes pass. APK/system_b/sparse hashes are
+`c33476c911a5593e01de91701a23ded207dedf6925052db24ba911fdf191d111`,
+`ca39f3a1b93c07e456596aaf437e797651153c54888c3524a2f988fc01232e6d`,
+and `b7efa1be9ab581b03f185361f3bc9caf111d6ea1695c1dbb60e622626d20b0bc`.
+It implements the selected no-album-tile visual: edge-to-edge blurred art,
+pure-black punch-hole guard, large asymmetric lyrics, lower-left single-line
+metadata, lower-right controls, and a clipped progress line.
+
+Exact-confirmed connected preflight and fastboot `b/yes/no` passed; all 9/9
+sparse chunks wrote in 228.514 seconds, `misc` erased, and boot reached
+`1|_b|stopped|orange`. The exact APK runs as UID 1000/PID 3242, the four
+Providers and system_server binding are present, and the independent health
+gate falsely passed because it filtered each logcat row before correlating the
+multi-line exception. Targeted logs later prove a main-thread
+`FunctionReferenceImpl` `NoSuchMethodError`; the user observes all-black One
+Step and `sidebar_content_area` never completes. The `.0` sparse was moved to
+macOS Trash after exact hash verification.
+
+`v0.sidebar-top-music.1` is now the physical minimum repair. It preserves `.0`
+UI/music/core behavior and replaces callable/property references with explicit
+lambdas/calls. A final-DEX gate rejects the old `.0` with 10 rows and accepts
+`.1` with zero; the health gate now correlates multi-line fatal/process/ABI
+rows. Eleven JVM tests, health parser fixtures, build, independent APK/ext4/
+AVB/FEC/nine-extent verification, and connected preflight pass. APK/system_b/
+sparse hashes are `e5b3a52cd4b597467abf0ecfff2ab235c5c3da0cb062bb8fbac5fd2107094d76`,
+`8163254176a50ef309ed63a869908c67e25ba7d31c14805480cbc4d7ddf57e14`,
+and `7236b37a0e5e89080b7b9344bf73a3c835c5fdd45ed7c4c70e033a478403d365`.
+Exact-confirmed connected preflight and `b/yes/no` guard passed; 9/9 chunks
+wrote in 230.141 seconds, `misc` erased, and boot reached
+`1|_b|stopped|orange`. Exact APK/UID/service/Provider/four-window verification
+passed with Keyguard showing, and the 10-second health gate kept PID 3271
+stable with zero target crash/ANR, fatal, or ABI errors. The next gate is
+now narrowed by post-unlock testing: transport, lyric time-axis, recent-items,
+and PIN pass; long-line lyric geometry and FooDisplay dictionary extraction
+fail.
+
+`v0.sidebar-top-music.2` is now the physical B-slot image. The pure
+Kotlin layout shrinks a long current lyric from 42sp toward 30sp, ellipsizes it
+to one line across almost the full title canvas, and holds the next line above
+transport controls. The background center-crops to 96x39 and applies two
+deterministic radius-6 ARGB blur passes before the existing dark overlay and
+black punch-hole mask. The services candidate fixes the verified
+`FooDisplay$FloatView` reflection mismatch by querying the actual display via
+`mWms.mRoot.getDisplayContent(mDisplayId).getSmtEx()`; framework.jar is not
+modified. APK/services hashes are
+`e042fa64184a67531f9ce6322329bcf0321d6d90b3a69c563ef44b4d420cda21` and
+`cb534702bc58ff6f541af51efa63fe0aea05ddd386a1621880be5c7db5f3a0d8`.
+`PASS_VERIFY_SIDEBAR_TOP_MUSIC_2_COMPONENTS` is green. After exact
+confirmation, the OEM-restore sparse was permanently deleted; its reconstructive
+artifacts remain. A first build safely stopped at the 10,000-block free-space
+gate, and the clean failed output was removed. The accepted rebuild retains
+9,518 free 4KiB blocks under a `.2`-specific 9,000-block minimum. Exact
+system_b/sparse hashes are
+`e0f3b387f4c6680c3e0ffcaa0303138c9b421a6b92ac82af99e03ce2eeeee85c`
+and `112a9be45bf025aeeea5cbaaa4504b43c6e74a90318a4e83bed72185ecf82219`.
+Build, complete independent image verification, local and connected preflight,
+fastboot `b/yes/no`, 9/9 writes, `misc` erase, boot, exact live APK/services
+hashes, Keyguard-aware read-only verification, and short process-health gates
+pass. The next gate is post-unlock interaction acceptance: enter One Step from
+the normal gesture, capture the actual top-player visual, verify long-current-
+lyric geometry and blurred background, retest transport/time-axis behavior,
+and prove FooDisplay dictionary extraction produces a non-null word and visible
+definition UI. The 2026-08-09 unlocked run closed the visual, long-lyric,
+transport, and recent-items gates. It also produced `text:Hello` from the real
+Settings ViewRoot, so the direct `.2` bridge is effective, but the definition
+card did not appear and zoomed-task pointer coordinates still need a geometry
+transform. The next narrow Sidebar change should address those two dictionary
+presentation/coordinate issues without changing the accepted music UI core.
+
+The user has instead prioritized a new lyric-led visual companion before that
+dictionary follow-up. `v0.sidebar-top-music.3` now exists as an independently
+verified sparse candidate: immersive mode hides transport, tap shows large
+centered tactile glyphs for 4.2 seconds while lyrics blur, and the always-visible
+seek track is flush with the exact bottom of the 437px player surface. Its pure
+Kotlin reducer, 20 JVM tests, release/Lint, final-DEX ABI, OEM carrier,
+AVB/FEC/ext4, and all nine logical sparse extents pass. The user-authorized
+`.1` sparse retirement made room; the accepted `.3` build grows `system_b` by
+64 MiB and leaves 23,799 free blocks, then retires its raw intermediate. The
+three retained bodies are v0.4, direct rollback `.2`, and physical `.3`.
+After device reconnection, the exact-confirmed connected preflight,
+B/unlocked/non-userspace guard, 9/9 sparse write in 231.605 seconds, `misc`
+erase, reboot, boot-Keyguard gate, and exact APK/services hashes pass. Delayed
+runtime evidence rejects the candidate before manual testing: three
+`SidebarMusicView` inflate FATALs resolve to missing OEM-runtime class
+`kotlin.enums.EnumEntriesKt`, and two background ANRs follow. The minimal
+`v0.sidebar-top-music.3.1` repair is now implemented and APK-verified: it uses
+an enum-free immutable mode representation, and the strengthened final-DEX
+gate rejects the frozen `.3` with six EnumEntries rows while accepting `.3.1`
+with zero. All 20 JVM tests, release/Lint, carrier/signing, and `.3 -> .3.1`
+scope checks pass; only `classes2.dex` changes, so the approved `.3` visual
+layouts remain byte-identical. APK SHA-256 is
+`222374848286db995e99c60ad24061f145bdb42303c601f3cf7c19b6e5813700`.
+The user then exactly authorized retirement of the rejected `.3` sparse. Its
+unique regular non-symlink target and SHA-256 were verified before permanent
+deletion; reconstructive artifacts remain. `.3.1` now passes ROM build,
+independent AVB/FEC/ext4 and nine-extent verification, transient raw retirement,
+frozen flash-ready verification, and connected read-only preflight. system_b
+and sparse SHA-256 values are
+`f74f225a301b2ae01d4361bc55a7d381c71c62919fa404139eff5735ff382bc6`
+and `1677e1a3c80b8d3d70cd11277653cc064b9ced5ea6148abf5e821826b9e066c4`.
+The exact-confirmed `.3.1` B-slot flash is complete: connected preflight,
+fastboot `b/yes/no`, 9/9 writes in 231.773 seconds, `misc` erase, reboot,
+`1|_b|stopped|orange`, exact live APK/services hashes, boot-Keyguard read-only
+verification, and three health windows including a five-minute delayed check
+pass. PID 3235 remains stable
+with zero target crash/ANR, fatal, or ABI markers, so the old EnumEntries crash
+has not recurred. The next gate is post-unlock manual acceptance of final
+pixels, always-visible bottom-flush seek/drag behavior, tap-to-control and
+4.2-second return, lyric blur, MediaSession transport, plus PIN/recent/
+dictionary behavior. Keep dictionary result-card visibility and zoomed-task
+coordinate mapping explicitly scoped because `.2` left them partial.
+
+That post-unlock gate exposed two production-only bridge gaps hidden by the
+Preview Harness. The real Smartisan MediaSession advertises actions `695`
+without `ACTION_SEEK_TO=256`, while the existing Smartisan Binder exposes seek
+transaction 12. The current FLAC has a full timestamped Vorbis `LYRICS` tag,
+but there is no external `.lrc` and `.3.1` does not parse embedded lyrics.
+`v0.sidebar-top-music.3.2` is now the physical B-slot repair: stream FLAC
+metadata through a bounded pure parser, resolve MediaStore/adjacent LRC sources,
+merge only same-track Binder timing and capabilities into the MediaSession,
+and prefer the Binder for Smartisan seek. It passes Sidebar 26/26 and Preview
+8/8 JVM tests, release/Lint, final-DEX ABI, carrier/signing, and a strict
+`.3.1 -> .3.2` delta check. APK SHA-256 is
+`3855e4171b209b3076aef7072e65547e774d45b6d4e4122dcf5d8366211c6ed8`;
+only `classes2.dex` changes and no new Kotlin runtime symbol is introduced.
+After exact user authorization, `.2` was hash-checked and permanently deleted;
+the `.3.2` sparse was built from current physical `.3.1` without partition
+growth. system_b/sparse SHA-256 values are
+`b1209d42ee63a1b9bcfed296621543f1b90a7a04e2e333f992c6dbf12c09b3ae`
+and `4a17544c2857531a982a20458cc87925975c775e075bddc3a6e866aa366baa5a`.
+AVB/FEC/ext4, all nine sparse extents, raw retirement, frozen artifact hashes,
+and the three-sparse/zero-raw policy pass. Exact-confirmed connected preflight,
+fastboot `b/yes/no`, 9/9 writes in 228.707 seconds, `misc` erase, reboot,
+`1|_b|stopped|orange`, exact live APK/services hashes, boot Keyguard, four
+windows, and immediate plus approximately five-minute process-health gates
+pass. The next gate is user-performed post-unlock playback acceptance: confirm
+embedded FLAC lyrics actually scroll, the bottom progress track drags and
+seeks, transport/control-mode timing works, and PIN/recent/dictionary do not
+regress. The boot probe had zero active MediaSessions, so none of those are yet
+accepted. Separately, `/data` currently reports
+`stay_on_while_plugged_in=3`; do not change it without a new explicit settings
+authorization, and do not claim USB-powered automatic sleep until retested.
+
 ## Sidebar Kotlin Rewrite Gate
+
+The retained `v0.sidebar-oem-restore` reconstructive baseline is the narrow
+pre-Kotlin comparison that restores only Sidebar.apk to the direct kg2 OEM
+payload; its sparse body has been permanently deleted under exact user
+confirmation, while its system image, scripts, manifests, and evidence remain.
+The
+current physical image is `v0.sidebar-top-music.3.2`; verified `.2` has now
+been permanently retired under exact user authorization. No `/data` clear was performed. The enum-free
+`.3.1` sparse is built, independently verified, exact-confirmed, flashed,
+boot-verified, and delayed-health PASS, and is now the direct local rollback.
+The local set is v0.4, direct `.3.1`, and current physical `.3.2`, with zero
+raw images. `.3.2` has also passed exact-confirmed B-slot flash, boot/artifact/
+framework checks, and approximately five-minute delayed health. The next step
+is user-performed lyric/seek interaction acceptance; no additional ROM or
+framework change is justified before that evidence.
 
 `v0.sidebar-kotlin-rewrite.2` was the previous physical B-slot image. It keeps
 the `.1` observer-driven accessibility repair and adds pure app-strip reorder,
@@ -101,7 +291,7 @@ and process-health gates, but the user's interaction review still rejects the
 surface: task-cell spacing is visibly dark, app icons appear almost adjacent,
 and pin/recent/dictionary do not work.
 
-`v0.sidebar-kotlin-rewrite.5` is now the current physical B-slot repair. Source tracing
+`v0.sidebar-kotlin-rewrite.5` was the last Kotlin physical B-slot repair. Source tracing
 keeps the real 6 px structural cell spacing and instead paints its underlay with
 retained `task_view_bg`; restores the stock 45 dp slot, 41 dp icon frame, and
 about-32 dp icon-content ratio through pure `AppStripVisualPolicy`; and restores
@@ -122,11 +312,8 @@ first verifier caught a boot-time window-creation race at roughly two seconds;
 the delayed rerun saw all four windows and passed exact APK, PackageManager,
 UID, process, system_server binding, Provider, Launcher, and Keyguard gates.
 The 10-second health gate kept PID 3277 stable with zero target crash/ANR or
-ABI errors. The next gate is user left/right screenshot comparison plus
-independent PIN, recent-photo, and dictionary interaction checks. Only after
-those pass should work return to the 20-app rejection limit, app launch,
-content/media/clipboard, task slots, and reboot persistence. Keep the optional
-registration cleanup independent.
+ABI errors. The user rejected this line and chose the OEM restore above, so
+`.5` is retained as evidence/rollback rather than the current acceptance target.
 Do not disable Smartisax Accessibility as a workaround. The accepted kg2
 rollback remains separately confirmation-gated.
 

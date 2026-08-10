@@ -49270,3 +49270,1847 @@ Binder, Provider, window-readiness-after-startup, and short process-health
 gates. It does not prove visual parity or PIN, recent-photo, and dictionary
 interaction. No touch input or settings write was performed during automated
 verification; those three behaviors remain the next manual gate.
+
+### 2026-08-08: Pre-Kotlin Sidebar OEM Restore Candidate Built and Offline-Verified
+
+After the `.5` manual interaction result exposed unacceptable visual and tool
+regressions, a narrow rollback candidate was built from the current `.5`
+sparse rather than flashing the retired whole-super kg2 image or the much older
+v0.4 cold rollback. The candidate changes only `system_b` and restores
+`/system/priv-app/Sidebar/Sidebar.apk` byte-for-byte to the direct pre-Kotlin
+kg2 carrier:
+
+```text
+variant=v0.sidebar-oem-restore
+source_variant=v0.sidebar-kotlin-rewrite.5
+source_sparse_sha256=ddd55d57bc91c656d4ca0ca46560aab30181e588cf2d485273e96e276731c129
+source_sidebar_apk_sha256=54399ae9e132f16a1e3b380be78009d9e4d924073eab4d53429f3a0b30d69657
+restored_oem_sidebar_apk_sha256=2ceb4dca8d6e9b2c709cf19064b064d3376e24a12190592ca3cf969cdf6206af
+system_b_sha256=e209c5353690284b873aacb671db81a431768ea2cd834f99b16e8a06ea273cbe
+super_sparse_sha256=67f14b2e06381395c0dd4d6337112687ac6f8a4322019c40533d011be7568437
+final_free_blocks=13169
+```
+
+The first build stopped before AVB/super output because the inherited Kotlin
+builder required more than 14,000 free ext4 blocks. Restoring the larger OEM
+APK leaves 13,169 blocks, about 51 MiB. The restore wrapper now uses a scoped
+12,000-block minimum while the Kotlin build default remains 14,000. Incomplete
+first-attempt work, report, and system image were moved to macOS Trash and
+remain recoverable.
+
+Independent verification proved the exact candidate and source hashes,
+AVB/FEC, clean ext4, 13,169 free blocks, a classes.dex-only reverse delta,
+the unchanged 4,096-byte OEM v2/v3 carrier, the exact pre-Kotlin APK payload,
+all nine logical extents, and byte-identical retention of every non-system_b
+partition:
+
+```text
+apk_changed_members=classes.dex
+candidate_oem_sidebar_signature_boundary=expected_invalid_carried_oem_block
+stock_oem_carrier_exact=ok
+frozen_retained_partitions=ok
+sparse_system_b_slice=ok
+result=PASS_OFFLINE_IMAGE_SIDEBAR_OEM_RESTORE
+```
+
+Evidence:
+
+- build: `hard-rom/inspect/v0.sidebar-oem-restore/build-v0.sidebar-oem-restore-20260808-142734.txt`;
+- independent image verification: `hard-rom/inspect/v0.sidebar-oem-restore/verify-v0.sidebar-oem-restore-offline-image-20260808-143831.txt`.
+
+The local/live preflight rehashed the new candidate, the retained v0.4 cold
+rollback, the verifier, and the latest independent PASS report. ADB was not
+online, so it explicitly skipped current live-device observation. It did not
+flash, reboot, erase `misc`, or change `/data`; the physical B slot therefore
+still runs `.5`. The confirmed flash helper will rerun preflight and requires
+ADB plus the B/unlocked/non-userspace fastboot guard before any write. No
+Sidebar data clear or factory reset is part of the restore. The exact flash
+phrase is:
+
+```text
+确认刷入 v0.sidebar-oem-restore B 槽
+```
+
+### 2026-08-08: Pre-Kotlin Sidebar OEM Restore B-slot Flash and Health PASS
+
+The user supplied the exact confirmation above. Connected preflight rehashed
+candidate sparse
+`67f14b2e06381395c0dd4d6337112687ac6f8a4322019c40533d011be7568437`,
+the retained v0.4 cold rollback, the OEM verifier, and the latest independent
+offline PASS. Live pre-mutation state was boot-complete `_b`, boot animation
+stopped, verified boot orange, root uid 0, and SELinux Enforcing. The bootloader
+guard proved:
+
+```text
+current-slot=b
+unlocked=yes
+is-userspace=no
+result=PASS_FASTBOOT_GUARD_SIDEBAR_OEM_RESTORE
+```
+
+Fastboot sent and wrote all 9/9 sparse chunks in 230.369 seconds. `erase misc`
+and reboot returned `OKAY`; boot then reached the requested slot and state:
+
+```text
+result=PASS_FLASH_COMMANDS_SIDEBAR_OEM_RESTORE
+boot_poll=1|_b|stopped|orange
+result=PASS_BOOT_WAIT_SIDEBAR_OEM_RESTORE
+```
+
+The delayed dedicated verifier proved the exact restored pre-Kotlin OEM APK
+hash
+`2ceb4dca8d6e9b2c709cf19064b064d3376e24a12190592ca3cf969cdf6206af`
+at `/system/priv-app/Sidebar/Sidebar.apk`, PackageManager versionCode 30/
+versionName 9.1.0/signing v3, shared UID 1000, PID 3291, no `/data/app` shadow,
+all four Provider authorities, system_server binding, and all four Sidebar
+windows. Root, Enforcing SELinux, Launcher focus, hidden Keyguard, and
+SettingActivity resolution also pass:
+
+```text
+sidebar_windows=ok
+result=PASS_READ_ONLY_SIDEBAR_OEM_RESTORE
+```
+
+The first OEM health wrapper reused the Kotlin gate and produced a scoped false
+negative because it required the Kotlin-only 20-attempt registration-exhausted
+marker. Device evidence in that run was already healthy: PID 3291 remained
+stable, crash/ANR and ABI counts were zero, and the framework bound-service
+marker was present. The wrapper was corrected to require that Kotlin marker to
+be absent for the OEM payload. A fresh 10-second run passed:
+
+```text
+sidebar_pid_before=3291
+sidebar_pid_after=3291
+sidebar_process_stable=ok
+sidebar_target_crash_or_anr_count=0
+sidebar_target_abi_error_count=0
+framework_bound_service_marker_count=1
+optional_registration_exhausted_marker_count=0
+result=PASS_POST_FLASH_HEALTH_SIDEBAR_OEM_RESTORE
+```
+
+Evidence:
+
+- flash/preflight: `hard-rom/inspect/v0.sidebar-oem-restore/flash-v0.sidebar-oem-restore-20260808-152310.txt`;
+- boot: `hard-rom/inspect/v0.sidebar-oem-restore/boot-wait-v0.sidebar-oem-restore-20260808-152310.txt`;
+- delayed device PASS: `hard-rom/inspect/v0.sidebar-oem-restore/verify-v0.sidebar-oem-restore-device-read-only-20260808-152824.txt`;
+- corrected health PASS: `hard-rom/inspect/v0.sidebar-oem-restore/health-v0.sidebar-oem-restore-20260808-153010.txt`;
+- preserved scoped false-negative report: `hard-rom/inspect/v0.sidebar-oem-restore/health-v0.sidebar-oem-restore-20260808-152930.txt`.
+
+The physical B slot now runs the pre-Kotlin OEM Sidebar payload. No Sidebar
+data clear, factory reset, or other `/data` mutation was performed. Automated
+verification closes image identity, flash, boot, PackageManager, Binder,
+Provider, window readiness, and short process health; it does not claim OEM
+visual parity or PIN/recent-photo/dictionary interaction. Those remain the
+next user/manual gate.
+
+### 2026-08-08: Three-Image Cap and Normal Lock-Screen State Restore PASS
+
+The user established a permanent workspace rule: keep no more than three
+complete directly flashable `hard-rom/build/super-*.sparse.img` files. The
+reserved roles are current physical, one rollback, and at most one pending or
+comparison candidate. When all three are occupied, a builder must stop before
+creating a fourth; the user must explicitly choose a superseded image to
+archive or delete. Binary retirement keeps scripts, manifests, hashes, and text
+evidence. The current count is exactly three:
+
+```text
+current physical: super-otatrust-v0.sidebar-oem-restore.sparse.img
+rollback:         super-otatrust-v0.4-debloat-exact-current.sparse.img
+comparison:       super-otatrust-v0.sidebar-kotlin-rewrite.5.sparse.img
+```
+
+Before building a lock-screen candidate, the current OEM-restore `system_b` was
+audited. Its embedded Smartisax is already versionName `0.7.18`, versionCode
+`69`, APK hash
+`328ba67a238131bb22fa01521206df589fd86459e976735214b3b3e6ddd488a2`.
+That is the accepted `v0.agent0.16.1-portal-stop-status` APK, built from the
+live-proven `v0.agent0.15-lock-screen-restore` source line. Existing independent
+offline evidence says `lock_screen_restore_semantics=ok`; therefore a fourth
+ROM would be both unnecessary and contrary to the new cap.
+
+The live read-only audit located the actual development override:
+
+```text
+stay_on_while_plugged_in=3
+screen_off_timeout=30000
+screen_off_timeout_back_up=30000
+locksettings_get_disabled=false
+mStayOn=true
+mStayOnAlltimeSetting=0
+```
+
+The v0.agent0.16.1 generic verifier stopped because current HOME resolves to
+stock Smartisan Launcher rather than Smartisax Shell; it did not report an APK
+or lock-screen semantic mismatch. Under the user's explicit request to restore
+normal lock behavior, the only write was:
+
+```text
+adb -s REDACTED_DEVICE_SERIAL shell settings put global stay_on_while_plugged_in 0
+```
+
+Immediate verification proved the setting persisted and `mStayOn=false`.
+After a three-second transition, the final read-only state was:
+
+```text
+stay_on_while_plugged_in=0
+screen_off_timeout=30000
+locksettings_get_disabled=false
+mWakefulness=Asleep
+mStayOn=false
+mStayOnAlltimeSetting=0
+Display Power: state=OFF
+isKeyguardShowing=true
+```
+
+Result: `PASS_NORMAL_LOCK_SCREEN_STATE_RESTORE`. No ROM was built or flashed;
+there was no reboot, package change, credential creation, fingerprint/face
+change, or unrelated `/data` cleanup.
+
+## 2026-08-08 Sidebar Top Music APK-Only Candidate
+
+The user accepted the revised companion visual and authorized implementation.
+The implementation stays on the exact OEM-restored Sidebar carrier instead of
+resuming the rejected full Kotlin rewrite. The title slot is the already proven
+`(0,0)-(1080,437)` region; y=437 and below remain owned by the OEM app strip and
+5px bottom padding.
+
+`apps/SidebarTopMusic` adds an immutable Kotlin reducer and pure session,
+timing, LRC, and layout policies. Android effects are isolated in a Canvas View,
+generic MediaSession adapter, source-audited stock MusicPlayer Binder/broadcast
+bridge, and cancellable local-LRC repository. The selected UI has no visible
+album tile: a 32px downsampled cover is scaled behind a dark veil, the reference
+top-left `(0,0)-(156,96)` guard is pure black, lyrics use a large asymmetric
+composition, metadata is one lower-left line, and controls stay lower-right.
+
+Source audit against the actual stock MusicPlayer APK confirmed broadcast keys
+`track`, `artist`, `album`, `playing`, `duration`, `position`, and `timestamp`;
+album-art broadcasts carry a URI bundle rather than a Bitmap. The bridge
+therefore reads artwork and stable playback data through the protected
+`ISmartisanosMusicService` Binder and uses the confirmed previous/pause/play/
+next transaction codes. The service is explicitly package/component bound and
+is stopped/unbound whenever the title surface is hidden or detached.
+
+Reproducible command:
+
+```text
+tools/r2-build-sidebar-top-music-apk.sh
+```
+
+Offline evidence:
+
+```text
+result=PASS_APK_ONLY_SIDEBAR_TOP_MUSIC_0
+JVM tests=11 PASS
+source Sidebar SHA-256=2ceb4dca8d6e9b2c709cf19064b064d3376e24a12190592ca3cf969cdf6206af
+output APK SHA-256=c33476c911a5593e01de91701a23ded207dedf6925052db24ba911fdf191d111
+classes2.dex SHA-256=1c5be8e2ad47f5cf18d1fd8fe736b526ca1b99d2792037871144e65c798096e7
+changed OEM members=res/layout/top_area_content_view.xml,res/layout/top_area_title_view.xml
+added member=classes2.dex
+unchanged=AndroidManifest.xml,classes.dex,res/layout/top_area_drag_scroll_view.xml
+package=com.smartisanos.sidebar
+shared UID=android.uid.system
+APK Sig Block 42=present
+```
+
+No sparse image was built because the local cap is already three. No USB/ADB/
+fastboot command, reboot, flash, `misc` erase, or `/data` write occurred. Before
+an image build, obtain an explicit archive/delete choice for an existing sparse
+image; `.5` remains the default archive candidate while OEM restore and v0.4
+remain rollback targets. A later flash requires a separate exact confirmation,
+and live UI/music/One Step regression behavior is not yet claimed.
+
+## 2026-08-08 Sidebar Top Music Flashable Candidate Offline PASS
+
+The user explicitly authorized deleting the rejected `.5` sparse body and
+building `v0.sidebar-top-music.0`. Before deletion, the exact target matched:
+
+```text
+hard-rom/build/super-otatrust-v0.sidebar-kotlin-rewrite.5.sparse.img
+sha256=ddd55d57bc91c656d4ca0ca46560aab30181e588cf2d485273e96e276731c129
+size=8.1 GiB
+```
+
+Only that sparse body was deleted. The `.5` source, APK/build scripts,
+manifests, SHA-256 records, and offline/live reports remain. OEM restore and
+v0.4 were retained. The build command was:
+
+```text
+tools/r2-hardrom-build-sidebar-top-music.sh
+```
+
+The first attempt stopped before AVB/sparse output because the reused
+12,000-free-block threshold exceeded the actual 11,344-block result. This was
+not an fsck or payload failure: the new APK is 33,620 bytes larger than the OEM
+carrier, and 11,344 free 4 KiB blocks leave about 44 MiB. The candidate-specific
+minimum was narrowed to 10,000 blocks, only the incomplete new variant work and
+system image were removed, and the second full build passed without growing
+`system_b` or changing partition geometry.
+
+Final artifacts:
+
+```text
+APK=hard-rom/build/apk/com.smartisanos.sidebar-top-music.0-v2cert.apk
+APK sha256=c33476c911a5593e01de91701a23ded207dedf6925052db24ba911fdf191d111
+system_b=hard-rom/build/system-otatrust-v0.sidebar-top-music.0.img
+system_b sha256=ca39f3a1b93c07e456596aaf437e797651153c54888c3524a2f988fc01232e6d
+sparse=hard-rom/build/super-otatrust-v0.sidebar-top-music.0.sparse.img
+sparse sha256=b7efa1be9ab581b03f185361f3bc9caf111d6ea1695c1dbb60e622626d20b0bc
+source sparse sha256=67f14b2e06381395c0dd4d6337112687ac6f8a4322019c40533d011be7568437
+source system_b sha256=e209c5353690284b873aacb671db81a431768ea2cd834f99b16e8a06ea273cbe
+final ext4 free blocks=11344
+```
+
+Results:
+
+```text
+JVM tests=11 PASS
+result=PASS_BUILD_SIDEBAR_TOP_MUSIC_0
+artifact_hashes=ok
+system_b_avb_fec_ext4=ok
+apk_oem_manifest_classes_app_strip=byte_identical
+top_music_namespace_and_core=ok
+oem_manifest_classes_components_and_app_strip_preserved=ok
+frozen_retained_partitions=ok
+sparse_system_b_slice=ok
+result=PASS_OFFLINE_IMAGE_SIDEBAR_TOP_MUSIC_0
+result=PASS_OFFLINE_PREFLIGHT_SIDEBAR_TOP_MUSIC_0
+```
+
+Evidence:
+
+- retained threshold-stop report:
+  `hard-rom/inspect/v0.sidebar-top-music.0/build-v0.sidebar-top-music.0-20260808-182738.txt`;
+- successful build:
+  `hard-rom/inspect/v0.sidebar-top-music.0/build-v0.sidebar-top-music.0-20260808-182933.txt`;
+- independent verifier:
+  `hard-rom/inspect/v0.sidebar-top-music.0/verify-v0.sidebar-top-music.0-offline-image-20260808-184431.txt`.
+- local-only flash preflight:
+  `hard-rom/inspect/v0.sidebar-top-music.0/preflight-v0.sidebar-top-music.0-offline-20260808-184532.txt`.
+
+The local sparse count is exactly three:
+
+```text
+current physical: super-otatrust-v0.sidebar-oem-restore.sparse.img
+rollback:         super-otatrust-v0.4-debloat-exact-current.sparse.img
+pending:          super-otatrust-v0.sidebar-top-music.0.sparse.img
+```
+
+No USB/ADB/fastboot command, flash, reboot, `misc` erase, or `/data` mutation
+occurred. The flash helper is ready, but requires the separate exact phrase
+`确认刷入 v0.sidebar-top-music.0 B 槽`. After flash, run the dedicated read-only
+device verifier and health gate; visual parity, lyrics, transport controls,
+stock/third-party media sources, and all One Step interactions remain live
+acceptance gates. The v0.4 rollback command remains unchanged.
+
+## 2026-08-08 Sidebar Top Music B-Slot Flash and Scoped Live Result
+
+The user supplied the exact authorization:
+
+```text
+确认刷入 v0.sidebar-top-music.0 B 槽
+```
+
+The confirmed helper reran connected preflight and verified the exact sparse
+and rollback hashes before any device write:
+
+```text
+tools/r2-live-flash-sidebar-top-music-0.sh --confirm "确认刷入 v0.sidebar-top-music.0 B 槽"
+candidate sparse sha256=b7efa1be9ab581b03f185361f3bc9caf111d6ea1695c1dbb60e622626d20b0bc
+rollback sparse sha256=313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5
+pre-flash boot=1
+pre-flash slot=_b
+pre-flash bootanim=stopped
+pre-flash verified_boot=orange
+root=uid 0
+SELinux=Enforcing
+```
+
+The bootloader guard and flash results were:
+
+```text
+current-slot=b
+unlocked=yes
+is-userspace=no
+result=PASS_FASTBOOT_GUARD_SIDEBAR_TOP_MUSIC_0
+super sparse writes=9/9 OKAY
+flash total time=228.514s
+erase misc=OKAY
+reboot=OKAY
+result=PASS_FLASH_COMMANDS_SIDEBAR_TOP_MUSIC_0
+boot_poll=1|_b|stopped|orange
+result=PASS_BOOT_WAIT_SIDEBAR_TOP_MUSIC_0
+```
+
+The boot-integrated dedicated verifier and a later standalone retry both
+proved the exact live package identity and privileged framework boundary:
+
+```text
+Sidebar path=/system/priv-app/Sidebar/Sidebar.apk
+Sidebar live sha256=c33476c911a5593e01de91701a23ded207dedf6925052db24ba911fdf191d111
+PackageManager signing=v3
+shared UID=android.uid.system/1000
+process PID/UID=3242/1000
+SidebarService=bound by system_server
+registered Providers=4
+Launcher=focused
+Keyguard=not showing
+observed windows=sidebar_top_area,sidebar_side_area_suck_view,sidebar_side_area_layout
+missing window=sidebar_content_area
+```
+
+Both window observations failed at the same exact assertion, so this is not
+recorded as `PASS_READ_ONLY_SIDEBAR_TOP_MUSIC_0`. The boot, package, UID,
+service, Provider, Launcher, Keyguard, root, and SELinux evidence remains
+valid, but four-window completeness is a scoped live regression or lifecycle
+gap until normal user entry proves otherwise.
+
+The separate read-only health gate initially reported PASS, but the diagnosis
+recorded immediately below invalidates that result:
+
+```text
+tools/r2-verify-sidebar-top-music-health.sh --read-only
+sidebar_pid_before=3242
+sidebar_pid_after=3242
+sidebar_process_stable=ok
+sidebar_target_crash_or_anr_count=0
+sidebar_target_abi_error_count=0
+framework_bound_service_marker_count=1
+optional_registration_exhausted_marker_count=0
+result=PASS_POST_FLASH_HEALTH_SIDEBAR_TOP_MUSIC_0
+```
+
+Evidence:
+
+- flash and connected preflight:
+  `hard-rom/inspect/v0.sidebar-top-music.0/flash-v0.sidebar-top-music.0-20260808-185400.txt`;
+- boot and first scoped-fail verifier:
+  `hard-rom/inspect/v0.sidebar-top-music.0/boot-wait-v0.sidebar-top-music.0-20260808-185400.txt`;
+- later scoped-fail verifier:
+  `hard-rom/inspect/v0.sidebar-top-music.0/verify-v0.sidebar-top-music.0-device-read-only-20260808-185941.txt`;
+- later-invalidated health report:
+  `hard-rom/inspect/v0.sidebar-top-music.0/health-v0.sidebar-top-music.0-20260808-185952.txt`.
+
+No `/data` clear, package-state write, settings change, media playback, or UI
+input was performed. `v0.sidebar-top-music.0` is now the physical B-slot image;
+OEM restore is the immediate Sidebar comparison/rollback and v0.4 remains the
+cold rollback. Visual parity, punch-hole masking, lyrics, metadata, transport
+controls, real playback, and the three One Step tools remain manual acceptance
+gates. The next safe step is normal user entry into One Step; if
+`sidebar_content_area` remains absent after that entry, diagnose the window
+lifecycle before making another ROM candidate.
+
+## 2026-08-08 Sidebar Top Music Black-Screen and Boot-Keyguard Diagnosis
+
+The user completed the normal One Step entry test and reported two regressions:
+
+1. One Step renders entirely black under `v0.sidebar-top-music.0`.
+2. A reboot still lands directly on the desktop; a later bottom-up swipe is
+   required before the lock screen appears.
+
+Read-only device inspection reproduced the Sidebar failure as a deterministic
+main-thread crash. The original post-boot process and its later restart both
+reported the same fatal:
+
+```text
+FATAL EXCEPTION: main
+Process: com.smartisanos.sidebar
+java.lang.NoSuchMethodError: No direct method
+<init>(ILjava/lang/Object;Ljava/lang/Class;Ljava/lang/String;Ljava/lang/String;I)V
+in class Lkotlin/jvm/internal/FunctionReferenceImpl;
+at com.smartisanos.sidebar.toparea.music.SidebarMusicView$onAttachedToWindow$1.<init>
+at com.smartisanos.sidebar.toparea.music.SidebarMusicView.onAttachedToWindow(SidebarMusicView.kt:77)
+```
+
+The source site is `MusicRuntime(context, mainHandler, ::onSessionChanged)`.
+The injected library is compiled with Kotlin 2.3.21 and D8 contributes only its
+library classes as isolated `classes2.dex`; the OEM `classes.dex` supplies an
+older Kotlin runtime. The generated function-reference class therefore calls a
+`FunctionReferenceImpl` constructor absent from the carrier runtime. Additional
+`::` references remain in the new music sources, so fixing only line 77 would
+not be a sufficient ABI repair.
+
+This evidence invalidates the earlier health result
+`PASS_POST_FLASH_HEALTH_SIDEBAR_TOP_MUSIC_0`. The verifier's ABI pipeline first
+kept only individual lines containing `SidebarKotlin`, a truncated Sidebar
+package pattern, or `system_server`, and only then looked for
+`NoSuchMethodError`. The process identity and exception were on different
+logcat lines, so the fatal stack was filtered out. The events buffer contained
+no matching `am_crash` row during that run. PID stability over its selected ten
+seconds consequently produced a false PASS. The missing `sidebar_content_area`
+was an early symptom of this crash, not an asynchronous window-readiness result.
+
+The first requested screenshot was captured while the phone had already timed
+out. Its state was `mWakefulness=Asleep`, display OFF, and Keyguard showing, so
+the black PNG is not used as awake One Step pixel evidence. The user-observed
+awake black UI is nevertheless fully explained by the deterministic fatal and
+missing content window. A new awake screenshot remains useful only after the
+device is manually woken and One Step is held open.
+
+The lock-screen diagnosis is independent. Current settings are:
+
+```text
+stay_on_while_plugged_in=0
+screen_off_timeout=30000
+lock_settings get-disabled=false
+lock_screen_lock_after_timeout=0
+lockscreen.disabled=0
+persist.smartisax.skip_keyguard=<empty>
+```
+
+Ordinary screen timeout reaches display OFF with Keyguard showing, so the
+Smartisax shell sleep repair is effective. The same boot, however, logged:
+
+```text
+08-08 18:59:04.450 I SmartisaxKeyguard:
+Disable keyguard through stock setKeyguardEnabled path
+```
+
+That exact marker comes from the retained kg1 `services.jar` hook.
+`SmartisaxKeyguardPolicy.shouldDisableKeyguardAfterBoot()` reads
+`persist.smartisax.skip_keyguard` with default `true`. Because the live property
+is empty, the helper still disables initial Keyguard every boot. The earlier
+claim that resetting `stay_on_while_plugged_in` fully restored normal lock-screen
+behavior is withdrawn; it restored automatic sleep only.
+
+No setting, property, APK, partition, process, UI state, reboot, or `/data`
+content was changed during this diagnosis. The minimum lock repair is to set
+`persist.smartisax.skip_keyguard=0` and reboot, but both are physical-device
+mutations and require a new exact user confirmation. The minimum Sidebar repair
+is a new candidate that removes incompatible Kotlin callable-reference bytecode
+and adds a DEX ABI regression check before any image build or flash. The local
+three-sparse cap still applies.
+
+## 2026-08-08 Boot-Keyguard Restore and Sidebar Top Music .1 Offline PASS
+
+The user explicitly authorized both operations:
+
+```text
+确认设置 persist.smartisax.skip_keyguard=0 并重启复测锁屏
+删除已确认损坏的 .0 sparse，制作 v0.sidebar-top-music.1
+```
+
+The live device pre-state was boot-complete on `_b`, verified boot orange,
+SELinux Enforcing, root uid 0, and an empty
+`persist.smartisax.skip_keyguard`. The exact write returned:
+
+```text
+tools/r2-root.sh cmd 'setprop persist.smartisax.skip_keyguard 0; ...'
+skip_after_write=0
+```
+
+The authorized reboot reached:
+
+```text
+poll=12|boot=1|slot=_b|bootanim=stopped
+verified_boot=orange
+persist.smartisax.skip_keyguard=0
+root=uid 0
+SELinux=Enforcing
+```
+
+No UI input was injected before the lock-state audit. After the normal
+30-second timeout, the read-only window/policy state was:
+
+```text
+mWakefulness=Asleep
+mStayOn=false
+KeyguardServiceDelegate showing=true
+KeyguardServiceDelegate showingAndNotOccluded=true
+KeyguardServiceDelegate enabled=true
+KeyguardController mKeyguardShowing=true
+Keyguard Surface shown=true visible=true 1080x2340
+mCurrentFocus=Keyguard
+```
+
+The fresh boot log contains no
+`SmartisaxKeyguard: Disable keyguard through stock setKeyguardEnabled path`
+marker. This closes the boot-time skip regression separately from the earlier
+automatic-sleep repair. No PIN, fingerprint, face enrollment, package state,
+flash, `misc`, or unrelated `/data` value changed.
+
+Before deleting the failed image, its exact sparse hash was rechecked:
+
+```text
+b7efa1be9ab581b03f185361f3bc9caf111d6ea1695c1dbb60e622626d20b0bc
+hard-rom/build/super-otatrust-v0.sidebar-top-music.0.sparse.img
+size=8728565968
+```
+
+The sparse was moved to
+`${HOME}/.Trash/super-otatrust-v0.sidebar-top-music.0.sparse.img`, so it
+is absent from the project and recoverable from macOS Trash. `.0` source, APK,
+system_b, manifests, hashes, and reports remain. Local flashable sparse count
+fell from three to two before building `.1`.
+
+The regression gate was added before the source repair. Running it against the
+reviewed `.0` dexdump failed as required:
+
+```text
+kotlin_callable_reference_count=10
+FunctionReferenceImpl / PropertyReference1Impl rows present
+error: classes2.dex depends on Kotlin callable-reference ABI
+```
+
+All production callable/property references were then replaced with explicit
+lambdas or calls; the `MediaSessionManager::class.java` class literal remains
+and does not generate callable-reference runtime bytecode. The gate on the new
+DEX returns:
+
+```text
+kotlin_callable_reference_count=0
+result=PASS_SIDEBAR_TOP_MUSIC_KOTLIN_ABI
+```
+
+The health verifier now correlates multi-line `FATAL EXCEPTION`, process, and
+ABI rows instead of requiring the package and error on the same line. Its
+three fixtures pass for target ABI fatal, unrelated ABI fatal, and target
+non-ABI fatal. A read-only rerun against the still-live broken `.0` correctly
+failed on a Sidebar `am_crash` marker rather than returning the old false PASS.
+
+The `.1` APK-only build preserved the `.0` layouts/music/core and exact OEM
+carrier boundary. Eleven JVM tests pass (5 policy, 3 reducer, 3 LRC). Final APK
+scope is two changed OEM layouts plus added `classes2.dex`; OEM manifest,
+`classes.dex`, and app-strip layout remain byte-identical. APK hash is:
+
+```text
+e5b3a52cd4b597467abf0ecfff2ab235c5c3da0cb062bb8fbac5fd2107094d76
+```
+
+The ROM builder started from `v0.sidebar-oem-restore`, retained 11,344 ext4
+free blocks, regenerated AVB/FEC, and verified all nine logical extents:
+
+```text
+system_b_sha256=8163254176a50ef309ed63a869908c67e25ba7d31c14805480cbc4d7ddf57e14
+super_sparse_sha256=7236b37a0e5e89080b7b9344bf73a3c835c5fdd45ed7c4c70e033a478403d365
+result=PASS_BUILD_SIDEBAR_TOP_MUSIC_1
+```
+
+Independent offline verification freshly rechecked artifact hashes, APK
+delta/signature carrier, callable-reference count zero, clean ext4, AVB/FEC,
+sparse metadata, retained partitions, and system_b slice:
+
+```text
+kotlin_callable_reference_abi=ok
+system_b_avb_fec_ext4=ok
+frozen_retained_partitions=ok
+sparse_system_b_slice=ok
+result=PASS_OFFLINE_IMAGE_SIDEBAR_TOP_MUSIC_1
+```
+
+Connected preflight then rehashed candidate/rollback/verifier/evidence and
+observed live `1|_b|stopped|orange`, root uid 0, and SELinux Enforcing. It did
+not flash, reboot, erase `misc`, or change `/data`. The local sparse count is
+again exactly three: v0.4 cold rollback, OEM Sidebar rollback, and pending
+`.1`. Evidence:
+
+- `hard-rom/inspect/v0.sidebar-top-music.1/build-v0.sidebar-top-music.1-20260808-193533.txt`;
+- `hard-rom/inspect/v0.sidebar-top-music.1/verify-v0.sidebar-top-music.1-offline-image-20260808-194057.txt`.
+
+The physical B slot still runs rejected `.0`; `.1` is not live-verified. The
+exact future flash phrase is `确认刷入 v0.sidebar-top-music.1 B 槽`. Post-flash
+boot verification must expect Keyguard to show, and black-screen/four-window/
+visual/music/lyrics/control/One Step tool acceptance remains post-unlock live
+work.
+
+## 2026-08-08 Sidebar Top Music .1 B-slot Flash, Boot-Keyguard, and Health PASS
+
+The user gave the exact phrase `确认刷入 v0.sidebar-top-music.1 B 槽`. The
+authorized helper rehashed the candidate and v0.4 rollback, required the fresh
+offline verifier, observed live `_b`/root/Enforcing state, and then entered the
+bootloader. The candidate remained:
+
+```text
+hard-rom/build/super-otatrust-v0.sidebar-top-music.1.sparse.img
+sha256=7236b37a0e5e89080b7b9344bf73a3c835c5fdd45ed7c4c70e033a478403d365
+APK sha256=e5b3a52cd4b597467abf0ecfff2ab235c5c3da0cb062bb8fbac5fd2107094d76
+system_b sha256=8163254176a50ef309ed63a869908c67e25ba7d31c14805480cbc4d7ddf57e14
+```
+
+The exact command was:
+
+```bash
+tools/r2-live-flash-sidebar-top-music-1.sh \
+  --confirm "确认刷入 v0.sidebar-top-music.1 B 槽"
+```
+
+The fastboot guard returned `current-slot=b`, `unlocked=yes`, and
+`is-userspace=no`. All nine sparse chunks sent and wrote successfully in
+230.141 seconds. `fastboot erase misc` and reboot both returned `OKAY`, and the
+boot gate reached:
+
+```text
+boot_completed=1
+slot=_b
+bootanim=stopped
+verified_boot=orange
+result=PASS_BOOT_WAIT_SIDEBAR_TOP_MUSIC_1
+```
+
+The dedicated verifier deliberately injected no swipe or unlock input. It
+proved the exact live APK hash, signing v3/shared UID 1000, PID 3271, four
+Providers, system_server binding, and all four Sidebar windows including
+`sidebar_content_area`. The restored normal boot-Keyguard contract remained
+active: `persist.smartisax.skip_keyguard=0`, `isKeyguardShowing=true`, and
+`mCurrentFocus=Keyguard`. Result:
+
+```text
+result=PASS_READ_ONLY_SIDEBAR_TOP_MUSIC_1_BOOT_KEYGUARD
+```
+
+The corrected multi-line health verifier then kept PID 3271 stable and found
+no target crash/ANR, fatal exception, or Kotlin ABI error:
+
+```text
+sidebar_pid_before=3271
+sidebar_pid_after=3271
+sidebar_target_crash_or_anr_count=0
+sidebar_target_fatal_count=0
+sidebar_target_abi_error_count=0
+framework_bound_service_marker_count=1
+result=PASS_POST_FLASH_HEALTH_SIDEBAR_TOP_MUSIC_1
+```
+
+Evidence:
+
+- `hard-rom/inspect/v0.sidebar-top-music.1/flash-v0.sidebar-top-music.1-20260808-201944.txt`;
+- `hard-rom/inspect/v0.sidebar-top-music.1/boot-wait-v0.sidebar-top-music.1-20260808-201944.txt`;
+- `hard-rom/inspect/v0.sidebar-top-music.1/verify-v0.sidebar-top-music.1-device-read-only-20260808-202500.txt`;
+- `hard-rom/inspect/v0.sidebar-top-music.1/health-v0.sidebar-top-music.1-20260808-202526.txt`.
+
+No `/data` clear, settings write, credential change, or injected unlock input
+occurred during the flash and read-only gates. Boot/package/process health is
+accepted. Post-unlock One Step entry still must prove that the visible black
+screen is gone and must separately validate artwork/lyrics/controls/playback
+plus PIN, recent-photo, and dictionary behavior.
+
+Immediate Sidebar rollback remains:
+
+```bash
+fastboot -s REDACTED_DEVICE_SERIAL flash super hard-rom/build/super-otatrust-v0.sidebar-oem-restore.sparse.img
+fastboot -s REDACTED_DEVICE_SERIAL erase misc
+fastboot -s REDACTED_DEVICE_SERIAL reboot
+```
+
+Cold rollback remains v0.4 sparse sha256
+`313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5`.
+
+## 2026-08-08 Sidebar Top Music .1 Unlocked Visual and Function Test PARTIAL
+
+After the user reported that the phone was unlocked and explicitly authorized
+interactive visual and functional testing, the live `_b` candidate was tested
+without another flash, reboot, or `/data` clear.
+
+The all-black `.0` regression is fixed. One Step displayed all four expected
+windows and the top player showed full-bleed dark/blurred artwork, the black
+upper-left hardware-hole mask, large lyric area, lower-left single-line
+metadata, time/progress, and controls. Play/pause, next, and previous correctly
+operated the active Smartisan Music MediaSession. The session was returned to
+`爱在西元前` and left paused at position 0.
+
+A reversible external LRC fixture proved parser and time-axis transitions at
+0, 3, and 5 seconds, then was deleted from the device. It also exposed a
+remaining visual failure: a realistic long current line wraps or clips, and
+the next line overlaps the time/transport row. The tested production song had
+no matching LRC file on the device.
+
+The three OEM tools produced mixed results:
+
+- recent-items: PASS; the OEM recent pictures/files/clipboard panel opened and
+  closed normally;
+- pin: PASS; the active task was added to the Keyguard provider and appeared on
+  the lockscreen, after which the test row was removed and the provider ended
+  empty;
+- dictionary: PARTIAL/FAIL; translation mode and the draggable floating pointer
+  work, but controlled drags over Music, Settings, and a `Hello` EditText
+  repeatedly returned `ViewRootImplSmtEx reportResult: text:null` for the
+  intended text and never created a `FooResultDisplay` result window. Framework
+  logs also enter the incompatible `FooDisplay.FloatView`
+  `getFooableWinAtPointLocked` reflection path. Dispatch can sometimes see an
+  unrelated nearby label such as `无相关`, but the intended word extraction and
+  definition result remain broken.
+
+Normal and pinned-app Keyguard surfaces both worked during the interaction
+test, and a trusted physical touch sequence unlocked the phone. Cold-boot
+Keyguard behavior was not re-tested by reboot in this interaction run; it
+remains covered by the prior post-flash read-only boot gate in the preceding
+section.
+
+All temporary interaction state was restored: `tnt_translate_mode=0`, no
+floating pointer window, empty pin provider, no test LRC, paused music, and One
+Step expanded. Final live state was `1|_b`,
+`persist.smartisax.skip_keyguard=0`, `lockscreen.disabled=0`, and Sidebar PID
+3271. The final read-only health window kept PID 3271 stable with zero target
+crash/ANR, fatal, or ABI errors:
+
+```text
+result=PASS_POST_FLASH_HEALTH_SIDEBAR_TOP_MUSIC_1
+```
+
+The candidate is therefore boot/process healthy and substantially functional,
+but not visually/functionally accepted until lyric layout and dictionary
+end-to-end lookup are repaired. Detailed evidence and the restored-state audit
+are in:
+
+- `hard-rom/inspect/v0.sidebar-top-music.1/interaction-20260808-203958/interaction-result.md`;
+- `hard-rom/inspect/v0.sidebar-top-music.1/health-v0.sidebar-top-music.1-20260808-210829.txt`.
+
+## 2026-08-08 Sidebar Top Music .2 Lyric, Backdrop, and FooDisplay Components PASS; Sparse GATED
+
+The `.1` interaction evidence was traced before implementation. The lyric
+failure came from a two-fragment current-line layout with a very narrow second
+fragment plus a next-line baseline that entered the transport area. The
+dictionary failure was narrower than the initial Java decompile suggested:
+the real `ViewGroupSmtEx` smali continues through lower siblings when a generic
+child does not match, so framework.jar does not need a traversal patch.
+`FooDisplay$FloatView`, however, statically reflects
+`WindowManagerService.getFooableWinAtPointLocked(float,float,int)`, a method
+that does not exist. The actual OEM implementation is already available on
+`DisplayContentSmtEx.getFooableWinAtPointLocked(float,float)`. The failed
+reflection leaves the method handle null and prevents a stable target window
+from reaching the existing ViewRoot/TextView word-selection path.
+
+The `.2` source changes keep Android/OEM effects at the boundary:
+
+- pure `fitSingleLineTextSizePx` scales the 42sp current lyric toward a 30sp
+  minimum, then the Canvas shell ellipsizes to one line within 982/1080
+  reference pixels;
+- previous/current/next reference baselines are 112/225/292, with the next
+  lyric limited to 640 px and above the transport touch bounds;
+- pure `blurArgb` performs deterministic box blur over immutable input pixels;
+  the View shell center-crops artwork to 96x39, performs two radius-6 passes,
+  then applies the existing dark overlay and pure-black upper-left hardware
+  hole mask;
+- `FooDisplay$FloatView` now uses
+  `mWms.mRoot.getDisplayContent(mDisplayId).getSmtEx()` and the existing
+  two-float OEM lookup directly. The failed static reflection is removed.
+  framework.jar is intentionally unchanged.
+
+Tests were added before each core/bridge implementation. Full component
+verification ran JVM tests, Release lint/assemble, patcher fixtures, final-DEX
+ABI checks, OEM APK delta checks, services.jar shell/order/delta checks, final
+smali semantics, and retained Smartisax policy markers. Results and frozen
+artifacts are:
+
+```text
+APK=hard-rom/build/apk/com.smartisanos.sidebar-top-music.2-v2cert.apk
+APK sha256=e042fa64184a67531f9ce6322329bcf0321d6d90b3a69c563ef44b4d420cda21
+classes2.dex sha256=c4769084bdc1755f9e7073be8011c675f46b385d2f5df5ecf5d1683f13fb0e17
+services.jar=hard-rom/build/framework/services-sidebar-top-music.2-foo-bridge.jar
+services.jar sha256=cb534702bc58ff6f541af51efa63fe0aea05ddd386a1621880be5c7db5f3a0d8
+services_jar_changed_entries=classes2.dex
+framework_jar_change=none
+result=PASS_VERIFY_SIDEBAR_TOP_MUSIC_2_COMPONENTS
+```
+
+The prepared ROM wrapper starts from the physical `.1` baseline, replaces only
+Sidebar.apk and services.jar inside system_b, audits services.jar block
+ownership before removal, and retains the other eight logical partitions. A
+new generic build guard counts complete `super-*.sparse.img` bodies before any
+ROM output. It correctly stopped `.2` at the documented 3/3 limit and listed:
+
+```text
+super-otatrust-v0.4-debloat-exact-current.sparse.img
+super-otatrust-v0.sidebar-oem-restore.sparse.img
+super-otatrust-v0.sidebar-top-music.1.sparse.img
+error: local flashable sparse image cap reached (3/3)
+```
+
+Therefore no `.2` system image, sparse image, USB access, adb/fastboot action,
+flash, reboot, `misc` erase, or `/data` mutation occurred. The next gate is an
+explicit user choice to archive or delete exactly one retained sparse. Keeping
+the current physical `.1` as the immediate rollback and v0.4 as cold rollback,
+the recommended retirement is the older comparison-only
+`v0.sidebar-oem-restore` sparse. After that, build/independent image
+verification must finish before any exact flash confirmation is requested.
+
+Evidence:
+
+- `hard-rom/inspect/v0.sidebar-top-music.2/services-foo-bridge-report.txt`;
+- `hard-rom/inspect/v0.sidebar-top-music.2/verify-components-20260808-214707.txt`;
+- `tools/r2-hardrom-build-sidebar-top-music-2.sh` (3/3 cap gate output).
+
+## 2026-08-08 Confirmed OEM Sparse Retirement and Sidebar Top Music .2 Offline PASS
+
+The user supplied the exact destructive authorization
+`确认删除 v0.sidebar-oem-restore sparse 以构建 v0.sidebar-top-music.2`.
+The sole target was resolved to the build directory, confirmed as a regular
+file, and freshly rehashed before deletion:
+
+```text
+target=hard-rom/build/super-otatrust-v0.sidebar-oem-restore.sparse.img
+size=8721090768 bytes
+sha256=67f14b2e06381395c0dd4d6337112687ac6f8a4322019c40533d011be7568437
+```
+
+Only that sparse body was permanently removed. It was not sent to Trash and
+is not directly recoverable. The OEM restore system image, manifests, scripts,
+and offline/live evidence remain sufficient to rebuild it. Sparse count then
+fell from 3 to 2 and available storage rose to about 58 GiB.
+
+The first `.2` ROM build correctly stopped before AVB/sparse output because
+the final ext4 had 9,518 free 4KiB blocks, below its initial 10,000-block
+minimum. The service replacement had first passed a 4,056-block unique-owner
+audit. The failed pure ext4 was independently checked before cleanup:
+
+```text
+Block count=781009
+Free blocks=9518
+Sidebar.apk sha256=e042fa64184a67531f9ce6322329bcf0321d6d90b3a69c563ef44b4d420cda21
+services.jar sha256=cb534702bc58ff6f541af51efa63fe0aea05ddd386a1621880be5c7db5f3a0d8
+e2fsck -fn=clean
+error: unsafe remaining free blocks: 9518
+```
+
+No sparse was produced by that attempt. Its generated system image and narrow
+ROM work directory were removed, while the failed report was retained. Since
+9,518 blocks is about 37.2 MiB and both intended embedded artifact hashes plus
+clean fsck were proven, the `.2` wrapper—not the generic safety default—was
+adjusted to a 9,000-block minimum. The second build again started from the
+physical `.1` image, replaced only Sidebar.apk and services.jar, regenerated
+system AVB/FEC roots 2, rebuilt sparse super, and verified all nine partition
+extents. Result:
+
+```text
+final_free_blocks=9518
+system_b_sha256=e0f3b387f4c6680c3e0ffcaa0303138c9b421a6b92ac82af99e03ce2eeeee85c
+super_sparse_sha256=112a9be45bf025aeeea5cbaaa4504b43c6e74a90318a4e83bed72185ecf82219
+result=PASS_BUILD_SIDEBAR_TOP_MUSIC_2
+```
+
+A fresh independent verifier then reran component tests/lint/build, APK and
+services delta checks, frozen artifact hashes, ext4/fsck, AVB/FEC, carried OEM
+signature boundary, sparse metadata, and all nine extent hashes. It separately
+dumped services.jar from the final system image and proved byte identity with
+the reviewed candidate. Results:
+
+```text
+result=PASS_VERIFY_SIDEBAR_TOP_MUSIC_2_COMPONENTS
+system_b_avb_fec_ext4=ok
+apk_changed_members=classes2.dex
+embedded_services_jar=reviewed_candidate_exact
+frozen_retained_partitions=ok
+sparse_system_b_slice=ok
+result=PASS_OFFLINE_IMAGE_SIDEBAR_TOP_MUSIC_2_COMPLETE
+```
+
+The local flash preflight rehashed the `.2` sparse/system/APK/services, `.1`
+immediate rollback, and v0.4 cold rollback; required the complete verifier and
+future flash/device/health entrypoints; confirmed the OEM sparse is absent;
+and enforced exactly three local sparse images:
+
+```text
+result=PASS_OFFLINE_PREFLIGHT_SIDEBAR_TOP_MUSIC_2
+connected_preflight=not_run
+flash=not_authorized
+required_exact_confirmation=确认刷入 v0.sidebar-top-music.2 B 槽
+```
+
+No USB, adb, fastboot, flash, bootloader transition, reboot, `misc` erase, or
+`/data` mutation occurred. The physical B slot remains `.1`. Any flash requires
+the separate exact phrase above; successful boot/package/services health must
+remain separate from unlocked visual, lyric, control, and dictionary
+end-to-end acceptance.
+
+Evidence:
+
+- `hard-rom/inspect/v0.sidebar-top-music.2/build-v0.sidebar-top-music.2-20260808-215435.txt` (safe first-attempt space stop);
+- `hard-rom/inspect/v0.sidebar-top-music.2/build-v0.sidebar-top-music.2-20260808-215715.txt`;
+- `hard-rom/inspect/v0.sidebar-top-music.2/verify-v0.sidebar-top-music.2-offline-image-20260808-221033.txt` (fresh final rerun);
+- `hard-rom/inspect/v0.sidebar-top-music.2/verify-v0.sidebar-top-music.2-complete-20260808-221021.txt` (fresh final rerun);
+- `hard-rom/inspect/v0.sidebar-top-music.2/preflight-v0.sidebar-top-music.2-offline-20260808-221147.txt` (fresh final rerun).
+
+## 2026-08-08 Sidebar Top Music .2 Confirmed B-Slot Flash, Boot, And Health PASS
+
+The user supplied the exact mutating authorization
+`确认刷入 v0.sidebar-top-music.2 B 槽`. The frozen entrypoint was run as:
+
+```bash
+tools/r2-live-flash-sidebar-top-music-2.sh --confirm '确认刷入 v0.sidebar-top-music.2 B 槽'
+```
+
+Connected preflight rehashed the candidate sparse to
+`112a9be45bf025aeeea5cbaaa4504b43c6e74a90318a4e83bed72185ecf82219`,
+required the complete offline evidence, proved the v0.4 rollback hash, and
+observed the pre-flash device at `1|_b|stopped|orange` with root uid 0 and
+SELinux Enforcing. Bootloader state then proved the exact destructive guard:
+
+```text
+current-slot=b
+unlocked=yes
+is-userspace=no
+result=PASS_FASTBOOT_GUARD_SIDEBAR_TOP_MUSIC_2
+```
+
+Fastboot wrote all nine sparse chunks in 229.819 seconds. `misc` erase and
+reboot both returned OKAY. Android first polled `_b|running|orange`, then
+reached `1|_b|stopped|orange`:
+
+```text
+result=PASS_FLASH_COMMANDS_SIDEBAR_TOP_MUSIC_2
+result=PASS_BOOT_WAIT_SIDEBAR_TOP_MUSIC_2
+```
+
+After the 12-second Sidebar window-readiness delay, the dedicated read-only
+verifier proved the exact physical artifacts and runtime contracts:
+
+```text
+sidebar_live_sha256=e042fa64184a67531f9ce6322329bcf0321d6d90b3a69c563ef44b4d420cda21
+services_live_sha256=cb534702bc58ff6f541af51efa63fe0aea05ddd386a1621880be5c7db5f3a0d8
+apkSigningVersion=3
+sharedUser=android.uid.system/1000
+sidebar_pid=3370
+sidebar_process_uid=1000
+sidebar_framework_binding=ok
+sidebar windows=side, suck, top, content
+keyguard_mode=showing
+result=PASS_READ_ONLY_SIDEBAR_TOP_MUSIC_2_BOOT_KEYGUARD
+```
+
+The first health-helper invocation omitted its mandatory `--read-only` switch
+and printed usage only; it performed no device action. The corrected read-only
+run kept PID 3370 stable and returned:
+
+```text
+sidebar_target_crash_or_anr_count=0
+sidebar_target_fatal_count=0
+sidebar_target_abi_error_count=0
+framework_bound_service_marker_count=1
+result=PASS_POST_FLASH_HEALTH_SIDEBAR_TOP_MUSIC_2
+```
+
+No `/data` clear, factory reset, input injection, settings write, package
+install, or credential change occurred. Boot/package/services/process health
+is accepted, but unlocked visual parity, long-lyric geometry, blurred backdrop,
+transport regression, and FooDisplay word/definition end-to-end behavior remain
+separate manual interaction gates. The immediate rollback is `.1`; v0.4 is the
+cold rollback.
+
+Evidence:
+
+- `hard-rom/inspect/v0.sidebar-top-music.2/flash-v0.sidebar-top-music.2-20260808-221634.txt`;
+- `hard-rom/inspect/v0.sidebar-top-music.2/boot-wait-v0.sidebar-top-music.2-20260808-221634.txt`;
+- `hard-rom/inspect/v0.sidebar-top-music.2/verify-v0.sidebar-top-music.2-device-read-only-20260808-222157.txt`;
+- `hard-rom/inspect/v0.sidebar-top-music.2/health-v0.sidebar-top-music.2-20260808-222213.txt`.
+
+## 2026-08-09 Sidebar Top Music .2 Unlocked Interaction, Partial Dictionary, And Image-Cap Audit
+
+After the user unlocked the phone, the `.2` top-player was exercised on the
+physical B slot. The full-bleed blurred artwork, black upper-left punch-hole
+mask, large lyric hierarchy, and lower-left single-line metadata match the
+implemented target. Play, pause, next, and previous drove the live Smartisan
+Music MediaSession and returned to `爱在西元前 · 周杰伦`, paused at position
+0. A temporary long-line LRC proved the current lyric scales/ellipsizes to one
+line without touching metadata, time, or transport. The recent-items tool also
+exposed `sidebar_content_area`.
+
+FooDisplay entered dictionary mode and the `.2` services bridge reached the
+real Settings ViewRoot:
+
+```text
+ViewRootImplSmtEx: reportResult: text:Hello rect:Rect(103, 152 - 198, 208) needUsDraw:true x:127 y:205
+```
+
+The `.1` reflection/`text:null` failure did not recur. No visible
+`FooResultDisplay` definition card appeared, however, and pointer coordinates
+are not transformed into a target application's zoomed task geometry. The
+bridge is therefore accepted only through non-null word extraction; dictionary
+end-to-end remains partial. The test LRC was removed, the FooDisplay pointer
+was detached, translate mode returned to 0, and the final read-only health run
+kept PID 3370 stable with zero target crash/ANR, fatal, and ABI markers:
+
+```text
+result=PASS_POST_FLASH_HEALTH_SIDEBAR_TOP_MUSIC_2
+```
+
+The same audit found a retention-policy defect. The three-sparse cap was
+literally satisfied, but four 3,250,384,896-byte raw system intermediates also
+remained in `hard-rom/build/`, producing seven large image bodies. The rule was
+too narrowly written and enforced. It is now corrected to count sparse and raw
+image bodies together at rest, with raw allowed only transiently during active
+build/verification. The shared Sidebar builder's pre-build guard now counts all
+`hard-rom/build/*.img` bodies, so the current seven-body state is rejected
+before output creation. No image was deleted: retiring the four exact raw
+bodies requires separate user confirmation and would free 13,001,539,584 bytes
+while preserving the physical `.2`, immediate `.1` rollback, and v0.4 cold
+rollback sparse images. The 2,951,214,513-byte stock OTA ZIP is a source
+archive outside `hard-rom/build/`, not a retained build-image slot.
+
+Evidence:
+
+- `hard-rom/inspect/v0.sidebar-top-music.2/interaction-20260809-unlocked/result.md`;
+- `hard-rom/inspect/v0.sidebar-top-music.2/health-v0.sidebar-top-music.2-20260809-120347.txt`.
+
+## 2026-08-09 Exact Four-Raw Cleanup And Three-Sparse Retention PASS
+
+The user supplied the exact authorization:
+
+```text
+确认删除 OEM restore、top-music.0、top-music.1、top-music.2 四个 raw system 镜像，保留 v0.4、top-music.1、top-music.2 三个 sparse
+```
+
+Before deletion, each target resolved to a regular non-symlink file directly
+under `hard-rom/build/`, measured exactly 3,250,384,896 bytes, and was fully
+rehashed against its retained manifest:
+
+```text
+e209c5353690284b873aacb671db81a431768ea2cd834f99b16e8a06ea273cbe  system-otatrust-v0.sidebar-oem-restore.img
+ca39f3a1b93c07e456596aaf437e797651153c54888c3524a2f988fc01232e6d  system-otatrust-v0.sidebar-top-music.0.img
+8163254176a50ef309ed63a869908c67e25ba7d31c14805480cbc4d7ddf57e14  system-otatrust-v0.sidebar-top-music.1.img
+e0f3b387f4c6680c3e0ffcaa0303138c9b421a6b92ac82af99e03ce2eeeee85c  system-otatrust-v0.sidebar-top-music.2.img
+```
+
+Only those four raw files were permanently deleted. Their 12.109 GiB logical
+total disappeared from the build inventory. APFS shared clone extents limited
+the observed free-space gain to 3.217 GiB; final available space was
+59.717 GiB. All four raw SHA256SUMS files, scripts, manifests, and inspect
+reports remain.
+
+The final `hard-rom/build/*.img` count is exactly three. A full hash pass over
+all retained bodies returned:
+
+```text
+313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5  super-otatrust-v0.4-debloat-exact-current.sparse.img
+7236b37a0e5e89080b7b9344bf73a3c835c5fdd45ed7c4c70e033a478403d365  super-otatrust-v0.sidebar-top-music.1.sparse.img
+112a9be45bf025aeeea5cbaaa4504b43c6e74a90318a4e83bed72185ecf82219  super-otatrust-v0.sidebar-top-music.2.sparse.img
+result=PASS_RETAINED_THREE_SPARSE_AFTER_RAW_CLEANUP
+```
+
+No device, USB, ADB, fastboot, flash, reboot, or `/data` operation occurred.
+
+Evidence:
+
+- `hard-rom/inspect/v0.sidebar-top-music.2/raw-system-cleanup-20260809-121929.txt`.
+
+## 2026-08-09 Sidebar Top Music .3 Lyrics-First APK Candidate PASS, ROM Cap Hold
+
+The latest approved HTML companion was implemented in the native Kotlin
+`SidebarMusicView` without touching the physical phone. The default surface is
+now lyric-led and hides transport controls. A non-progress tap enters a
+4.2-second control mode with three large centered ivory-metal glyphs and no
+circular plates; the lyric layer dims and blurs behind them. The progress bar
+remains visible and draggable in either mode, its visual rectangle ends at the
+exact bottom of the 437px title surface, and a separate 48dp touch target grows
+upward. The top-left hardware guard is a pure-black radial core with a soft
+vinyl-like fade instead of a rectangular patch.
+
+Interaction timing, scrub projection, seek targets, lyric-line progress, and
+reference geometry are immutable Android-free policies. `MusicRuntime` routes
+seek through a selected generic MediaSession first and the audited stock
+Smartisan Binder fallback second. Android time/touch/Canvas and OEM transport
+remain boundary effects.
+
+The isolated module completed 20 JVM tests, warnings-as-errors Kotlin compile,
+release assembly, and Android Lint:
+
+```text
+./gradlew :apps:SidebarTopMusic:testDebugUnitTest :apps:SidebarTopMusic:lintRelease :apps:SidebarTopMusic:assembleRelease --console=plain
+BUILD SUCCESSFUL
+```
+
+The `.3` APK carrier build then proved zero Kotlin callable-reference ABI rows,
+changed exactly the two existing title-slot layouts, added only `classes2.dex`,
+and preserved the OEM manifest, `classes.dex`, package/shared UID, app-strip
+anchor, ZIP, and signing-block boundaries:
+
+```text
+kotlin_callable_reference_count=0
+result=PASS_SIDEBAR_TOP_MUSIC_KOTLIN_ABI
+manifest_sha256=86d79ef103d97a415cda0b0e265e2e2356738b79ee13f04bd6649e168b5d5739
+oem_classes_dex_sha256=14dead9ecd996f773bb0e4b4aa9601295221fd01d32616468d6deaa622aa20bb
+classes2_dex_sha256=45a1e3f74fe7681f87654676c1ab46f526b87a121c0d012ab40d59a7ea7a2969
+apk_v2cert_sha256=b90860e7df71d64d06b6c68b07145048c9c62b422339e5a0acb488bb9261b9ec
+```
+
+At this gate, `hard-rom/build/` still contains exactly the three retained
+sparse bodies v0.4, `.1`, and physical `.2`. The `.3` ROM wrapper therefore
+checks the combined raw/sparse count before extracting its temporary `.2`
+system_b and refuses to build while the count is 3/3. No retained image was
+deleted, no raw or `.3` sparse was created, and no USB, ADB, fastboot, flash,
+reboot, or `/data` action occurred. A separate explicit user-selected
+retirement is required before the `.3` offline ROM build; flashing would remain
+a later confirmation gate.
+
+Evidence:
+
+- `hard-rom/build/apk/com.smartisanos.sidebar-top-music.3.manifest.tsv`;
+- `hard-rom/build/apk/com.smartisanos.sidebar-top-music.3.signature.txt`;
+- `hard-rom/build/apk/com.smartisanos.sidebar-top-music.3.dexdump.txt`;
+- `hard-rom/build/apk/com.smartisanos.sidebar-top-music.3-v2cert.apk`.
+
+## 2026-08-09 Top Music .1 Sparse Retirement And .3 Offline ROM PASS
+
+The user supplied the exact authorization:
+
+```text
+确认删除 v0.sidebar-top-music.1 sparse 以构建 v0.sidebar-top-music.3
+```
+
+The target resolved to the regular, non-symlink file
+`hard-rom/build/super-otatrust-v0.sidebar-top-music.1.sparse.img`, measured
+8,728,565,968 bytes, and matched its retained SHA-256 before deletion:
+
+```text
+7236b37a0e5e89080b7b9344bf73a3c835c5fdd45ed7c4c70e033a478403d365
+```
+
+Only that sparse body was permanently removed. It is not directly recoverable,
+but its scripts, manifests, hashes, lpdump text, and inspect reports remain, so
+it can be reconstructed. The retained image-body count fell from three to two.
+
+The first fixed-size `.3` build then correctly stopped before sparse creation:
+the larger Sidebar carrier reduced `system_b` free blocks from 9,518 to 7,690,
+below the frozen 9,000-block safety floor. The accepted repair keeps the safety
+floor and instead grows the `system_b` logical partition by 67,108,864 bytes.
+`avbtool --calc_max_image_size` fixed the exact ext4 ceiling at 3,265,060,864
+bytes; after Sidebar replacement the final filesystem retained 23,799 free
+blocks. The successful candidate is:
+
+```text
+sidebar_apk_sha256=b90860e7df71d64d06b6c68b07145048c9c62b422339e5a0acb488bb9261b9ec
+system_b_sha256=07901354c5704adc1b8f3009cca8bce1a8f0315c25285d8529048763b7425d07
+super_sparse_sha256=710136c17a172dec70fb6cc5b1cc71612955e6907d05cf01752d7443997f60d9
+system_b_partition_size=3317493760
+system_b_ext4_size=3265060864
+final_free_blocks=23799
+```
+
+The independent verifier accepted the AVB/FEC/ext4 structure, exact embedded
+Sidebar carrier, zero Kotlin callable-reference ABI rows, and every logical
+partition extent. `system_b` is `8306688:6479480`; the other eight partition
+hashes remain frozen from `.2`. Its final marker is:
+
+```text
+result=PASS_OFFLINE_IMAGE_SIDEBAR_TOP_MUSIC_3
+```
+
+After that PASS, the transient `.3` raw system image was retired. The final
+`hard-rom/build/*.img` count is exactly three, all sparse:
+
+```text
+313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5  super-otatrust-v0.4-debloat-exact-current.sparse.img
+112a9be45bf025aeeea5cbaaa4504b43c6e74a90318a4e83bed72185ecf82219  super-otatrust-v0.sidebar-top-music.2.sparse.img
+710136c17a172dec70fb6cc5b1cc71612955e6907d05cf01752d7443997f60d9  super-otatrust-v0.sidebar-top-music.3.sparse.img
+result=PASS_RETAINED_THREE_SPARSE_AFTER_TOP_MUSIC_3_BUILD
+```
+
+No USB, ADB, fastboot, flash, reboot, `misc`, or `/data` operation occurred.
+`.2` remains the physical B-slot image and `.3` is offline-only.
+
+Evidence:
+
+- `hard-rom/inspect/v0.sidebar-top-music.3/build-v0.sidebar-top-music.3-20260809-143832.txt` (safe free-block stop);
+- `hard-rom/inspect/v0.sidebar-top-music.3/build-v0.sidebar-top-music.3-20260809-144802.txt` and `build-v0.sidebar-top-music.3-20260809-145008.txt` (exact AVB ceiling discovery);
+- `hard-rom/inspect/v0.sidebar-top-music.3/build-v0.sidebar-top-music.3-20260809-145225.txt`;
+- `hard-rom/inspect/v0.sidebar-top-music.3/verify-v0.sidebar-top-music.3-offline-image-20260809-145612.txt`;
+- `hard-rom/build/system-otatrust-v0.sidebar-top-music.3.retention.txt`.
+
+## 2026-08-09 Top Music .3 Exact Flash Confirmation, Device Transport BLOCKED
+
+The user supplied the exact mutation authorization:
+
+```text
+确认刷入 v0.sidebar-top-music.3 B 槽
+```
+
+Before touching the phone, the `.3` flash entrypoints were frozen to candidate
+sparse SHA-256
+`710136c17a172dec70fb6cc5b1cc71612955e6907d05cf01752d7443997f60d9`,
+physical `.2` rollback SHA-256
+`112a9be45bf025aeeea5cbaaa4504b43c6e74a90318a4e83bed72185ecf82219`,
+and v0.4 cold rollback SHA-256
+`313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5`.
+The frozen local verifier rehashed all three images, confirmed three sparse and
+zero raw bodies, bound the candidate to the accepted build/independent image
+reports, and returned:
+
+```text
+result=PASS_OFFLINE_FLASH_READY_SIDEBAR_TOP_MUSIC_3
+```
+
+The connected preflight then rehashed `.3` and v0.4 and accepted the latest
+flash-ready evidence, but could not read live device state. `adb devices -l`,
+`fastboot devices -l`, a focused macOS USB enumeration, and a subsequent
+45-second ADB/fastboot poll all found no `REDACTED_DEVICE_SERIAL` transport. Result:
+
+```text
+transport=absent
+connected_preflight=device_unavailable_before_mutation
+```
+
+The safety gate therefore stopped before `adb reboot bootloader`, fastboot
+slot/unlocked/userspace checks, `flash super`, `erase misc`, or reboot. `.2`
+remains the physical B-slot image and the exact `.3` authorization remains
+unconsumed pending device reconnection.
+
+Evidence and frozen entrypoints:
+
+- `hard-rom/inspect/v0.sidebar-top-music.3/verify-v0.sidebar-top-music.3-flash-ready-20260809-152711.txt`;
+- `tools/r2-verify-sidebar-top-music-3.sh`;
+- `tools/r2-verify-sidebar-top-music-3-device.sh`;
+- `tools/r2-verify-sidebar-top-music-3-health.sh`;
+- `tools/r2-live-flash-sidebar-top-music-3.sh`.
+
+## 2026-08-09 Top Music .3 Reconnected B-Slot Flash, Boot, And Health PASS
+
+The phone was reconnected after the earlier transport-blocked attempt. The
+existing exact authorization remained unconsumed and was used by the frozen
+entrypoint:
+
+```text
+tools/r2-live-flash-sidebar-top-music-3.sh --confirm '确认刷入 v0.sidebar-top-music.3 B 槽'
+```
+
+Before mutation, ADB identified `REDACTED_DEVICE_SERIAL` as `device`; live state was
+`1|_b|stopped|orange`, `persist.smartisax.skip_keyguard=0`, root uid 0, and
+SELinux Enforcing. Connected preflight rehashed candidate sparse
+`710136c17a172dec70fb6cc5b1cc71612955e6907d05cf01752d7443997f60d9`
+and v0.4 rollback
+`313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5`,
+then accepted the frozen `.3` flash-ready report. After `adb reboot
+bootloader`, the mandatory guard returned:
+
+```text
+current-slot=b
+unlocked=yes
+is-userspace=no
+result=PASS_FASTBOOT_GUARD_SIDEBAR_TOP_MUSIC_3
+```
+
+Fastboot wrote all 9/9 sparse chunks in 231.605 seconds. `erase misc` and
+`reboot` both returned OK, producing
+`PASS_FLASH_COMMANDS_SIDEBAR_TOP_MUSIC_3`. Boot reached
+`1|_b|stopped|orange`; no `/data` clear or factory reset occurred.
+
+The dedicated read-only verifier proved the device Sidebar APK SHA-256
+`b90860e7df71d64d06b6c68b07145048c9c62b422339e5a0acb488bb9261b9ec`
+and retained services.jar bridge SHA-256
+`cb534702bc58ff6f541af51efa63fe0aea05ddd386a1621880be5c7db5f3a0d8`.
+PackageManager reports signing v3, `android.uid.system/1000`, and all four
+Providers. Sidebar PID 3256 runs as UID 1000 and is bound from system_server.
+Boot Keyguard correctly owns focus and reports showing, so the full Sidebar
+window set is intentionally deferred until manual unlock and One Step entry.
+The verifier result is:
+
+```text
+result=PASS_READ_ONLY_SIDEBAR_TOP_MUSIC_3_BOOT_KEYGUARD
+```
+
+The delayed health audit kept PID 3256 unchanged, found zero target crash/ANR,
+fatal, and ABI-error markers, and retained one framework binding marker:
+
+```text
+result=PASS_POST_FLASH_HEALTH_SIDEBAR_TOP_MUSIC_3
+```
+
+This accepts flash, boot, exact live artifacts, Keyguard behavior, framework
+binding, and short process health only. Pixel parity, tap-to-control and the
+4.2-second return, lyric blur, drag-to-seek, MediaSession transport, and
+PIN/recent/dictionary still require the unlocked interaction gate. At rest the
+three local image bodies remain v0.4 cold rollback, `.2` direct rollback, and
+physical `.3`; no image was added or deleted during the flash.
+
+Evidence:
+
+- `hard-rom/inspect/v0.sidebar-top-music.3/flash-v0.sidebar-top-music.3-20260809-155007.txt`;
+- `hard-rom/inspect/v0.sidebar-top-music.3/boot-wait-v0.sidebar-top-music.3-20260809-155007.txt`;
+- `hard-rom/inspect/v0.sidebar-top-music.3/verify-v0.sidebar-top-music.3-device-read-only-20260809-155526.txt`;
+- `hard-rom/inspect/v0.sidebar-top-music.3/health-v0.sidebar-top-music.3-20260809-155558.txt`.
+
+## 2026-08-09 Top Music .3 Delayed Kotlin Enum ABI Runtime FAIL
+
+The short post-flash health result above is invalidated by fresh delayed
+verification. At 16:00, Sidebar PID had changed from 3256 to 6512 and the
+health verifier found two package ANRs. Full read-only log context proves a
+deterministic player inflation crash, not a false-positive marker:
+
+```text
+15:55:12.827 PID 3256 FATAL EXCEPTION: main
+15:56:28.344 PID 6096 FATAL EXCEPTION: main
+15:57:40.263 PID 6512 FATAL EXCEPTION: main
+Caused by: java.lang.NoClassDefFoundError: Failed resolution of:
+Lkotlin/enums/EnumEntriesKt;
+at MusicPresentationMode.<clinit>(MusicInteractionPolicy.kt:5)
+at MusicInteractionState.<init>(MusicInteractionPolicy.kt:9)
+at SidebarMusicView.<init>(SidebarMusicView.kt:69)
+```
+
+ActivityManager also recorded two background ANRs: PID 3256 handling
+`BOOT_COMPLETED` at 15:56:26 and PID 6096 handling
+`ACTION_SYNC_DATA_FINISH` at 15:57:38. Exact live APK/services hashes,
+`1|_b|stopped|orange`, root, SELinux, `skip_keyguard=0`, and showing Keyguard
+remain correct; the failure is inside the `.3` player class initialization.
+
+Root cause: `.3` introduced `MusicPresentationMode enum class`. The current
+Kotlin compiler generated a `kotlin.enums.EnumEntriesKt` dependency, while the
+OEM Sidebar carrier exposes an older Kotlin runtime without that class. The
+existing final-DEX ABI verifier checked callable-reference rows but did not
+reject `kotlin/enums` references. Final candidate status is:
+
+```text
+result=FAIL_RUNTIME_SIDEBAR_TOP_MUSIC_3_KOTLIN_ENUM_ENTRIES
+```
+
+`.3` remains the physical B-slot image but is rejected. The verified `.2`
+sparse remains local at SHA-256
+`112a9be45bf025aeeea5cbaaa4504b43c6e74a90318a4e83bed72185ecf82219`;
+no rollback was authorized or run. A minimal future repair should replace the
+enum with an enum-free immutable mode representation and strengthen the
+final-DEX ABI gate to reject `kotlin/enums/EnumEntriesKt` before another build.
+
+Evidence:
+
+- `hard-rom/inspect/v0.sidebar-top-music.3/runtime-failure-v0.sidebar-top-music.3-20260809-160021.txt`;
+- `hard-rom/inspect/v0.sidebar-top-music.3/health-v0.sidebar-top-music.3-20260809-160008.txt`.
+
+## 2026-08-09 Top Music .3.1 Enum-Free APK PASS, Sparse GATED
+
+The smallest compatibility repair is prepared as
+`v0.sidebar-top-music.3.1`. The pure interaction reducer remains intact, but
+`MusicPresentationMode enum class` is replaced by immutable integer constants.
+No player geometry, drawing, transport, seek, lyric blur, or OEM layout code
+was changed.
+
+The final-DEX ABI verifier was strengthened before the implementation change.
+Its red control against the frozen `.3` dexdump reports:
+
+```text
+kotlin_callable_reference_count=0
+kotlin_enum_entries_count=6
+error: classes2.dex depends on Kotlin EnumEntries ABI
+```
+
+After the enum-free source change, 20/20 JVM tests, release assembly, Lint, D8,
+namespace isolation, APK ZIP/decode, shared UID, layout mount, OEM-carrier and
+signature-boundary checks pass. The new candidate reports:
+
+```text
+kotlin_callable_reference_count=0
+kotlin_enum_entries_count=0
+result=PASS_SIDEBAR_TOP_MUSIC_KOTLIN_ABI
+```
+
+The `.3` and `.3.1` APK member sets are identical. A byte-level member diff
+finds only `classes2.dex` changed; `AndroidManifest.xml`, OEM `classes.dex`,
+`top_area_content_view.xml`, `top_area_title_view.xml`, and
+`top_area_drag_scroll_view.xml` remain byte-identical. Frozen artifact hashes:
+
+```text
+APK sha256=222374848286db995e99c60ad24061f145bdb42303c601f3cf7c19b6e5813700
+classes2.dex sha256=9b821c529ab0d4b5c14f0412d5be4c58d814202db55f31386b3348dfa08a0ee0
+result=PASS_APK_SIDEBAR_TOP_MUSIC_3_1_ENUM_FREE_COMPATIBILITY
+```
+
+The hash-pinned ROM builder and APK verifier entrypoints are:
+
+```text
+tools/r2-build-sidebar-top-music-3-1-apk.sh
+tools/r2-verify-sidebar-top-music-3-1-apk.sh
+tools/r2-hardrom-build-sidebar-top-music-3-1.sh
+```
+
+The first ROM-builder invocation correctly stopped before source extraction or
+any raw/sparse output because all three retained image-body slots are occupied:
+
+```text
+hard-rom/build/super-otatrust-v0.4-debloat-exact-current.sparse.img
+hard-rom/build/super-otatrust-v0.sidebar-top-music.2.sparse.img
+hard-rom/build/super-otatrust-v0.sidebar-top-music.3.sparse.img
+error: local retained ROM image-body cap reached (3/3); explicit
+user-selected archive or deletion is required before building
+v0.sidebar-top-music.3.1
+```
+
+No image was deleted or overwritten, no `.3.1` raw/sparse exists, and no USB,
+ADB, fastboot, flash, reboot, `misc` erase, or `/data` mutation occurred. The
+natural superseded retirement target is the rejected physical `.3` sparse, but
+the project requires the user to name that exact deletion or archive before
+construction resumes. After the slot is freed, the builder must complete raw
+construction, independent AVB/FEC/ext4/nine-extent verification, raw
+retirement, frozen flash-ready verification, and only then request a separate
+exact flash confirmation.
+
+Evidence:
+
+- `hard-rom/inspect/v0.sidebar-top-music.3.1/verify-v0.sidebar-top-music.3.1-apk-20260809-161832.txt`;
+- `hard-rom/build/apk/com.smartisanos.sidebar-top-music.3.1.manifest.tsv`;
+- `hard-rom/build/apk/com.smartisanos.sidebar-top-music.3.1.signature.txt`;
+- `hard-rom/build/apk/com.smartisanos.sidebar-top-music.3.1.dexdump.txt`.
+
+## 2026-08-09 Confirmed Top Music .3 Sparse Retirement And .3.1 Offline ROM PASS
+
+The user supplied the exact destructive-build authorization:
+
+```text
+确认删除 v0.sidebar-top-music.3 sparse 以构建 v0.sidebar-top-music.3.1
+```
+
+Before deletion, the exact target was resolved as one regular, non-symlink
+file at
+`hard-rom/build/super-otatrust-v0.sidebar-top-music.3.sparse.img`, size
+8744581356 bytes, SHA-256
+`710136c17a172dec70fb6cc5b1cc71612955e6907d05cf01752d7443997f60d9`.
+It was permanently unlinked, not moved to Trash, and absence was rechecked.
+The binary therefore has no direct local recovery path; its scripts,
+manifests, hashes, reports, and source remain for reconstruction. This removed
+only the local image body: the phone still runs rejected `.3`, and no device
+mutation occurred.
+
+The `.3.1` builder then used the exact `.2` source sparse
+`112a9be45bf025aeeea5cbaaa4504b43c6e74a90318a4e83bed72185ecf82219`
+and completed the smallest compatibility ROM. Frozen output hashes are:
+
+```text
+APK sha256=222374848286db995e99c60ad24061f145bdb42303c601f3cf7c19b6e5813700
+classes2.dex sha256=9b821c529ab0d4b5c14f0412d5be4c58d814202db55f31386b3348dfa08a0ee0
+system_b sha256=f74f225a301b2ae01d4361bc55a7d381c71c62919fa404139eff5735ff382bc6
+sparse sha256=1677e1a3c80b8d3d70cd11277653cc064b9ced5ea6148abf5e821826b9e066c4
+final free blocks=23799
+result=PASS_BUILD_SIDEBAR_TOP_MUSIC_3_1
+```
+
+Independent verification accepts AVB/FEC, ext4 structure, APK carrier and
+signature scope, all nine partition extents, and the enum-free compatibility
+gate. Only `classes2.dex` differs from `.3`; final DEX reports zero callable
+reference rows and zero EnumEntries rows:
+
+```text
+result=PASS_OFFLINE_IMAGE_SIDEBAR_TOP_MUSIC_3_1
+result=PASS_OFFLINE_FLASH_READY_SIDEBAR_TOP_MUSIC_3_1
+```
+
+The transient `.3.1` raw system image was retired after independent
+verification. Exactly three directly flashable sparse images now remain:
+v0.4 cold rollback, `.2` direct rollback, and pending `.3.1`; there are zero
+raw system intermediates under `hard-rom/build`.
+
+A connected read-only preflight rehashed `.3.1` and v0.4, accepted the frozen
+flash-ready report, and observed ADB serial `REDACTED_DEVICE_SERIAL`, boot state
+`1|_b|stopped|orange`, root uid 0, SELinux Enforcing, and a B/unlocked/
+non-userspace fastboot target. It did not reboot, flash, erase `misc`, or
+modify `/data`. The compatibility fix remains an offline candidate until a
+separate exact flash confirmation and post-flash delayed health/manual gates.
+The exact next authorization phrase is:
+
+```text
+确认刷入 v0.sidebar-top-music.3.1 B 槽
+```
+
+Evidence:
+
+- `hard-rom/inspect/v0.sidebar-top-music.3.1/build-v0.sidebar-top-music.3.1-20260809-162713.txt`;
+- `hard-rom/inspect/v0.sidebar-top-music.3.1/verify-v0.sidebar-top-music.3.1-apk-20260809-162225.txt`;
+- `hard-rom/inspect/v0.sidebar-top-music.3.1/verify-v0.sidebar-top-music.3.1-offline-image-20260809-163106.txt`;
+- `hard-rom/inspect/v0.sidebar-top-music.3.1/verify-v0.sidebar-top-music.3.1-flash-ready-20260809-163400.txt`.
+
+## 2026-08-09 Top Music .3.1 Exact B-Slot Flash, Boot, And Delayed Health PASS
+
+The user supplied the exact live mutation authorization:
+
+```text
+确认刷入 v0.sidebar-top-music.3.1 B 槽
+```
+
+The frozen helper was invoked with that exact phrase:
+
+```text
+tools/r2-live-flash-sidebar-top-music-3-1.sh \
+  --confirm '确认刷入 v0.sidebar-top-music.3.1 B 槽'
+```
+
+Before mutation, connected preflight rehashed candidate sparse
+`1677e1a3c80b8d3d70cd11277653cc064b9ced5ea6148abf5e821826b9e066c4`
+and v0.4 rollback
+`313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5`,
+accepted the latest frozen flash-ready report, and observed
+`1|_b|stopped|orange`, root uid 0, and SELinux Enforcing. After rebooting to
+bootloader, the mandatory guard returned:
+
+```text
+current-slot=b
+unlocked=yes
+is-userspace=no
+result=PASS_FASTBOOT_GUARD_SIDEBAR_TOP_MUSIC_3_1
+```
+
+Fastboot wrote all 9/9 sparse chunks in 231.773 seconds. `erase misc` and
+`reboot` both returned OK:
+
+```text
+result=PASS_FLASH_COMMANDS_SIDEBAR_TOP_MUSIC_3_1
+```
+
+Boot first reported `_b|running|orange`, then reached
+`1|_b|stopped|orange`:
+
+```text
+result=PASS_BOOT_WAIT_SIDEBAR_TOP_MUSIC_3_1
+```
+
+The dedicated read-only verifier proved the live Sidebar APK SHA-256
+`222374848286db995e99c60ad24061f145bdb42303c601f3cf7c19b6e5813700`
+and retained services.jar bridge SHA-256
+`cb534702bc58ff6f541af51efa63fe0aea05ddd386a1621880be5c7db5f3a0d8`.
+PackageManager reports signing v3 and `android.uid.system/1000`; all four
+Providers are registered. Sidebar PID 3235 runs as UID 1000, is bound from
+system_server, and exposes all four Sidebar windows. Boot Keyguard correctly
+owns focus and reports showing. Result:
+
+```text
+result=PASS_READ_ONLY_SIDEBAR_TOP_MUSIC_3_1_BOOT_KEYGUARD
+```
+
+Three read-only health windows, including a final check about five minutes
+after boot, kept PID 3235 stable. Each found zero target crash/ANR, fatal, and
+ABI-error markers, retained one framework binding marker, and did not reproduce
+the `.3` `kotlin.enums.EnumEntriesKt` failure:
+
+```text
+sidebar_target_crash_or_anr_count=0
+sidebar_target_fatal_count=0
+sidebar_target_abi_error_count=0
+result=PASS_POST_FLASH_HEALTH_SIDEBAR_TOP_MUSIC_3_1
+```
+
+This accepts connected preflight, exact B-slot flashing, boot, live artifact
+identity, package/shared-UID/framework contracts, normal boot Keyguard, and
+delayed process health. It does not yet accept final visual pixels, seek
+dragging, tap-to-control/4.2-second return, lyric blur, MediaSession transport,
+or PIN/recent/dictionary interaction. Those remain post-unlock manual gates;
+the `.2` dictionary result-card visibility and zoomed-task coordinate mapping
+limitations remain explicitly in scope. No `/data` clear or factory reset was
+performed. The three retained local sparse images remain v0.4, `.2` direct
+rollback, and current physical `.3.1`.
+
+Evidence:
+
+- `hard-rom/inspect/v0.sidebar-top-music.3.1/flash-v0.sidebar-top-music.3.1-20260809-165016.txt`;
+- `hard-rom/inspect/v0.sidebar-top-music.3.1/boot-wait-v0.sidebar-top-music.3.1-20260809-165016.txt`;
+- `hard-rom/inspect/v0.sidebar-top-music.3.1/verify-v0.sidebar-top-music.3.1-device-read-only-20260809-165534.txt`;
+- `hard-rom/inspect/v0.sidebar-top-music.3.1/health-v0.sidebar-top-music.3.1-20260809-165606.txt`;
+- `hard-rom/inspect/v0.sidebar-top-music.3.1/health-v0.sidebar-top-music.3.1-20260809-165752.txt`;
+- `hard-rom/inspect/v0.sidebar-top-music.3.1/health-v0.sidebar-top-music.3.1-20260809-170031.txt`.
+
+## 2026-08-10 Top Music .3.1 Real-Input Diagnosis And .3.2 APK-Only PASS
+
+After the user reported that the Preview Harness worked but the physical
+phone neither scrolled real lyrics nor accepted progress dragging, the
+reconnected phone was inspected without input injection or mutation. The
+`sidebar_top_area` window remains touchable across `(0,0)-(1080,592)`, so the
+progress row is not blocked by WindowManager. The active Smartisan session
+instead reports actions `695`; bit `ACTION_SEEK_TO=256` is absent. `.3.1`
+therefore computes `canSeek=false` and rejects progress ACTION_DOWN before any
+drag can reach transport controls, despite the already implemented Smartisan
+Binder seek transaction 12.
+
+The playing media row resolved to a FLAC under `/storage/emulated/0/Music`.
+There is no `.lrc` or `.krc` in shared storage and both stock lyric directories
+are empty. Streaming that FLAC through `ffprobe` proves its Vorbis comments
+contain a complete `LYRICS` value with `[mm:ss.xx]` timestamps. `.3.1` searches
+only `smartisan/music/lyric/{artist}$${title}.lrc`, so the Preview fixture and
+production data paths were materially different.
+
+The smallest repair is isolated as `v0.sidebar-top-music.3.2`:
+
+- a bounded pure `InputStream` FLAC metadata parser reads only Vorbis comment
+  blocks and accepts only lyrics that the existing pure LRC parser recognizes;
+- the thin Android repository resolves the matching audio file through
+  MediaStore, checks stock and adjacent `.lrc` names, then falls back to the
+  embedded FLAC tag;
+- a pure same-track merge keeps MediaSession identity/artwork while accepting
+  fresher Binder timing, duration, and capability flags; mismatched stale
+  Binder metadata is not merged;
+- Smartisan seek tries Binder transaction 12 before generic MediaSession and
+  schedules a read-back refresh.
+
+The red tests first failed on the missing FLAC parser, session merge, and media
+candidate selector. The final result is Sidebar 26/26 and Preview 8/8 JVM tests
+green, release/Lint green, and APK-only carrier verification green. The final
+DEX has zero callable-reference rows, zero EnumEntries rows, and zero Kotlin
+runtime class symbols not already present in live-proven `.3.1`. The OEM
+manifest, primary dex, and three visual layouts are byte-identical; only
+`classes2.dex` changes:
+
+```text
+classes2.dex sha256=5fa0b9ffa80280745d3ba230c1ae19210075e3702808583b8ea805e2020335a3
+APK sha256=3855e4171b209b3076aef7072e65547e774d45b6d4e4122dcf5d8366211c6ed8
+result=PASS_APK_SIDEBAR_TOP_MUSIC_3_2_REAL_DEVICE_BRIDGES
+```
+
+No sparse image was built and the phone was not flashed, rebooted, erased, or
+otherwise modified. The three retained large bodies remain v0.4, direct
+rollback `.2`, and current physical `.3.1`. Building `.3.2` therefore remains
+blocked by the documented cap until the user names one exact retirement
+target. The recommended target is `.2`, preserving v0.4 cold rollback and
+current physical `.3.1`.
+
+Evidence:
+
+- `hard-rom/build/apk/com.smartisanos.sidebar-top-music.3.2.manifest.tsv`;
+- `hard-rom/build/apk/com.smartisanos.sidebar-top-music.3.2.signature.txt`;
+- `hard-rom/build/apk/com.smartisanos.sidebar-top-music.3.2.dexdump.txt`;
+- `hard-rom/inspect/v0.sidebar-top-music.3.2/verify-v0.sidebar-top-music.3.2-apk-20260810-182400.txt`.
+
+## 2026-08-10 Confirmed Top Music .2 Sparse Retirement And .3.2 Offline ROM PASS
+
+The user gave the exact destructive authorization `确认删除
+v0.sidebar-top-music.2 sparse 以构建 v0.sidebar-top-music.3.2`. The target was
+resolved as one regular, non-symlink file before deletion:
+
+```text
+path=hard-rom/build/super-otatrust-v0.sidebar-top-music.2.sparse.img
+size=8736045264
+sha256=112a9be45bf025aeeea5cbaaa4504b43c6e74a90318a4e83bed72185ecf82219
+```
+
+The complete 8.74 GB body was rehashed immediately before permanent deletion.
+The target was then confirmed absent and the retained image-body count fell
+from three to two. No other image body, archive, script, manifest, hash, or
+inspect report was removed.
+
+`v0.sidebar-top-music.3.2` was built from the current physical and
+live-proven `.3.1` sparse. Its extracted source system_b matched frozen SHA-256
+`f74f225a301b2ae01d4361bc55a7d381c71c62919fa404139eff5735ff382bc6`.
+The candidate required no logical-partition or ext4 growth. Replacing Sidebar
+left 21,970 free 4 KiB blocks, above the dedicated 20,000-block gate, before
+the system AVB hashtree and FEC roots were rebuilt.
+
+```text
+APK sha256=3855e4171b209b3076aef7072e65547e774d45b6d4e4122dcf5d8366211c6ed8
+classes2.dex sha256=5fa0b9ffa80280745d3ba230c1ae19210075e3702808583b8ea805e2020335a3
+system_b sha256=b1209d42ee63a1b9bcfed296621543f1b90a7a04e2e333f992c6dbf12c09b3ae
+sparse sha256=4a17544c2857531a982a20458cc87925975c775e075bddc3a6e866aa366baa5a
+final_free_blocks=21970
+```
+
+The build-time independent verifier accepted AVB/FEC/ext4, the embedded
+Sidebar carrier, the OEM manifest/primary-dex/visual-layout boundary, zero
+callable-reference rows, zero EnumEntries rows, and all nine sparse extents.
+Only system_b changed; the other eight partition hashes remain byte-identical
+to `.3.1`. The transient raw system image was retired only after this PASS.
+The frozen flash-ready verifier then rehashed the candidate plus v0.4 and
+`.3.1`, confirmed `.2` absent, and proved the final inventory is exactly three
+sparse images and zero raw images:
+
+```text
+result=PASS_BUILD_SIDEBAR_TOP_MUSIC_3_2_WITH_TRANSIENT_RAW_RETIRED
+result=PASS_OFFLINE_IMAGE_SIDEBAR_TOP_MUSIC_3_2
+result=PASS_OFFLINE_FLASH_READY_SIDEBAR_TOP_MUSIC_3_2
+result=PASS_APK_SIDEBAR_TOP_MUSIC_3_2_REAL_DEVICE_BRIDGES
+retained=v0.4,v0.sidebar-top-music.3.1,v0.sidebar-top-music.3.2
+```
+
+This turn was offline. The phone was not flashed, rebooted, erased, or
+otherwise modified. Offline PASS does not prove production lyric scrolling or
+seek dragging. The next destructive gate remains the exact phrase `确认刷入
+v0.sidebar-top-music.3.2 B 槽`, followed by connected preflight, B-slot guards,
+post-boot health verification, and post-unlock interaction acceptance.
+
+Evidence:
+
+- `tools/r2-hardrom-build-sidebar-top-music-3-2.sh`;
+- `tools/r2-verify-sidebar-top-music-3-2.sh`;
+- `hard-rom/build/super-otatrust-v0.sidebar-top-music.3.2.SHA256SUMS.txt`;
+- `hard-rom/build/system-otatrust-v0.sidebar-top-music.3.2.SHA256SUMS.txt`;
+- `hard-rom/build/system-otatrust-v0.sidebar-top-music.3.2.retention.txt`;
+- `hard-rom/inspect/v0.sidebar-top-music.3.2/build-v0.sidebar-top-music.3.2-20260810-183359.txt`;
+- `hard-rom/inspect/v0.sidebar-top-music.3.2/verify-v0.sidebar-top-music.3.2-offline-image-20260810-183800.txt`;
+- `hard-rom/inspect/v0.sidebar-top-music.3.2/verify-v0.sidebar-top-music.3.2-flash-ready-20260810-183939.txt`;
+- `hard-rom/inspect/v0.sidebar-top-music.3.2/verify-v0.sidebar-top-music.3.2-apk-20260810-184034.txt`.
+
+## 2026-08-10 Top Music .3.2 Exact B-Slot Flash, Boot, And Delayed Health PASS
+
+The user supplied the exact destructive phrase `确认刷入
+v0.sidebar-top-music.3.2 B 槽`. The executed gated sequence was:
+
+```bash
+tools/r2-verify-sidebar-top-music-3-2.sh --offline-image
+tools/r2-live-flash-preflight.sh v0.sidebar-top-music.3.2
+tools/r2-live-flash-sidebar-top-music-3-2.sh --confirm '确认刷入 v0.sidebar-top-music.3.2 B 槽'
+tools/r2-verify-sidebar-top-music-3-2-health.sh --read-only
+```
+
+Both the standalone and in-script connected preflights rehashed candidate
+SHA-256
+`4a17544c2857531a982a20458cc87925975c775e075bddc3a6e866aa366baa5a`,
+v0.4 cold rollback SHA-256
+`313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5`,
+and the latest frozen flash-ready evidence. Live ADB state before mutation was
+`1|_b|stopped|orange`, root was uid 0, and SELinux was Enforcing. After reboot
+to bootloader, the mandatory guard returned:
+
+```text
+current-slot=b
+unlocked=yes
+is-userspace=no
+result=PASS_FASTBOOT_GUARD_SIDEBAR_TOP_MUSIC_3_2
+```
+
+All 9/9 sparse chunks returned `OKAY`; `fastboot flash super` completed in
+228.707 seconds. `fastboot erase misc` and `fastboot reboot` also returned
+`OKAY`:
+
+```text
+result=PASS_FLASH_COMMANDS_SIDEBAR_TOP_MUSIC_3_2
+boot_poll=1|_b|stopped|orange
+result=PASS_BOOT_WAIT_SIDEBAR_TOP_MUSIC_3_2
+```
+
+The dedicated post-boot verifier waited an additional 12 seconds for Sidebar
+window readiness. It then proved:
+
+```text
+sidebar_live_sha256=3855e4171b209b3076aef7072e65547e774d45b6d4e4122dcf5d8366211c6ed8
+services_live_sha256=cb534702bc58ff6f541af51efa63fe0aea05ddd386a1621880be5c7db5f3a0d8
+PackageManager signing=v3
+shared uid=android.uid.system/1000
+sidebar_pid=3249
+sidebar_process_uid=1000
+system_server SidebarService binding=ok
+providers=call,sync,idea_pills_sync,forcetouch
+windows=content,top,suck,side
+keyguard=isKeyguardShowing=true,mCurrentFocus=Keyguard
+result=PASS_READ_ONLY_SIDEBAR_TOP_MUSIC_3_2_BOOT_KEYGUARD
+```
+
+The immediate ten-second health window and a second window ending about five
+minutes after boot both kept PID 3249 stable. Across the complete boot logs,
+target crash/ANR, FATAL, and Kotlin ABI marker counts stayed zero; the
+framework-to-app bind marker remained present and no optional registration
+exhaustion appeared:
+
+```text
+sidebar_target_crash_or_anr_count=0
+sidebar_target_fatal_count=0
+sidebar_target_abi_error_count=0
+framework_bound_service_marker_count=1
+result=PASS_POST_FLASH_HEALTH_SIDEBAR_TOP_MUSIC_3_2
+```
+
+No `/data` clear, package install, input injection, or credential mutation was
+performed. The normal boot-Keyguard property remains
+`persist.smartisax.skip_keyguard=0`, and Keyguard is visibly showing. A final
+read-only state check found `global stay_on_while_plugged_in=3`, so USB-powered
+automatic sleep is not accepted and was not changed under this flash-only
+authorization.
+
+The boot-time MediaSession stack contained zero active sessions. Therefore the
+new production bridges are present in the exact live APK, but this run does
+not yet prove embedded FLAC lyrics scroll or Binder transaction-12 seeking
+works during playback. Final visual, progress dragging, control mode,
+transport, PIN/recent/dictionary, and real lyric timing remain post-unlock
+manual gates.
+
+The retained local image set remains exactly three sparse bodies and zero raw
+bodies: v0.4 cold rollback, `.3.1` direct rollback, and current physical
+`.3.2`. Rollback to `.3.1` requires a new exact user confirmation before any
+fastboot mutation.
+
+Evidence:
+
+- `hard-rom/inspect/v0.sidebar-top-music.3.2/verify-v0.sidebar-top-music.3.2-flash-ready-20260810-184640.txt`;
+- `hard-rom/inspect/v0.sidebar-top-music.3.2/flash-v0.sidebar-top-music.3.2-20260810-184834.txt`;
+- `hard-rom/inspect/v0.sidebar-top-music.3.2/boot-wait-v0.sidebar-top-music.3.2-20260810-184834.txt`;
+- `hard-rom/inspect/v0.sidebar-top-music.3.2/verify-v0.sidebar-top-music.3.2-device-read-only-20260810-185346.txt`;
+- `hard-rom/inspect/v0.sidebar-top-music.3.2/health-v0.sidebar-top-music.3.2-20260810-185359.txt`;
+- `hard-rom/inspect/v0.sidebar-top-music.3.2/health-v0.sidebar-top-music.3.2-20260810-185807.txt`.

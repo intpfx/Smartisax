@@ -446,3 +446,29 @@ Generated navigation for `docs/hard-rom-ota-trust.md`. The evidence log remains 
     - L49067: 2026-08-03: Sidebar Kotlin Rewrite .4 B-slot Flash, Read-only, and Health PASS
     - L49135: 2026-08-03: Sidebar Kotlin Rewrite .5 Visual-Gap and Three-Tool Repair Offline PASS
     - L49202: 2026-08-03: Sidebar Kotlin Rewrite .5 B-slot Flash, Delayed Read-only, and Health PASS
+    - L49274: 2026-08-08: Pre-Kotlin Sidebar OEM Restore Candidate Built and Offline-Verified
+    - L49334: 2026-08-08: Pre-Kotlin Sidebar OEM Restore B-slot Flash and Health PASS
+    - L49407: 2026-08-08: Three-Image Cap and Normal Lock-Screen State Restore PASS
+    - L49470: 2026-08-08 Sidebar Top Music APK-Only Candidate
+    - L49523: 2026-08-08 Sidebar Top Music Flashable Candidate Offline PASS
+    - L49606: 2026-08-08 Sidebar Top Music B-Slot Flash and Scoped Live Result
+    - L49703: 2026-08-08 Sidebar Top Music Black-Screen and Boot-Keyguard Diagnosis
+    - L49784: 2026-08-08 Boot-Keyguard Restore and Sidebar Top Music .1 Offline PASS
+    - L49916: 2026-08-08 Sidebar Top Music .1 B-slot Flash, Boot-Keyguard, and Health PASS
+    - L49998: 2026-08-08 Sidebar Top Music .1 Unlocked Visual and Function Test PARTIAL
+    - L50058: 2026-08-08 Sidebar Top Music .2 Lyric, Backdrop, and FooDisplay Components PASS; Sparse GATED
+    - L50133: 2026-08-08 Confirmed OEM Sparse Retirement and Sidebar Top Music .2 Offline PASS
+    - L50223: 2026-08-08 Sidebar Top Music .2 Confirmed B-Slot Flash, Boot, And Health PASS
+    - L50296: 2026-08-09 Sidebar Top Music .2 Unlocked Interaction, Partial Dictionary, And Image-Cap Audit
+    - L50344: 2026-08-09 Exact Four-Raw Cleanup And Three-Sparse Retention PASS
+    - L50385: 2026-08-09 Sidebar Top Music .3 Lyrics-First APK Candidate PASS, ROM Cap Hold
+    - L50441: 2026-08-09 Top Music .1 Sparse Retirement And .3 Offline ROM PASS
+    - L50508: 2026-08-09 Top Music .3 Exact Flash Confirmation, Device Transport BLOCKED
+    - L50554: 2026-08-09 Top Music .3 Reconnected B-Slot Flash, Boot, And Health PASS
+    - L50620: 2026-08-09 Top Music .3 Delayed Kotlin Enum ABI Runtime FAIL
+    - L50666: 2026-08-09 Top Music .3.1 Enum-Free APK PASS, Sparse GATED
+    - L50740: 2026-08-09 Confirmed Top Music .3 Sparse Retirement And .3.1 Offline ROM PASS
+    - L50806: 2026-08-09 Top Music .3.1 Exact B-Slot Flash, Boot, And Delayed Health PASS
+    - L50894: 2026-08-10 Top Music .3.1 Real-Input Diagnosis And .3.2 APK-Only PASS
+    - L50954: 2026-08-10 Confirmed Top Music .2 Sparse Retirement And .3.2 Offline ROM PASS
+    - L51021: 2026-08-10 Top Music .3.2 Exact B-Slot Flash, Boot, And Delayed Health PASS

@@ -249,6 +249,13 @@ Variants:
   v0.sidebar-kotlin-rewrite.3 stock-shell visual restoration on top of the .2 interaction tranche
   v0.sidebar-kotlin-rewrite.4 minimal black-background, 5px-padding, and OEM task-cell geometry correction
   v0.sidebar-kotlin-rewrite.5 stock visual-gap correction and three top-tool behavior restoration
+  v0.sidebar-oem-restore restore the exact pre-Kotlin kg2 OEM Sidebar APK on the current .5 carrier
+  v0.sidebar-top-music.0 native top music player on the live-proven OEM restore carrier
+  v0.sidebar-top-music.1 minimal Kotlin callable-reference ABI repair for top-music.0
+  v0.sidebar-top-music.2 lyric geometry, blurred backdrop, and FooDisplay dictionary bridge repair
+  v0.sidebar-top-music.3 lyrics-first immersive/control visual with bottom-flush draggable progress
+  v0.sidebar-top-music.3.1 enum-free OEM Kotlin compatibility repair retaining the .3 visual contract
+  v0.sidebar-top-music.3.2 real-device embedded-FLAC lyrics and Smartisan Binder seek bridge repair
   v0.media1-qcom-extractor-fallback disable public QCOM extractor plugin names while retaining byte-identical .no rollback payloads
   v0.24-cleaner-apk-only-locale-prune latest eleven APK-only language-prune candidate
   v0.25-settings-noop-on-v0.24  SettingsSmartisan no-op gate rebased on live-verified v0.24
@@ -1696,6 +1703,125 @@ case "$variant" in
     report_required_regex_extra9='stock_icon_frame_gap_and_three_tool_contracts=ok'
     live_verify="tools/r2-verify-sidebar-kotlin-rewrite-5-device.sh --read-only"
     gate_note="Focused visual and behavior correction on top of .4. It paints the task-area underlay with the retained stock background so structural task-cell spacing does not render as dark seams, restores the stock 45dp slot/41dp frame/icon-content ratio for the app strip, and reconnects PIN, recent-photo, and dictionary tools through pure policies plus thin OEM boundary adapters. Offline evidence cannot establish pixel parity or live OEM Provider/WindowManager behavior; launch, screenshot comparison, and all three tools remain separate live acceptance gates."
+    ;;
+  v0.sidebar-oem-restore)
+    image="${ROOT_DIR}/hard-rom/build/super-otatrust-v0.sidebar-oem-restore.sparse.img"
+    image_hash="67f14b2e06381395c0dd4d6337112687ac6f8a4322019c40533d011be7568437"
+    verifier="${ROOT_DIR}/tools/r2-verify-sidebar-oem-restore.sh"
+    report_dir="${ROOT_DIR}/hard-rom/inspect/v0.sidebar-oem-restore"
+    report_pattern="verify-v0.sidebar-oem-restore-offline-image-*.txt"
+    report_required_regex='result=PASS_OFFLINE_IMAGE_SIDEBAR_OEM_RESTORE'
+    report_required_regex_extra='system_b_avb_fec_ext4=ok'
+    report_required_regex_extra2='frozen_retained_partitions=ok'
+    report_required_regex_extra3='candidate_oem_sidebar_signature_boundary=expected_invalid_carried_oem_block'
+    report_required_regex_extra4='stock_oem_carrier_exact=ok'
+    report_required_regex_extra5='sparse_system_b_slice=ok'
+    live_verify="tools/r2-verify-sidebar-oem-restore-device.sh --read-only"
+    gate_note="Minimal rollback from current .5: only system_b changes, and the selected Sidebar APK is restored byte-for-byte to the accepted pre-Kotlin kg2 carrier. All eight non-system_b partitions remain byte-identical to .5. The flash preserves /data; no Sidebar data clear or factory reset is part of this gate."
+    ;;
+  v0.sidebar-top-music.0)
+    image="${ROOT_DIR}/hard-rom/build/super-otatrust-v0.sidebar-top-music.0.sparse.img"
+    image_hash="b7efa1be9ab581b03f185361f3bc9caf111d6ea1695c1dbb60e622626d20b0bc"
+    verifier="${ROOT_DIR}/tools/r2-verify-sidebar-top-music.sh"
+    report_dir="${ROOT_DIR}/hard-rom/inspect/v0.sidebar-top-music.0"
+    report_pattern="verify-v0.sidebar-top-music.0-offline-image-*.txt"
+    report_required_regex='result=PASS_OFFLINE_IMAGE_SIDEBAR_TOP_MUSIC_0'
+    report_required_regex_extra='system_b_avb_fec_ext4=ok'
+    report_required_regex_extra2='frozen_retained_partitions=ok'
+    report_required_regex_extra3='candidate_top_music_sidebar_signature_boundary=expected_invalid_carried_oem_block'
+    report_required_regex_extra4='apk_oem_manifest_classes_app_strip=byte_identical'
+    report_required_regex_extra5='top_music_namespace_and_core=ok'
+    report_required_regex_extra6='oem_manifest_classes_components_and_app_strip_preserved=ok'
+    report_required_regex_extra7='sparse_system_b_slice=ok'
+    live_verify="tools/r2-verify-sidebar-top-music-device.sh --read-only"
+    gate_note="First native Sidebar top-music candidate on the live-proven OEM restore carrier. It changes only the existing title-slot layouts and adds isolated Kotlin code as classes2.dex; OEM manifest/classes.dex, app strip, task windows, providers, and framework binding remain unchanged. Offline evidence cannot establish live MediaSession/Binder behavior, transport controls, lyrics, punch-hole masking, visual parity, or regression-free One Step tools."
+    ;;
+  v0.sidebar-top-music.1)
+    image="${ROOT_DIR}/hard-rom/build/super-otatrust-v0.sidebar-top-music.1.sparse.img"
+    image_hash="7236b37a0e5e89080b7b9344bf73a3c835c5fdd45ed7c4c70e033a478403d365"
+    verifier="${ROOT_DIR}/tools/r2-verify-sidebar-top-music-1.sh"
+    report_dir="${ROOT_DIR}/hard-rom/inspect/v0.sidebar-top-music.1"
+    report_pattern="verify-v0.sidebar-top-music.1-offline-image-*.txt"
+    report_required_regex='result=PASS_OFFLINE_IMAGE_SIDEBAR_TOP_MUSIC_1'
+    report_required_regex_extra='system_b_avb_fec_ext4=ok'
+    report_required_regex_extra2='frozen_retained_partitions=ok'
+    report_required_regex_extra3='candidate_top_music_1_sidebar_signature_boundary=expected_invalid_carried_oem_block'
+    report_required_regex_extra4='apk_oem_manifest_classes_app_strip=byte_identical'
+    report_required_regex_extra5='kotlin_callable_reference_abi=ok'
+    report_required_regex_extra6='top_music_namespace_and_core=ok'
+    report_required_regex_extra7='sparse_system_b_slice=ok'
+    live_verify="tools/r2-verify-sidebar-top-music-1-device.sh --read-only"
+    gate_note="Minimal repair of the failed top-music.0 carrier. UI/layout/core behavior stays scoped to .0, while final classes2.dex is required to contain zero Kotlin callable-reference ABI classes. Boot-time Keyguard is now expected to show; four-window and music interaction acceptance remain post-unlock/manual gates."
+    ;;
+  v0.sidebar-top-music.2)
+    image="${ROOT_DIR}/hard-rom/build/super-otatrust-v0.sidebar-top-music.2.sparse.img"
+    image_hash="112a9be45bf025aeeea5cbaaa4504b43c6e74a90318a4e83bed72185ecf82219"
+    verifier="${ROOT_DIR}/tools/r2-verify-sidebar-top-music-2.sh"
+    report_dir="${ROOT_DIR}/hard-rom/inspect/v0.sidebar-top-music.2"
+    report_pattern="verify-v0.sidebar-top-music.2-complete-*.txt"
+    report_required_regex='result=PASS_OFFLINE_IMAGE_SIDEBAR_TOP_MUSIC_2_COMPLETE'
+    report_required_regex_extra='system_b_avb_fec_ext4=ok'
+    report_required_regex_extra2='frozen_retained_partitions=ok'
+    report_required_regex_extra3='candidate_top_music_2_sidebar_signature_boundary=expected_invalid_carried_oem_block'
+    report_required_regex_extra4='apk_changed_members=classes2.dex'
+    report_required_regex_extra5='embedded_services_jar=reviewed_candidate_exact'
+    report_required_regex_extra6='services_jar_manifest_contract=ok'
+    report_required_regex_extra7='sparse_system_b_slice=ok'
+    live_verify="tools/r2-verify-sidebar-top-music-2-device.sh --read-only"
+    gate_note="Focused repair on the physical .1 baseline. Sidebar classes2.dex changes only the pure lyric/backdrop policy and Canvas shell; services.jar classes2.dex replaces FooDisplay's nonexistent reflected WMS method with the existing display-aware DisplayContentSmtEx lookup. framework.jar and all other logical partitions remain unchanged. Offline evidence cannot prove live word extraction/definition UI or final visual acceptance; those remain post-unlock interaction gates."
+    ;;
+  v0.sidebar-top-music.3)
+    image="${ROOT_DIR}/hard-rom/build/super-otatrust-v0.sidebar-top-music.3.sparse.img"
+    image_hash="710136c17a172dec70fb6cc5b1cc71612955e6907d05cf01752d7443997f60d9"
+    verifier="${ROOT_DIR}/tools/r2-verify-sidebar-top-music-3.sh"
+    report_dir="${ROOT_DIR}/hard-rom/inspect/v0.sidebar-top-music.3"
+    report_pattern="verify-v0.sidebar-top-music.3-flash-ready-*.txt"
+    report_required_regex='result=PASS_OFFLINE_FLASH_READY_SIDEBAR_TOP_MUSIC_3'
+    report_required_regex_extra='system_b_avb_fec_ext4=ok'
+    report_required_regex_extra2='frozen_retained_partitions=ok'
+    report_required_regex_extra3='candidate_top_music_3_sidebar_signature_boundary=expected_invalid_carried_oem_block'
+    report_required_regex_extra4='apk_changed_members=classes2.dex'
+    report_required_regex_extra5='kotlin_callable_reference_abi=ok'
+    report_required_regex_extra6='partition_system_b=8306688:6479480 sha256=07901354c5704adc1b8f3009cca8bce1a8f0315c25285d8529048763b7425d07'
+    report_required_regex_extra7='raw_image_count=0'
+    live_verify="tools/r2-verify-sidebar-top-music-3-device.sh --read-only"
+    gate_note="Lyrics-first visual update on the physical .2 baseline. Sidebar changes only classes2.dex, retains the .2 FooDisplay services.jar bridge, grows system_b by 64 MiB with AVB/FEC, and keeps all eight non-system_b logical partitions frozen. Offline evidence cannot prove final pixels, touch scrubbing, MediaSession transport, or One Step tools; those remain post-unlock interaction gates."
+    ;;
+  v0.sidebar-top-music.3.1)
+    image="${ROOT_DIR}/hard-rom/build/super-otatrust-v0.sidebar-top-music.3.1.sparse.img"
+    image_hash="1677e1a3c80b8d3d70cd11277653cc064b9ced5ea6148abf5e821826b9e066c4"
+    verifier="${ROOT_DIR}/tools/r2-verify-sidebar-top-music-3-1.sh"
+    report_dir="${ROOT_DIR}/hard-rom/inspect/v0.sidebar-top-music.3.1"
+    report_pattern="verify-v0.sidebar-top-music.3.1-flash-ready-*.txt"
+    report_required_regex='result=PASS_OFFLINE_FLASH_READY_SIDEBAR_TOP_MUSIC_3_1'
+    report_required_regex_extra='system_b_avb_fec_ext4=ok'
+    report_required_regex_extra2='frozen_retained_partitions=ok'
+    report_required_regex_extra3='candidate_top_music_3_1_sidebar_signature_boundary=expected_invalid_carried_oem_block'
+    report_required_regex_extra4='apk_changed_members=classes2.dex'
+    report_required_regex_extra5='kotlin_callable_reference_count=0'
+    report_required_regex_extra6='kotlin_enum_entries_count=0'
+    report_required_regex_extra7='partition_system_b=8306688:6479480 sha256=f74f225a301b2ae01d4361bc55a7d381c71c62919fa404139eff5735ff382bc6'
+    live_verify="tools/r2-verify-sidebar-top-music-3-1-device.sh --read-only"
+    gate_note="Minimal enum-free OEM Kotlin compatibility repair for the rejected physical .3 line. The candidate changes only Sidebar classes2.dex relative to .3, retains byte-identical visual layouts and the .2 FooDisplay services.jar bridge, and final-DEX verification rejects callable-reference plus EnumEntries runtime dependencies. Offline evidence cannot prove post-boot process stability, final pixels, touch scrubbing, MediaSession transport, or One Step tools; those remain separate live/manual gates."
+    ;;
+  v0.sidebar-top-music.3.2)
+    image="${ROOT_DIR}/hard-rom/build/super-otatrust-v0.sidebar-top-music.3.2.sparse.img"
+    image_hash="4a17544c2857531a982a20458cc87925975c775e075bddc3a6e866aa366baa5a"
+    verifier="${ROOT_DIR}/tools/r2-verify-sidebar-top-music-3-2.sh"
+    report_dir="${ROOT_DIR}/hard-rom/inspect/v0.sidebar-top-music.3.2"
+    report_pattern="verify-v0.sidebar-top-music.3.2-flash-ready-*.txt"
+    report_required_regex='result=PASS_OFFLINE_FLASH_READY_SIDEBAR_TOP_MUSIC_3_2'
+    report_required_regex_extra='system_b_avb_fec_ext4=ok'
+    report_required_regex_extra2='frozen_retained_partitions=ok'
+    report_required_regex_extra3='candidate_top_music_3_2_sidebar_signature_boundary=expected_invalid_carried_oem_block'
+    report_required_regex_extra4='apk_changed_members=classes2.dex'
+    report_required_regex_extra5='kotlin_callable_reference_count=0'
+    report_required_regex_extra6='kotlin_enum_entries_count=0'
+    report_required_regex_extra7='partition_system_b=8306688:6479480 sha256=b1209d42ee63a1b9bcfed296621543f1b90a7a04e2e333f992c6dbf12c09b3ae'
+    report_required_regex_extra8='raw_image_count=0'
+    report_required_regex_extra9='retired_dot2_sparse=absent'
+    live_verify="tools/r2-verify-sidebar-top-music-3-2-device.sh --read-only"
+    gate_note="Real-device bridge repair on the live-proven .3.1 line. The candidate changes only Sidebar classes2.dex relative to .3.1, retains byte-identical visual layouts and the existing FooDisplay services.jar bridge, adds bounded embedded-FLAC/adjacent-LRC resolution, same-track session merge, and Smartisan Binder seek routing, and introduces no new Kotlin runtime symbol. Offline evidence cannot prove post-boot stability, real lyric scrolling, touch scrubbing, MediaSession transport, or One Step tools; those remain separate live/manual gates."
     ;;
   v0.media1|v0.media1-qcom-extractor-fallback)
     variant="v0.media1-qcom-extractor-fallback"

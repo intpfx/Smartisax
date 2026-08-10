@@ -3,14 +3,15 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SERIAL="${SERIAL:-REDACTED_DEVICE_SERIAL}"
-VARIANT="v0.sidebar-kotlin-rewrite.5"
-RESULT_TAG="SIDEBAR_KOTLIN_REWRITE_5"
+VARIANT="${VARIANT:-v0.sidebar-kotlin-rewrite.5}"
+RESULT_TAG="${RESULT_TAG:-SIDEBAR_KOTLIN_REWRITE_5}"
 IMAGE="${ROOT_DIR}/hard-rom/build/super-otatrust-${VARIANT}.sparse.img"
-EXPECTED_IMAGE_SHA256="ddd55d57bc91c656d4ca0ca46560aab30181e588cf2d485273e96e276731c129"
-CONFIRM_PHRASE="确认刷入 v0.sidebar-kotlin-rewrite.5 B 槽"
+EXPECTED_IMAGE_SHA256="${EXPECTED_IMAGE_SHA256:-ddd55d57bc91c656d4ca0ca46560aab30181e588cf2d485273e96e276731c129}"
+CONFIRM_PHRASE="${CONFIRM_PHRASE:-确认刷入 v0.sidebar-kotlin-rewrite.5 B 槽}"
 INSPECT_DIR="${ROOT_DIR}/hard-rom/inspect/${VARIANT}"
 PREFLIGHT="${ROOT_DIR}/tools/r2-live-flash-preflight.sh"
-VERIFY="${ROOT_DIR}/tools/r2-verify-sidebar-kotlin-rewrite-5-device.sh"
+VERIFY="${VERIFY:-${ROOT_DIR}/tools/r2-verify-sidebar-kotlin-rewrite-5-device.sh}"
+POST_VERIFY_DELAY_SECONDS="${POST_VERIFY_DELAY_SECONDS:-0}"
 
 usage() {
   cat <<USAGE
@@ -151,6 +152,10 @@ boot_report="${INSPECT_DIR}/boot-wait-${VARIANT}-${stamp}.txt"
   echo "timestamp=$(date '+%Y-%m-%d %H:%M:%S')"
   wait_for_adb
   wait_for_boot
+  if [ "$POST_VERIFY_DELAY_SECONDS" -gt 0 ]; then
+    echo "sidebar_window_readiness_delay_seconds=${POST_VERIFY_DELAY_SECONDS}"
+    sleep "$POST_VERIFY_DELAY_SECONDS"
+  fi
   echo
   echo "## dedicated read-only verifier"
   "$VERIFY" --read-only

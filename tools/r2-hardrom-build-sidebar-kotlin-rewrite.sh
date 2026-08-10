@@ -14,12 +14,14 @@ APK_BUILDER="${APK_BUILDER:-${ROOT_DIR}/tools/r2-build-sidebar-kotlin-rewrite-ap
 
 VARIANT="${VARIANT:-v0.sidebar-kotlin-rewrite}"
 APK_ARTIFACT_TAG="${APK_ARTIFACT_TAG:-sidebar-kotlin-rewrite}"
-SOURCE_VARIANT="v0.kg2-torch-observer-null-guard"
+PURPOSE="${PURPOSE:-Kotlin rewrite of Smartisan One Step Sidebar with functional pure core and observer-driven accessibility compatibility}"
+BUILD_RESULT_TAG="${BUILD_RESULT_TAG:-SIDEBAR_KOTLIN_REWRITE}"
+SOURCE_VARIANT="${SOURCE_VARIANT:-v0.kg2-torch-observer-null-guard}"
 SOURCE_SYSTEM_B="${SOURCE_SYSTEM_B:-${ROOT_DIR}/hard-rom/build/system-otatrust-v0.kg2-torch-observer-null-guard.img}"
-SOURCE_SYSTEM_B_SHA256="0efd2006a2569e1ddc4350aa18de162dfdb37d56ba3353557a5edb8b6771fffa"
+SOURCE_SYSTEM_B_SHA256="${SOURCE_SYSTEM_B_SHA256:-0efd2006a2569e1ddc4350aa18de162dfdb37d56ba3353557a5edb8b6771fffa}"
 SOURCE_SPARSE="${SOURCE_SPARSE:-${ROOT_DIR}/hard-rom/build/super-otatrust-v0.kg2-torch-observer-null-guard.sparse.img}"
-SOURCE_SPARSE_SHA256="160ce0055b33517db545e0c653d456b313f92c4449d0d22d9df56ccb50806362"
-SOURCE_SYSTEM_B_EXTENT="8306688:6217336"
+SOURCE_SPARSE_SHA256="${SOURCE_SPARSE_SHA256:-160ce0055b33517db545e0c653d456b313f92c4449d0d22d9df56ccb50806362}"
+SOURCE_SYSTEM_B_EXTENT="${SOURCE_SYSTEM_B_EXTENT:-8306688:6217336}"
 
 APK="${APK:-${ROOT_DIR}/hard-rom/build/apk/com.smartisanos.${APK_ARTIFACT_TAG}-v2cert.apk}"
 if [ "$APK_ARTIFACT_TAG" = "sidebar-kotlin-rewrite" ]; then
@@ -28,10 +30,14 @@ else
   DEFAULT_APK_SHA256=""
 fi
 APK_SHA256="${APK_SHA256:-$DEFAULT_APK_SHA256}"
-SOURCE_APK_SHA256="2ceb4dca8d6e9b2c709cf19064b064d3376e24a12190592ca3cf969cdf6206af"
+SOURCE_APK_SHA256="${SOURCE_APK_SHA256:-2ceb4dca8d6e9b2c709cf19064b064d3376e24a12190592ca3cf969cdf6206af}"
+SERVICES_JAR_BUILDER="${SERVICES_JAR_BUILDER:-}"
+SERVICES_JAR_CANDIDATE="${SERVICES_JAR_CANDIDATE:-}"
+SERVICES_JAR_CANDIDATE_SHA256="${SERVICES_JAR_CANDIDATE_SHA256:-}"
+SOURCE_SERVICES_JAR_SHA256="${SOURCE_SERVICES_JAR_SHA256:-}"
 
 OUT_DIR="${ROOT_DIR}/hard-rom/build"
-WORK_DIR="${ROOT_DIR}/hard-rom/work/${VARIANT}"
+WORK_DIR="${ROM_WORK_DIR:-${ROOT_DIR}/hard-rom/work/${VARIANT}}"
 INSPECT_DIR="${ROOT_DIR}/hard-rom/inspect/${VARIANT}"
 SYSTEM_B_IMG="${OUT_DIR}/system-otatrust-${VARIANT}.img"
 OUT_SPARSE="${OUT_DIR}/super-otatrust-${VARIANT}.sparse.img"
@@ -52,11 +58,11 @@ SYSTEM_A_SIZE=3052314624
 PRODUCT_A_SIZE=255815680
 VENDOR_A_SIZE=941768704
 ODM_A_SIZE=917504
-SOURCE_SYSTEM_B_PARTITION_SIZE=3183276032
-SOURCE_SYSTEM_B_EXT4_SIZE=3132964864
-SYSTEM_B_GROWTH_BYTES=67108864
+SOURCE_SYSTEM_B_PARTITION_SIZE="${SOURCE_SYSTEM_B_PARTITION_SIZE:-3183276032}"
+SOURCE_SYSTEM_B_EXT4_SIZE="${SOURCE_SYSTEM_B_EXT4_SIZE:-3132964864}"
+SYSTEM_B_GROWTH_BYTES="${SYSTEM_B_GROWTH_BYTES:-67108864}"
 SYSTEM_B_PARTITION_SIZE=$((SOURCE_SYSTEM_B_PARTITION_SIZE + SYSTEM_B_GROWTH_BYTES))
-SYSTEM_B_EXT4_SIZE=3199012864
+SYSTEM_B_EXT4_SIZE="${SYSTEM_B_EXT4_SIZE:-$((SOURCE_SYSTEM_B_EXT4_SIZE + SYSTEM_B_GROWTH_BYTES))}"
 SYSTEM_EXT_B_SIZE=296116224
 PRODUCT_B_SIZE=171110400
 VENDOR_B_SIZE=868663296
@@ -65,8 +71,15 @@ SYSTEM_B_SALT="fd64da91753a58a5c95717d8e67e8147f314f9635769d2b6983c01adb98797a6"
 SYSTEM_SELABEL="u:object_r:system_file:s0"
 PACKAGE_DIR="/system/priv-app/Sidebar"
 APK_PATH="${PACKAGE_DIR}/Sidebar.apk"
-E2FSPROGS_FAKE_TIME=1785600000
-FIXED_TIME_HEX="0x6a6e1800"
+SERVICES_JAR_PATH="/system/framework/services.jar"
+SERVICES_JAR_DIR="/system/framework"
+E2FSPROGS_FAKE_TIME="${E2FSPROGS_FAKE_TIME:-1785600000}"
+FIXED_TIME_HEX="${FIXED_TIME_HEX:-0x6a6e1800}"
+MIN_FINAL_FREE_BLOCKS="${MIN_FINAL_FREE_BLOCKS:-14000}"
+SOURCE_SYSTEM_EXT_B_START="${SOURCE_SYSTEM_EXT_B_START:-14524416}"
+SOURCE_PRODUCT_B_START="${SOURCE_PRODUCT_B_START:-15104000}"
+SOURCE_VENDOR_B_START="${SOURCE_VENDOR_B_START:-15439872}"
+SOURCE_ODM_B_START="${SOURCE_ODM_B_START:-17137664}"
 export E2FSPROGS_FAKE_TIME
 
 usage() {
@@ -74,8 +87,8 @@ usage() {
 Usage:
   tools/r2-hardrom-build-sidebar-kotlin-rewrite.sh
 
-Build an offline-only system_b and sparse super containing the Kotlin Sidebar
-carrier. The accepted v0.kg2 system/super pair remains untouched for rollback.
+Build an offline-only system_b and sparse super containing the selected Sidebar
+carrier. The selected source system/super pair remains untouched.
 This script never calls adb or fastboot and never flashes or reboots a device.
 USAGE
 }
@@ -171,6 +184,85 @@ replace_sidebar_apk() {
   "$DEBUGFS" -w -f "$command_file" "$SYSTEM_B_IMG" >/dev/null
 }
 
+assert_unique_blocks_for_delete() {
+  local image="$1" public_path="$2" tag="$3" audit_report
+  audit_report="${WORK_DIR}/${tag}-unique-block-audit.txt"
+  python3 - "$DEBUGFS" "$image" "$public_path" "$tag" "$audit_report" <<'PY'
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+debugfs, image, public_path, tag, report = sys.argv[1:6]
+
+def run_debugfs(command: str) -> str:
+    return subprocess.check_output(
+        [debugfs, "-R", command, image],
+        text=True,
+        stderr=subprocess.STDOUT,
+    )
+
+stat_output = run_debugfs(f"stat {public_path}")
+inode_match = re.search(r"Inode:\s+(\d+)", stat_output)
+if not inode_match:
+    raise SystemExit(f"could not read inode for {public_path}")
+expected_inode = inode_match.group(1)
+
+blocks_output = run_debugfs(f"blocks {public_path}")
+block_text = "\n".join(
+    line for line in blocks_output.splitlines()
+    if not line.startswith("debugfs ")
+)
+blocks = [int(value) for value in re.findall(r"\b\d+\b", block_text)]
+if not blocks:
+    raise SystemExit(f"no blocks found for {public_path}")
+
+bad = []
+for index in range(0, len(blocks), 256):
+    batch = blocks[index:index + 256]
+    icheck_output = run_debugfs("icheck " + " ".join(str(block) for block in batch))
+    for line in icheck_output.splitlines():
+        match = re.match(r"^(\d+)\s+(\d+)$", line.strip())
+        if not match:
+            continue
+        block, inode = match.groups()
+        if inode != expected_inode:
+            bad.append((block, inode))
+
+Path(report).write_text(
+    f"tag={tag}\n"
+    f"path={public_path}\n"
+    f"inode={expected_inode}\n"
+    f"block_count={len(blocks)}\n"
+    f"bad_owner_count={len(bad)}\n"
+    + "".join(f"bad_owner={block}:{inode}\n" for block, inode in bad[:20]),
+    encoding="utf-8",
+)
+if bad:
+    raise SystemExit(f"{public_path} has non-unique block owners; see {report}")
+print(f"{tag}_unique_blocks=ok inode={expected_inode} blocks={len(blocks)}")
+PY
+}
+
+replace_services_jar() {
+  local command_file="${WORK_DIR}/replace-services-jar.debugfs"
+  debugfs_path_exists "$SYSTEM_B_IMG" "$SERVICES_JAR_PATH" || die "source services.jar missing"
+  assert_unique_blocks_for_delete "$SYSTEM_B_IMG" "$SERVICES_JAR_PATH" "services-jar"
+  {
+    echo "rm ${SERVICES_JAR_PATH}"
+    echo "write ${SERVICES_JAR_CANDIDATE} ${SERVICES_JAR_PATH}"
+    echo "set_inode_field ${SERVICES_JAR_PATH} mode 0100644"
+    echo "set_inode_field ${SERVICES_JAR_PATH} uid 0"
+    echo "set_inode_field ${SERVICES_JAR_PATH} gid 0"
+    echo "ea_set ${SERVICES_JAR_PATH} security.selinux ${SYSTEM_SELABEL}"
+    for field in ctime atime mtime crtime; do
+      echo "set_inode_field ${SERVICES_JAR_PATH} ${field} ${FIXED_TIME_HEX}"
+      echo "set_inode_field ${SERVICES_JAR_DIR} ${field} ${FIXED_TIME_HEX}"
+    done
+  } > "$command_file"
+  "$DEBUGFS" -w -f "$command_file" "$SYSTEM_B_IMG" >/dev/null
+}
+
 verify_sidebar_file() {
   local dump="$1" stat_report="$2"
   debugfs_dump "$SYSTEM_B_IMG" "$APK_PATH" "$dump"
@@ -182,6 +274,19 @@ verify_sidebar_file() {
     || die "Sidebar owner is not 0:0"
   grep -Fq 'security.selinux (25) = "u:object_r:system_file:s0' "$stat_report" \
     || die "Sidebar SELinux label changed"
+}
+
+verify_services_file() {
+  local dump="$1" stat_report="$2"
+  debugfs_dump "$SYSTEM_B_IMG" "$SERVICES_JAR_PATH" "$dump"
+  require_hash "$dump" "$SERVICES_JAR_CANDIDATE_SHA256"
+  unzip -t "$dump" >/dev/null
+  "$DEBUGFS" -R "stat ${SERVICES_JAR_PATH}" "$SYSTEM_B_IMG" 2>/dev/null > "$stat_report"
+  grep -q 'Type: regular.*Mode:  0644' "$stat_report" || die "services.jar mode is not 0644"
+  grep -q 'User:[[:space:]]*0[[:space:]]*Group:[[:space:]]*0' "$stat_report" \
+    || die "services.jar owner is not 0:0"
+  grep -Fq 'security.selinux (25) = "u:object_r:system_file:s0' "$stat_report" \
+    || die "services.jar SELinux label changed"
 }
 
 rebuild_system_footer() {
@@ -317,6 +422,21 @@ esac
 for tool in "$DEBUGFS" "$E2FSCK" "$RESIZE2FS" "$FEC" "$LPMAKE" "$LPDUMP" "$EXTENT_TOOL" "$APK_BUILDER"; do
   need_executable "$tool"
 done
+if [ -n "$SERVICES_JAR_CANDIDATE" ]; then
+  [ -n "$SERVICES_JAR_BUILDER" ] || die "SERVICES_JAR_BUILDER is required with SERVICES_JAR_CANDIDATE"
+  [ -n "$SERVICES_JAR_CANDIDATE_SHA256" ] || die "SERVICES_JAR_CANDIDATE_SHA256 is required"
+  [ -n "$SOURCE_SERVICES_JAR_SHA256" ] || die "SOURCE_SERVICES_JAR_SHA256 is required"
+  need_executable "$SERVICES_JAR_BUILDER"
+elif [ -n "$SERVICES_JAR_BUILDER$SERVICES_JAR_CANDIDATE_SHA256$SOURCE_SERVICES_JAR_SHA256" ]; then
+  die "incomplete optional services.jar replacement configuration"
+fi
+
+retained_image_count="$(find "$OUT_DIR" -maxdepth 1 -type f -name '*.img' -print | wc -l | tr -d '[:space:]')"
+if [ "$retained_image_count" -ge 3 ]; then
+  find "$OUT_DIR" -maxdepth 1 -type f -name '*.img' -print | sort >&2
+  die "local retained ROM image-body cap reached (${retained_image_count}/3, sparse and raw counted together); explicit user-selected archive or deletion is required before building ${VARIANT}"
+fi
+
 need_file "$AVBTOOL"
 require_hash "$SOURCE_SYSTEM_B" "$SOURCE_SYSTEM_B_SHA256"
 require_hash "$SOURCE_SPARSE" "$SOURCE_SPARSE_SHA256"
@@ -341,7 +461,7 @@ trap cleanup_temporary_inputs EXIT
   echo "system_b_growth_bytes=${SYSTEM_B_GROWTH_BYTES}"
   echo
 
-  echo "## build and verify Kotlin Sidebar carrier"
+  echo "## prepare and verify Sidebar carrier"
   ARTIFACT_TAG="$APK_ARTIFACT_TAG" "$APK_BUILDER"
   actual_apk_sha256="$(sha256_one "$APK")"
   if [ -n "$APK_SHA256" ] && [ "$actual_apk_sha256" != "$APK_SHA256" ]; then
@@ -349,6 +469,14 @@ trap cleanup_temporary_inputs EXIT
   fi
   APK_SHA256="$actual_apk_sha256"
   echo "sidebar_apk_sha256=${APK_SHA256}"
+  if [ -n "$SERVICES_JAR_CANDIDATE" ]; then
+    echo
+    echo "## prepare and verify services.jar candidate"
+    "$SERVICES_JAR_BUILDER"
+    require_hash "$SERVICES_JAR_CANDIDATE" "$SERVICES_JAR_CANDIDATE_SHA256"
+    unzip -t "$SERVICES_JAR_CANDIDATE" >/dev/null
+    echo "services_jar_candidate_sha256=${SERVICES_JAR_CANDIDATE_SHA256}"
+  fi
 
   echo "## verify frozen source logical partition and extract retained partitions"
   source_extent_hash="$(extent_hash "$SOURCE_SPARSE" "$SOURCE_SYSTEM_B_EXTENT")"
@@ -360,12 +488,12 @@ trap cleanup_temporary_inputs EXIT
   extract_source_partition product_a 5963776 499640 "$PRODUCT_A_SIZE"
   extract_source_partition vendor_a 6463488 1839392 "$VENDOR_A_SIZE"
   extract_source_partition odm_a 8304640 1792 "$ODM_A_SIZE"
-  extract_source_partition system_ext_b 14524416 578352 "$SYSTEM_EXT_B_SIZE"
-  extract_source_partition product_b 15104000 334200 "$PRODUCT_B_SIZE"
-  extract_source_partition vendor_b 15439872 1696608 "$VENDOR_B_SIZE"
-  extract_source_partition odm_b 17137664 2064 "$ODM_B_SIZE"
+  extract_source_partition system_ext_b "$SOURCE_SYSTEM_EXT_B_START" 578352 "$SYSTEM_EXT_B_SIZE"
+  extract_source_partition product_b "$SOURCE_PRODUCT_B_START" 334200 "$PRODUCT_B_SIZE"
+  extract_source_partition vendor_b "$SOURCE_VENDOR_B_START" 1696608 "$VENDOR_B_SIZE"
+  extract_source_partition odm_b "$SOURCE_ODM_B_START" 2064 "$ODM_B_SIZE"
 
-  echo "## clone accepted system_b, remove footer, and grow ext4 by 64 MiB"
+  echo "## clone source system_b, remove footer, and resize ext4"
   cp -c "$SOURCE_SYSTEM_B" "$SYSTEM_B_IMG"
   python3 "$AVBTOOL" erase_footer --image "$SYSTEM_B_IMG"
   check_size source_system_b_pure_ext4 "$SYSTEM_B_IMG" "$SOURCE_SYSTEM_B_EXT4_SIZE"
@@ -373,6 +501,15 @@ trap cleanup_temporary_inputs EXIT
   source_dump="${WORK_DIR}/Sidebar-source.apk"
   debugfs_dump "$SYSTEM_B_IMG" "$APK_PATH" "$source_dump"
   require_hash "$source_dump" "$SOURCE_APK_SHA256"
+  if [ -n "$SERVICES_JAR_CANDIDATE" ]; then
+    source_services_dump="${WORK_DIR}/services-source.jar"
+    debugfs_dump "$SYSTEM_B_IMG" "$SERVICES_JAR_PATH" "$source_services_dump"
+    require_hash "$source_services_dump" "$SOURCE_SERVICES_JAR_SHA256"
+    source_services_links="$("$DEBUGFS" -R "stat ${SERVICES_JAR_PATH}" "$SYSTEM_B_IMG" 2>/dev/null | awk '$1 == "Links:" {print $2; exit}')"
+    [ "$source_services_links" = "1" ] || die "public services.jar inode is shared; refusing replacement"
+    echo "source_services_jar_sha256=${SOURCE_SERVICES_JAR_SHA256}"
+    echo "source_services_public_links=${source_services_links}"
+  fi
   source_free_blocks="$(debugfs_stat_value "$SYSTEM_B_IMG" 'Free blocks')"
   source_links="$("$DEBUGFS" -R "stat ${APK_PATH}" "$SYSTEM_B_IMG" 2>/dev/null | awk '$1 == "Links:" {print $2; exit}')"
   [ "$source_links" = "1" ] || die "public Sidebar inode is shared; refusing replacement"
@@ -394,19 +531,30 @@ trap cleanup_temporary_inputs EXIT
     > "${WORK_DIR}/candidate-system-resize2fs.txt" 2>&1
   fsck_rw "$SYSTEM_B_IMG" "${WORK_DIR}/candidate-system-after-grow-e2fsck-fy.txt"
   grown_free_blocks="$(debugfs_stat_value "$SYSTEM_B_IMG" 'Free blocks')"
-  [ "$grown_free_blocks" -gt 14000 ] || die "ext4 growth did not create expected space: ${grown_free_blocks}"
+  [ "$grown_free_blocks" -gt "$MIN_FINAL_FREE_BLOCKS" ] \
+    || die "ext4 resize did not preserve expected space: ${grown_free_blocks}"
   echo "grown_ext4_size=${SYSTEM_B_EXT4_SIZE}"
   echo "grown_free_blocks=${grown_free_blocks}"
 
   echo "## replace public Sidebar APK and validate ext4"
   replace_sidebar_apk
   fsck_rw "$SYSTEM_B_IMG" "${WORK_DIR}/candidate-system-e2fsck-fy.txt"
+  if [ -n "$SERVICES_JAR_CANDIDATE" ]; then
+    echo "## replace FooDisplay services.jar bridge"
+    replace_services_jar
+    fsck_rw "$SYSTEM_B_IMG" "${WORK_DIR}/candidate-system-after-services-e2fsck-fy.txt"
+  fi
   normalize_ext4_times
   fsck_ro "$SYSTEM_B_IMG" "${WORK_DIR}/candidate-system-e2fsck-fn.txt"
   candidate_dump="${WORK_DIR}/Sidebar-candidate.apk"
   verify_sidebar_file "$candidate_dump" "${WORK_DIR}/Sidebar-candidate.stat.txt"
+  if [ -n "$SERVICES_JAR_CANDIDATE" ]; then
+    services_dump="${WORK_DIR}/services-candidate.jar"
+    verify_services_file "$services_dump" "${WORK_DIR}/services-candidate.stat.txt"
+  fi
   final_free_blocks="$(debugfs_stat_value "$SYSTEM_B_IMG" 'Free blocks')"
-  [ "$final_free_blocks" -gt 14000 ] || die "unsafe remaining free blocks: ${final_free_blocks}"
+  [ "$final_free_blocks" -gt "$MIN_FINAL_FREE_BLOCKS" ] \
+    || die "unsafe remaining free blocks: ${final_free_blocks}"
   echo "final_free_blocks=${final_free_blocks}"
 
   echo "## rebuild grown system_b AVB/FEC"
@@ -487,7 +635,7 @@ trap cleanup_temporary_inputs EXIT
 
   {
     echo "variant=${VARIANT}"
-    echo "purpose=Kotlin rewrite of Smartisan One Step Sidebar with functional pure core and observer-driven accessibility compatibility"
+    echo "purpose=${PURPOSE}"
     echo "boundary=offline only; exact user confirmation required before live flash"
     echo "source_variant=${SOURCE_VARIANT}"
     echo "source_system_b=${SOURCE_SYSTEM_B}"
@@ -502,15 +650,25 @@ trap cleanup_temporary_inputs EXIT
     echo "final_free_blocks=${final_free_blocks}"
     echo "sidebar_apk_path=${APK_PATH}"
     echo "sidebar_apk_sha256=${APK_SHA256}"
+    if [ -n "$SERVICES_JAR_CANDIDATE" ]; then
+      echo "services_jar_path=${SERVICES_JAR_PATH}"
+      echo "source_services_jar_sha256=${SOURCE_SERVICES_JAR_SHA256}"
+      echo "services_jar_candidate=${SERVICES_JAR_CANDIDATE}"
+      echo "services_jar_candidate_sha256=${SERVICES_JAR_CANDIDATE_SHA256}"
+      echo "services_jar_delete_boundary=unique_block_owner_audited"
+    fi
     echo "fec_status=generated_roots_2"
     echo "build_report=${REPORT}"
     echo
     shasum -a 256 "$SYSTEM_B_IMG" "$APK" "$SOURCE_SYSTEM_B"
+    if [ -n "$SERVICES_JAR_CANDIDATE" ]; then
+      shasum -a 256 "$SERVICES_JAR_CANDIDATE"
+    fi
   } > "$SYSTEM_MANIFEST"
 
   {
     echo "variant=${VARIANT}"
-    echo "purpose=Kotlin rewrite of Smartisan One Step Sidebar with functional pure core and observer-driven accessibility compatibility"
+    echo "purpose=${PURPOSE}"
     echo "boundary=offline only; exact user confirmation required before live flash"
     echo "source_variant=${SOURCE_VARIANT}"
     echo "source_sparse=${SOURCE_SPARSE}"
@@ -523,6 +681,10 @@ trap cleanup_temporary_inputs EXIT
     echo "retained_partition_verification=sparse_extent_sha256_match"
     echo "raw_super_status=not_materialized_space_bounded"
     echo "sidebar_apk_sha256=${APK_SHA256}"
+    if [ -n "$SERVICES_JAR_CANDIDATE" ]; then
+      echo "services_jar_candidate_sha256=${SERVICES_JAR_CANDIDATE_SHA256}"
+      echo "services_jar_changed_entries=classes2.dex"
+    fi
     echo "lpdump_slot0=${OUT_SPARSE}.lpdump-slot0.txt"
     echo "lpdump_slot1=${OUT_SPARSE}.lpdump-slot1.txt"
     echo "lpdump_all=${OUT_SPARSE}.lpdump.txt"
@@ -535,11 +697,14 @@ trap cleanup_temporary_inputs EXIT
     done < "$CANDIDATE_PARTITION_HASHES"
     echo
     shasum -a 256 "$OUT_SPARSE" "$SYSTEM_B_IMG" "$APK" "$SOURCE_SPARSE"
+    if [ -n "$SERVICES_JAR_CANDIDATE" ]; then
+      shasum -a 256 "$SERVICES_JAR_CANDIDATE"
+    fi
   } > "$SUPER_MANIFEST"
   cp "$SUPER_MANIFEST" "${OUT_SPARSE}.SHA256SUMS.txt"
 
   echo "super_sparse_sha256=${sparse_hash}"
-  echo "result=PASS_BUILD_SIDEBAR_KOTLIN_REWRITE"
+  echo "result=PASS_BUILD_${BUILD_RESULT_TAG}"
 } 2>&1 | tee "$REPORT"
 
 echo "Sparse super: ${OUT_SPARSE}"

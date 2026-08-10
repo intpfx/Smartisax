@@ -447,3 +447,165 @@ Sidebar `.5` is stable within the recorded flash, boot, package/UID,
 Provider/window, delayed read-only, and short health gates. Pixel parity and
 PIN/recent/dictionary interaction acceptance remain manual and must not be
 upgraded to a full functional-acceptance claim.
+
+## 2026-08-08 Sidebar OEM Restore Retention
+
+After the user rejected `.5`'s visual/tool behavior, the current physical line
+became `v0.sidebar-oem-restore`. It restores only Sidebar.apk to the direct
+pre-Kotlin kg2 OEM payload and retains `.5`'s other eight logical partitions.
+The following three sparse images remain local; no cleanup was performed:
+
+```text
+hard-rom/build/super-otatrust-v0.sidebar-oem-restore.sparse.img
+  sha256 67f14b2e06381395c0dd4d6337112687ac6f8a4322019c40533d011be7568437
+hard-rom/build/super-otatrust-v0.sidebar-kotlin-rewrite.5.sparse.img
+  sha256 ddd55d57bc91c656d4ca0ca46560aab30181e588cf2d485273e96e276731c129
+hard-rom/build/super-otatrust-v0.4-debloat-exact-current.sparse.img
+  sha256 313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5
+```
+
+The OEM restore passed flash, boot, exact package/UID/Binder/Provider/window,
+and short process-health gates. Keep `.5` as the immediate Kotlin comparison
+and v0.4 as the cold rollback until OEM visual/tool interaction is accepted.
+
+## 2026-08-08 OEM Restore Sparse Retirement For Top Music .2
+
+The user later gave the exact confirmation
+`确认删除 v0.sidebar-oem-restore sparse 以构建 v0.sidebar-top-music.2`.
+Before deletion, the sole target was resolved and rehashed:
+
+```text
+hard-rom/build/super-otatrust-v0.sidebar-oem-restore.sparse.img
+size=8721090768
+sha256=67f14b2e06381395c0dd4d6337112687ac6f8a4322019c40533d011be7568437
+```
+
+Only that sparse body was permanently removed; it was not moved to Trash and
+is not directly recoverable. The OEM-restore system image, manifests, scripts,
+and verification evidence remain, so the sparse can be rebuilt. The freed slot
+was filled by `v0.sidebar-top-music.2`, which was subsequently confirmed and
+flashed to B. The current three-image set is:
+
+```text
+hard-rom/build/super-otatrust-v0.4-debloat-exact-current.sparse.img
+hard-rom/build/super-otatrust-v0.sidebar-top-music.1.sparse.img
+hard-rom/build/super-otatrust-v0.sidebar-top-music.2.sparse.img
+```
+
+The roles are now v0.4 cold rollback, `.1` immediate rollback, and `.2`
+current physical image.
+
+## 2026-08-09 Top Music .1 Sparse Retirement For .3
+
+The user later precisely authorized deletion of
+`v0.sidebar-top-music.1` sparse to build `v0.sidebar-top-music.3`. The exact
+regular non-symlink target was 8,728,565,968 bytes with SHA-256
+`7236b37a0e5e89080b7b9344bf73a3c835c5fdd45ed7c4c70e033a478403d365`.
+It was permanently deleted and is not directly recoverable, while its scripts,
+manifests, hashes, lpdump text, and verification reports remain.
+
+The freed slot was filled by the independently offline-verified `.3` sparse:
+
+```text
+hard-rom/build/super-otatrust-v0.4-debloat-exact-current.sparse.img
+  sha256 313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5
+hard-rom/build/super-otatrust-v0.sidebar-top-music.2.sparse.img
+  sha256 112a9be45bf025aeeea5cbaaa4504b43c6e74a90318a4e83bed72185ecf82219
+hard-rom/build/super-otatrust-v0.sidebar-top-music.3.sparse.img
+  sha256 710136c17a172dec70fb6cc5b1cc71612955e6907d05cf01752d7443997f60d9
+```
+
+The roles are v0.4 cold rollback, `.2` verified direct rollback, and `.3`
+current physical but rejected image. `.3` was exact-confirmed, flashed to B
+slot, and booted on 2026-08-09, but delayed runtime evidence found repeated
+`kotlin.enums.EnumEntriesKt` FATALs and background ANRs. No rollback has been
+authorized or run; restoring `.2` requires a separate exact flash confirmation.
+
+## 2026-08-09 Top Music .3 Sparse Retirement And .3.1 Offline PASS
+
+The user supplied the exact phrase
+`确认删除 v0.sidebar-top-music.3 sparse 以构建 v0.sidebar-top-music.3.1`.
+Before deletion, the sole target was proved to be a regular non-symlink file,
+8,744,581,356 bytes, with SHA-256
+`710136c17a172dec70fb6cc5b1cc71612955e6907d05cf01752d7443997f60d9`.
+It was permanently removed and is not directly recoverable; scripts,
+manifests, hashes, lpdump files, and reports remain, so it can be rebuilt.
+
+The freed slot was filled by the independently verified `.3.1` sparse. Its
+transient raw system image was retired after verification. The current local
+set is exactly three sparse images and zero raw bodies:
+
+```text
+hard-rom/build/apk/com.smartisanos.sidebar-top-music.3.1-v2cert.apk
+  sha256 222374848286db995e99c60ad24061f145bdb42303c601f3cf7c19b6e5813700
+hard-rom/build/super-otatrust-v0.4-debloat-exact-current.sparse.img
+  sha256 313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5
+hard-rom/build/super-otatrust-v0.sidebar-top-music.2.sparse.img
+  sha256 112a9be45bf025aeeea5cbaaa4504b43c6e74a90318a4e83bed72185ecf82219
+hard-rom/build/super-otatrust-v0.sidebar-top-music.3.1.sparse.img
+  sha256 1677e1a3c80b8d3d70cd11277653cc064b9ced5ea6148abf5e821826b9e066c4
+```
+
+`.3.1` build, independent image, frozen flash-ready, and connected preflight
+gates pass. It was subsequently exact-confirmed and flashed to the physical B
+slot: 9/9 writes completed in 231.773 seconds, `misc` erased, boot reached
+`1|_b|stopped|orange`, exact live APK/services hashes matched, and boot-
+Keyguard plus three process-health windows, including a five-minute delayed
+check, passed. It is now the current
+physical image; `.2` remains the direct rollback. No `/data` clear occurred.
+
+## Permanent Local Large-Image Cap
+
+As corrected on 2026-08-09, the project has an at-rest hard cap of three large
+ROM image bodies under `hard-rom/build/`. The count includes both directly
+flashable `super-*.sparse.img` files and raw partition `*.img` intermediates.
+The three retained roles are:
+
+1. the image currently flashed on the physical B slot;
+2. one known rollback image;
+3. at most one pending or comparison candidate.
+
+Before any builder creates a raw partition or sparse super, count both forms.
+Raw images may exist transiently during an active build and independent
+verification, but must be retired after the resulting sparse is accepted; they
+can be re-extracted from that sparse. If all three retained roles are occupied,
+the build must stop before producing another body. The user must explicitly
+select which exact superseded body is archived outside the project or deleted.
+Do not silently overwrite or remove a retained image. Retiring a binary body
+does not retire its source: keep builder/verifier scripts, manifests, SHA-256
+values, and text evidence. The stock OTA ZIP under `stock-ota/` is a source
+archive outside the build directory and is not a build-image slot.
+
+The shared Sidebar builder enforces this before producing output by counting
+all `hard-rom/build/*.img` bodies; this includes sparse supers because their
+names also end in `.img`.
+
+The 2026-08-09 audit found that the older wording counted only sparse supers.
+It therefore allowed three retained sparse bodies plus four raw `system-*.img`
+intermediates, seven large image files in total. The sparse set itself is
+correct: v0.4 is the cold rollback, `.1` is the immediate rollback, and `.2`
+is the physical B-slot image. The 2026-08-09 audit initially found these four
+raw bodies:
+
+```text
+hard-rom/build/system-otatrust-v0.sidebar-oem-restore.img
+hard-rom/build/system-otatrust-v0.sidebar-top-music.0.img
+hard-rom/build/system-otatrust-v0.sidebar-top-music.1.img
+hard-rom/build/system-otatrust-v0.sidebar-top-music.2.img
+```
+
+Each raw body was 3,250,384,896 bytes. The user then supplied the exact cleanup
+authorization naming all four raw variants and the three sparse bodies to
+retain. All four raw paths were rehashed against their manifests and
+permanently deleted. Their logical total was 13,001,539,584 bytes (12.109 GiB).
+Because the files shared APFS clone extents, filesystem free space increased by
+3.217 GiB rather than their full logical size; available space ended at
+59.717 GiB. The raw SHA256SUMS files, scripts, manifests, and text evidence
+remain. Full post-cleanup hashing accepted the exact retained set:
+
+```text
+313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5  super-otatrust-v0.4-debloat-exact-current.sparse.img
+7236b37a0e5e89080b7b9344bf73a3c835c5fdd45ed7c4c70e033a478403d365  super-otatrust-v0.sidebar-top-music.1.sparse.img
+112a9be45bf025aeeea5cbaaa4504b43c6e74a90318a4e83bed72185ecf82219  super-otatrust-v0.sidebar-top-music.2.sparse.img
+result=PASS_RETAINED_THREE_SPARSE_AFTER_RAW_CLEANUP
+```

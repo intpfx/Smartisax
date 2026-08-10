@@ -14,16 +14,17 @@ EXTENT_TOOL="${EXTENT_TOOL:-${ROOT_DIR}/tools/r2-sparse-extent-tool.py}"
 DEXDUMP="${DEXDUMP:-${HOME}/Library/Android/sdk/build-tools/35.0.0/dexdump}"
 APKSIGNER="${APKSIGNER:-${ROOT_DIR}/third_party/android-build-tools/build-tools_r35.0.1_macosx/android-15/apksigner}"
 JAVA="${JAVA:-/opt/homebrew/opt/openjdk@21/bin/java}"
+KOTLIN_ABI_CHECK="${KOTLIN_ABI_CHECK:-${ROOT_DIR}/tools/r2-verify-sidebar-top-music-kotlin-abi.sh}"
 
 VARIANT="${VARIANT:-v0.sidebar-kotlin-rewrite}"
 RESULT_TAG="${RESULT_TAG:-SIDEBAR_KOTLIN_REWRITE}"
 APK_ARTIFACT_TAG="${APK_ARTIFACT_TAG:-sidebar-kotlin-rewrite}"
-SOURCE_VARIANT="v0.kg2-torch-observer-null-guard"
-SOURCE_SYSTEM_B="${ROOT_DIR}/hard-rom/build/system-otatrust-v0.kg2-torch-observer-null-guard.img"
-SOURCE_SYSTEM_B_SHA256="0efd2006a2569e1ddc4350aa18de162dfdb37d56ba3353557a5edb8b6771fffa"
-SOURCE_SPARSE="${ROOT_DIR}/hard-rom/build/super-otatrust-v0.kg2-torch-observer-null-guard.sparse.img"
-SOURCE_SPARSE_SHA256="160ce0055b33517db545e0c653d456b313f92c4449d0d22d9df56ccb50806362"
-SOURCE_APK_SHA256="2ceb4dca8d6e9b2c709cf19064b064d3376e24a12190592ca3cf969cdf6206af"
+SOURCE_VARIANT="${SOURCE_VARIANT:-v0.kg2-torch-observer-null-guard}"
+SOURCE_SYSTEM_B="${SOURCE_SYSTEM_B:-${ROOT_DIR}/hard-rom/build/system-otatrust-v0.kg2-torch-observer-null-guard.img}"
+SOURCE_SYSTEM_B_SHA256="${SOURCE_SYSTEM_B_SHA256:-0efd2006a2569e1ddc4350aa18de162dfdb37d56ba3353557a5edb8b6771fffa}"
+SOURCE_SPARSE="${SOURCE_SPARSE:-${ROOT_DIR}/hard-rom/build/super-otatrust-v0.kg2-torch-observer-null-guard.sparse.img}"
+SOURCE_SPARSE_SHA256="${SOURCE_SPARSE_SHA256:-160ce0055b33517db545e0c653d456b313f92c4449d0d22d9df56ccb50806362}"
+SOURCE_APK_SHA256="${SOURCE_APK_SHA256:-2ceb4dca8d6e9b2c709cf19064b064d3376e24a12190592ca3cf969cdf6206af}"
 
 SYSTEM_B_IMG="${ROOT_DIR}/hard-rom/build/system-otatrust-${VARIANT}.img"
 SYSTEM_B_SHA256="${SYSTEM_B_SHA256:-92cbb921aa6880a07cacb91d8fce296a803e64ecce7f6c3f829b5b09e060d9c8}"
@@ -33,11 +34,15 @@ MANIFEST="${ROOT_DIR}/hard-rom/build/super-otatrust-${VARIANT}.SHA256SUMS.txt"
 LOCAL_APK="${LOCAL_APK:-${ROOT_DIR}/hard-rom/build/apk/com.smartisanos.${APK_ARTIFACT_TAG}-v2cert.apk}"
 LOCAL_APK_SHA256="${LOCAL_APK_SHA256:-9dc5cf393e3985dd5f5c2b87e72f658229a6efac628192a5e44d9cb23e12969d}"
 CLASSES_DEX_SHA256="${CLASSES_DEX_SHA256:-0780803cdd6ff51069d44883cfbeb8a886e9ae8b3d9b312e0036ac4f070c2afb}"
+CLASSES2_DEX_SHA256="${CLASSES2_DEX_SHA256:-}"
+APK_DELTA_MODE="${APK_DELTA_MODE:-classes-dex-only}"
+CANDIDATE_SIGNATURE_LABEL="${CANDIDATE_SIGNATURE_LABEL:-candidate_kotlin_sidebar}"
+VERIFY_REBUILT_COMPONENTS="${VERIFY_REBUILT_COMPONENTS:-1}"
 
-SYSTEM_B_PARTITION_SIZE=3250384896
-SYSTEM_B_EXT4_SIZE=3199012864
+SYSTEM_B_PARTITION_SIZE="${SYSTEM_B_PARTITION_SIZE:-3250384896}"
+SYSTEM_B_EXT4_SIZE="${SYSTEM_B_EXT4_SIZE:-3199012864}"
 SYSTEM_B_FREE_BLOCKS="${SYSTEM_B_FREE_BLOCKS:-14992}"
-E2FSPROGS_FAKE_TIME=1785600000
+E2FSPROGS_FAKE_TIME="${E2FSPROGS_FAKE_TIME:-1785600000}"
 APK_PATH="/system/priv-app/Sidebar/Sidebar.apk"
 PACKAGE_DIR="/system/priv-app/Sidebar"
 SYSTEM_SELABEL="u:object_r:system_file:s0"
@@ -175,14 +180,15 @@ verify_sparse_extent() {
 }
 
 verify_apk_delta_and_signing_block() {
-  python3 - "$1" "$2" <<'PY'
+  python3 - "$1" "$2" "$3" "$4" <<'PY'
 import hashlib
 import struct
 import sys
 import zipfile
 from pathlib import Path
 
-base_path, candidate_path = map(Path, sys.argv[1:])
+base_path, candidate_path = map(Path, sys.argv[1:3])
+mode, expected_classes2_sha256 = sys.argv[3:]
 
 def members(path):
     with zipfile.ZipFile(path) as archive:
@@ -206,15 +212,69 @@ def signing_block(path):
     return block
 
 before, after = members(base_path), members(candidate_path)
-if set(before) != set(after):
-    raise SystemExit("APK member set changed")
-changed = sorted(name for name in before if hashlib.sha256(before[name]).digest() != hashlib.sha256(after[name]).digest())
-if changed != ["classes.dex"]:
-    raise SystemExit(f"unexpected APK member delta: {changed}")
+changed = sorted(name for name in before if name in after and hashlib.sha256(before[name]).digest() != hashlib.sha256(after[name]).digest())
+if mode == "classes-dex-only":
+    if set(before) != set(after):
+        raise SystemExit("APK member set changed")
+    if changed != ["classes.dex"]:
+        raise SystemExit(f"unexpected APK member delta: {changed}")
+    print("apk_changed_members=classes.dex")
+elif mode == "top-music":
+    missing = sorted(set(before) - set(after))
+    extra = sorted(set(after) - set(before))
+    expected_changed = [
+        "res/layout/top_area_content_view.xml",
+        "res/layout/top_area_title_view.xml",
+    ]
+    if missing or extra != ["classes2.dex"]:
+        raise SystemExit(f"top-music member set mismatch: missing={missing} extra={extra}")
+    if changed != expected_changed:
+        raise SystemExit(f"unexpected top-music OEM member delta: {changed}")
+    for invariant in (
+        "AndroidManifest.xml",
+        "classes.dex",
+        "res/layout/top_area_drag_scroll_view.xml",
+    ):
+        if before[invariant] != after[invariant]:
+            raise SystemExit(f"top-music carrier invariant changed: {invariant}")
+    classes2_sha256 = hashlib.sha256(after["classes2.dex"]).hexdigest()
+    if not expected_classes2_sha256 or classes2_sha256 != expected_classes2_sha256:
+        raise SystemExit(
+            f"classes2.dex hash mismatch: actual={classes2_sha256} expected={expected_classes2_sha256}"
+        )
+    print(f"apk_changed_oem_members={','.join(changed)}")
+    print("apk_added_members=classes2.dex")
+    print("apk_oem_manifest_classes_app_strip=byte_identical")
+    print(f"classes2_dex_sha256={classes2_sha256}")
+elif mode == "top-music-update":
+    missing = sorted(set(before) - set(after))
+    extra = sorted(set(after) - set(before))
+    if missing or extra:
+        raise SystemExit(f"top-music update member set mismatch: missing={missing} extra={extra}")
+    if changed != ["classes2.dex"]:
+        raise SystemExit(f"unexpected top-music update member delta: {changed}")
+    for invariant in (
+        "AndroidManifest.xml",
+        "classes.dex",
+        "res/layout/top_area_content_view.xml",
+        "res/layout/top_area_title_view.xml",
+        "res/layout/top_area_drag_scroll_view.xml",
+    ):
+        if before[invariant] != after[invariant]:
+            raise SystemExit(f"top-music update carrier invariant changed: {invariant}")
+    classes2_sha256 = hashlib.sha256(after["classes2.dex"]).hexdigest()
+    if not expected_classes2_sha256 or classes2_sha256 != expected_classes2_sha256:
+        raise SystemExit(
+            f"classes2.dex hash mismatch: actual={classes2_sha256} expected={expected_classes2_sha256}"
+        )
+    print("apk_changed_members=classes2.dex")
+    print("apk_oem_manifest_classes_layouts_app_strip=byte_identical")
+    print(f"classes2_dex_sha256={classes2_sha256}")
+else:
+    raise SystemExit(f"unsupported APK delta mode: {mode}")
 base_block, candidate_block = signing_block(base_path), signing_block(candidate_path)
 if base_block != candidate_block or len(candidate_block) != 4096:
     raise SystemExit("OEM APK signing-block carrier differs")
-print("apk_changed_members=classes.dex")
 print(f"apk_v2v3_carrier_bytes={len(candidate_block)}")
 print(f"apk_v2v3_carrier_sha256={hashlib.sha256(candidate_block).hexdigest()}")
 PY
@@ -242,7 +302,7 @@ case "${1:-}" in
   *) usage >&2; exit 2 ;;
 esac
 
-for tool in "$DEBUGFS" "$E2FSCK" "$LPDUMP" "$EXTENT_TOOL" "$DEXDUMP" "$APKSIGNER" "$JAVA"; do
+for tool in "$DEBUGFS" "$E2FSCK" "$LPDUMP" "$EXTENT_TOOL" "$DEXDUMP" "$APKSIGNER" "$JAVA" "$KOTLIN_ABI_CHECK"; do
   need_executable "$tool"
 done
 need_file "$AVBTOOL"
@@ -289,7 +349,7 @@ trap cleanup EXIT
   [ "$(read_u32_le "$PURE_EXT4" 1088)" = "$E2FSPROGS_FAKE_TIME" ] || die "ext4 lastcheck changed"
   echo "system_b_avb_fec_ext4=ok"
 
-  echo "## embedded Kotlin Sidebar and OEM carrier boundary"
+  echo "## embedded Sidebar and OEM carrier boundary"
   source_apk="${VERIFY_WORK_DIR}/Sidebar-source.apk"
   embedded_apk="${VERIFY_WORK_DIR}/Sidebar-candidate.apk"
   classes_dex="${VERIFY_WORK_DIR}/classes.dex"
@@ -301,9 +361,9 @@ trap cleanup EXIT
   unzip -t "$embedded_apk" >/dev/null
   unzip -p "$embedded_apk" classes.dex > "$classes_dex"
   require_hash "$classes_dex" "$CLASSES_DEX_SHA256"
-  verify_apk_delta_and_signing_block "$source_apk" "$embedded_apk"
+  verify_apk_delta_and_signing_block "$source_apk" "$embedded_apk" "$APK_DELTA_MODE" "$CLASSES2_DEX_SHA256"
   verify_expected_invalid_signature source_oem_sidebar "$source_apk"
-  verify_expected_invalid_signature candidate_kotlin_sidebar "$embedded_apk"
+  verify_expected_invalid_signature "$CANDIDATE_SIGNATURE_LABEL" "$embedded_apk"
   "$DEBUGFS" -R "stat ${APK_PATH}" "$PURE_EXT4" 2>/dev/null > "${VERIFY_WORK_DIR}/Sidebar.stat.txt"
   grep -q 'Type: regular.*Mode:  0644' "${VERIFY_WORK_DIR}/Sidebar.stat.txt" || die "Sidebar mode changed"
   grep -q 'User:[[:space:]]*0[[:space:]]*Group:[[:space:]]*0' "${VERIFY_WORK_DIR}/Sidebar.stat.txt" \
@@ -314,6 +374,29 @@ trap cleanup EXIT
 
   echo "## manifest component and compile-only OEM ABI boundary"
   "$DEXDUMP" -d "$classes_dex" > "${VERIFY_WORK_DIR}/dexdump.txt"
+  if [ "$APK_DELTA_MODE" = "top-music" ] || [ "$APK_DELTA_MODE" = "top-music-update" ]; then
+    classes2_dex="${VERIFY_WORK_DIR}/classes2.dex"
+    unzip -p "$embedded_apk" classes2.dex > "$classes2_dex"
+    require_hash "$classes2_dex" "$CLASSES2_DEX_SHA256"
+    "$DEXDUMP" -d "$classes2_dex" > "${VERIFY_WORK_DIR}/classes2-dexdump.txt"
+    "$KOTLIN_ABI_CHECK" --dexdump-report "${VERIFY_WORK_DIR}/classes2-dexdump.txt"
+    if grep -F 'Class descriptor' "${VERIFY_WORK_DIR}/classes2-dexdump.txt" \
+      | grep -Fv 'Lcom/smartisanos/sidebar/toparea/music/' >/dev/null; then
+      die "classes2.dex contains a class outside the isolated music namespace"
+    fi
+    for descriptor in \
+      'Lcom/smartisanos/sidebar/toparea/music/SidebarMusicView;' \
+      'Lcom/smartisanos/sidebar/toparea/music/SmartisanMusicBridge;' \
+      'Lcom/smartisanos/sidebar/toparea/music/core/MusicPoliciesKt;' \
+      'Lcom/smartisanos/sidebar/toparea/music/core/LrcParserKt;'
+    do
+      grep -Fq "Class descriptor  : '${descriptor}'" "${VERIFY_WORK_DIR}/classes2-dexdump.txt" \
+        || die "missing top-music class: ${descriptor}"
+    done
+    echo "kotlin_callable_reference_abi=ok"
+    echo "top_music_namespace_and_core=ok"
+  fi
+  if [ "$VERIFY_REBUILT_COMPONENTS" = "1" ]; then
   required_classes=(
     'Lcom/smartisanos/sidebar/SidebarApplication;'
     'Lcom/smartisanos/sidebar/SidebarService;'
@@ -445,6 +528,13 @@ trap cleanup EXIT
     echo "stock_icon_frame_gap_and_three_tool_contracts=ok"
   fi
   echo "manifest_components_and_oem_abi=ok"
+  else
+    if [ "$APK_DELTA_MODE" = "top-music" ] || [ "$APK_DELTA_MODE" = "top-music-update" ]; then
+      echo "oem_manifest_classes_components_and_app_strip_preserved=ok"
+    else
+      echo "stock_oem_carrier_exact=ok"
+    fi
+  fi
 
   echo "## logical partition metadata and sparse extent hashes"
   dump_sparse_prefix "$SUPER_SPARSE" "$PREFIX_RAW"
@@ -459,11 +549,14 @@ trap cleanup EXIT
   verify_sparse_extent product_a 5963776 499640 582138953c49dd7600e62c892ea238821aa9a81e96909c64746efee424a93a00
   verify_sparse_extent vendor_a 6463488 1839392 bd9be6dc075740e3e5ec214a617fddb54763d330a4ece3f3987c73e2097e344d
   verify_sparse_extent odm_a 8304640 1792 20103d3dde8c2085fc3d85b35f933bf0699371ae60a4e288b3e6c8ae51a559dd
-  verify_sparse_extent system_b 8306688 6348408 "$SYSTEM_B_SHA256"
-  verify_sparse_extent system_ext_b 14655488 578352 3f994cb1a7f2e82af007969ce7035e0ded83da90a0bef20f6142ac7e303c4f6a
-  verify_sparse_extent product_b 15235072 334200 21757366972626221c8a1cb2c4492a4edc812f037814c94bebe5e127abc23b57
-  verify_sparse_extent vendor_b 15570944 1696608 f97230d6c810f08008180b9e1a56ec95d51bf7cc63df78ceffec9e2a37dca44f
-  verify_sparse_extent odm_b 17268736 2064 8ffd2ccb8585e8cfb6ea7bcd108057025e33d47da4a5992fdd3ad71eb515474b
+  system_b_sectors=$((SYSTEM_B_PARTITION_SIZE / 512))
+  system_b_growth_sectors=$((system_b_sectors - 6348408))
+  [ "$system_b_growth_sectors" -ge 0 ] || die "candidate system_b is smaller than the frozen baseline"
+  verify_sparse_extent system_b 8306688 "$system_b_sectors" "$SYSTEM_B_SHA256"
+  verify_sparse_extent system_ext_b "$((14655488 + system_b_growth_sectors))" 578352 3f994cb1a7f2e82af007969ce7035e0ded83da90a0bef20f6142ac7e303c4f6a
+  verify_sparse_extent product_b "$((15235072 + system_b_growth_sectors))" 334200 21757366972626221c8a1cb2c4492a4edc812f037814c94bebe5e127abc23b57
+  verify_sparse_extent vendor_b "$((15570944 + system_b_growth_sectors))" 1696608 f97230d6c810f08008180b9e1a56ec95d51bf7cc63df78ceffec9e2a37dca44f
+  verify_sparse_extent odm_b "$((17268736 + system_b_growth_sectors))" 2064 8ffd2ccb8585e8cfb6ea7bcd108057025e33d47da4a5992fdd3ad71eb515474b
   echo "frozen_retained_partitions=ok"
   echo "sparse_system_b_slice=ok"
   echo "raw_super_status=not_materialized_space_bounded"

@@ -7,3 +7,5 @@ rootProject.name = "Smartisax"
 include(":apps:SmartisaxShell")
 include(":apps:SidebarRewrite")
 include(":apps:SidebarRewriteStubs")
+include(":apps:SidebarTopMusic")
+include(":apps:SidebarTopMusicPreview")

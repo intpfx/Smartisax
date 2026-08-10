@@ -206,6 +206,14 @@ research/sidebar-one-step-source-audit.md
   v0.29 live-verified topbar cleanup that preserves a blank topbar slot while
   deleting stock controls/text and their code bindings.
 
+research/sidebar-top-music-player-design.md
+  Source-backed first-candidate design for filling the proven 1080x437 One Step
+  top slot with an AMLL-inspired native compact music player. It maps existing
+  OEM widget hooks, MediaSession and Smartisan Music Binder/broadcast sources,
+  local LRC lookup, a pure Kotlin reducer/policy core, exact geometry and
+  lifecycle boundaries, AGPL/WebView exclusions, image-retention gate, and live
+  regression acceptance.
+
 research/sidebar-kotlin-rewrite-feasibility.md
   Implementation-backed feasibility study for replacing Sidebar/One Step with
   Kotlin. It records the functional-core/imperative-shell architecture, OEM ABI
