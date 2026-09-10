@@ -36,15 +36,23 @@ LOCAL_APK_SHA256="${LOCAL_APK_SHA256:-9dc5cf393e3985dd5f5c2b87e72f658229a6efac62
 CLASSES_DEX_SHA256="${CLASSES_DEX_SHA256:-0780803cdd6ff51069d44883cfbeb8a886e9ae8b3d9b312e0036ac4f070c2afb}"
 CLASSES2_DEX_SHA256="${CLASSES2_DEX_SHA256:-}"
 APK_DELTA_MODE="${APK_DELTA_MODE:-classes-dex-only}"
+REBUILT_RESOURCE_APK="${REBUILT_RESOURCE_APK:-}"
 CANDIDATE_SIGNATURE_LABEL="${CANDIDATE_SIGNATURE_LABEL:-candidate_kotlin_sidebar}"
+SOURCE_SIGNATURE_MODE="${SOURCE_SIGNATURE_MODE:-expected-invalid-carried-oem-block}"
+CANDIDATE_SIGNATURE_MODE="${CANDIDATE_SIGNATURE_MODE:-expected-invalid-carried-oem-block}"
 VERIFY_REBUILT_COMPONENTS="${VERIFY_REBUILT_COMPONENTS:-1}"
 
 SYSTEM_B_PARTITION_SIZE="${SYSTEM_B_PARTITION_SIZE:-3250384896}"
 SYSTEM_B_EXT4_SIZE="${SYSTEM_B_EXT4_SIZE:-3199012864}"
 SYSTEM_B_FREE_BLOCKS="${SYSTEM_B_FREE_BLOCKS:-14992}"
 E2FSPROGS_FAKE_TIME="${E2FSPROGS_FAKE_TIME:-1785600000}"
-APK_PATH="/system/priv-app/Sidebar/Sidebar.apk"
-PACKAGE_DIR="/system/priv-app/Sidebar"
+TARGET_LABEL="${TARGET_LABEL:-Sidebar}"
+APK_PATH="${APK_PATH:-/system/priv-app/Sidebar/Sidebar.apk}"
+PACKAGE_DIR="${PACKAGE_DIR:-/system/priv-app/Sidebar}"
+HELD_STOCK_PATH="${HELD_STOCK_PATH:-}"
+HELD_STOCK_SHA256="${HELD_STOCK_SHA256:-}"
+RETIRED_HELD_STOCK_PATH="${RETIRED_HELD_STOCK_PATH:-}"
+RETIRED_HELD_STOCK_SHA256="${RETIRED_HELD_STOCK_SHA256:-}"
 SYSTEM_SELABEL="u:object_r:system_file:s0"
 
 INSPECT_DIR="${ROOT_DIR}/hard-rom/inspect/${VARIANT}"
@@ -87,6 +95,12 @@ debugfs_dump() {
   [ ! -e "$output" ] || die "refusing to overwrite dump: $output"
   "$DEBUGFS" -R "dump ${source} ${output}" "$image" >/dev/null 2>&1
   need_file "$output"
+}
+
+debugfs_path_exists() {
+  local output
+  output="$("$DEBUGFS" -R "stat $2" "$1" 2>&1 || true)"
+  ! grep -q 'File not found' <<<"$output"
 }
 
 debugfs_stat_value() {
@@ -180,7 +194,7 @@ verify_sparse_extent() {
 }
 
 verify_apk_delta_and_signing_block() {
-  python3 - "$1" "$2" "$3" "$4" <<'PY'
+  python3 - "$1" "$2" "$3" "$4" "$5" <<'PY'
 import hashlib
 import struct
 import sys
@@ -188,7 +202,7 @@ import zipfile
 from pathlib import Path
 
 base_path, candidate_path = map(Path, sys.argv[1:3])
-mode, expected_classes2_sha256 = sys.argv[3:]
+mode, expected_classes2_sha256, rebuilt_resource_apk = sys.argv[3:]
 
 def members(path):
     with zipfile.ZipFile(path) as archive:
@@ -270,6 +284,84 @@ elif mode == "top-music-update":
     print("apk_changed_members=classes2.dex")
     print("apk_oem_manifest_classes_layouts_app_strip=byte_identical")
     print(f"classes2_dex_sha256={classes2_sha256}")
+elif mode == "musicplayer-night-resources":
+    missing = sorted(set(before) - set(after))
+    extra = sorted(set(after) - set(before))
+    if missing:
+        raise SystemExit(f"MusicPlayer stock members missing: {missing}")
+    if changed != ["resources.arsc"]:
+        raise SystemExit(f"unexpected MusicPlayer stock member delta: {changed}")
+    prefixes = ("res/layout-night/", "res/drawable-night/", "res/color-night/")
+    if not extra or any(not name.startswith(prefixes) for name in extra):
+        raise SystemExit(f"unexpected MusicPlayer extra members: {extra}")
+    for invariant in ("AndroidManifest.xml", "classes.dex"):
+        if before[invariant] != after[invariant]:
+            raise SystemExit(f"MusicPlayer carrier invariant changed: {invariant}")
+    with zipfile.ZipFile(candidate_path) as archive:
+        if archive.getinfo("resources.arsc").compress_type != zipfile.ZIP_STORED:
+            raise SystemExit("MusicPlayer resources.arsc is not STORED")
+    print("apk_changed_members=resources.arsc")
+    print(f"apk_added_night_members={len(extra)}")
+    print("apk_manifest_and_dex=byte_identical")
+    print("apk_resources_arsc=stored")
+elif mode in ("musicplayer-full-resource-tree", "musicplayer-full-resource-tree-runtime"):
+    if not rebuilt_resource_apk:
+        raise SystemExit("rebuilt resource reference APK is required")
+    rebuilt_path = Path(rebuilt_resource_apk)
+    if not rebuilt_path.is_file():
+        raise SystemExit(f"rebuilt resource reference APK is missing: {rebuilt_path}")
+    rebuilt = members(rebuilt_path)
+    base_non_resources = {
+        name for name in before if not name.startswith("res/") and name != "resources.arsc"
+    }
+    candidate_non_resources = {
+        name for name in after if not name.startswith("res/") and name != "resources.arsc"
+    }
+    if mode == "musicplayer-full-resource-tree-runtime":
+        if "classes2.dex" in base_non_resources:
+            raise SystemExit("MusicPlayer source unexpectedly already contains classes2.dex")
+        if candidate_non_resources != base_non_resources | {"classes2.dex"}:
+            raise SystemExit("MusicPlayer runtime non-resource member set changed outside classes2.dex")
+        classes2_sha256 = hashlib.sha256(after["classes2.dex"]).hexdigest()
+        if not expected_classes2_sha256 or classes2_sha256 != expected_classes2_sha256:
+            raise SystemExit(
+                f"classes2.dex hash mismatch: actual={classes2_sha256} expected={expected_classes2_sha256}"
+            )
+    elif base_non_resources != candidate_non_resources:
+        raise SystemExit("MusicPlayer non-resource member set changed")
+    for name in base_non_resources:
+        if before[name] != after[name]:
+            raise SystemExit(f"MusicPlayer non-resource carrier changed: {name}")
+    base_res = {name for name in before if name.startswith("res/")}
+    rebuilt_res = {name for name in rebuilt if name.startswith("res/")}
+    candidate_res = {name for name in after if name.startswith("res/")}
+    if candidate_res != rebuilt_res:
+        raise SystemExit(
+            f"MusicPlayer resource path closure mismatch: "
+            f"missing={sorted(rebuilt_res-candidate_res)} extra={sorted(candidate_res-rebuilt_res)}"
+        )
+    for name in rebuilt_res:
+        if after[name] != rebuilt[name]:
+            raise SystemExit(f"MusicPlayer rebuilt resource differs: {name}")
+    if after["resources.arsc"] != rebuilt["resources.arsc"]:
+        raise SystemExit("MusicPlayer resources.arsc differs from rebuilt reference")
+    with zipfile.ZipFile(candidate_path) as archive:
+        if archive.getinfo("resources.arsc").compress_type != zipfile.ZIP_STORED:
+            raise SystemExit("MusicPlayer resources.arsc is not STORED")
+    common_res = base_res & candidate_res
+    print("apk_changed_scope=resources.arsc,complete-rebuilt-res-tree")
+    print(f"apk_promoted_rebuilt_resource_members={len(candidate_res)}")
+    print(f"apk_stock_resource_paths_removed={len(base_res-candidate_res)}")
+    print(f"apk_rebuilt_resource_paths_added={len(candidate_res-base_res)}")
+    print(f"apk_common_resource_paths_recompiled={sum(before[name] != after[name] for name in common_res)}")
+    print("apk_resource_tree_closure=exact")
+    if mode == "musicplayer-full-resource-tree-runtime":
+        print("apk_added_members=classes2.dex")
+        print(f"classes2_dex_sha256={classes2_sha256}")
+        print("apk_manifest_and_primary_dex=byte_identical")
+    else:
+        print("apk_manifest_and_dex=byte_identical")
+    print("apk_resources_arsc=stored")
 else:
     raise SystemExit(f"unsupported APK delta mode: {mode}")
 base_block, candidate_block = signing_block(base_path), signing_block(candidate_path)
@@ -278,6 +370,24 @@ if base_block != candidate_block or len(candidate_block) != 4096:
 print(f"apk_v2v3_carrier_bytes={len(candidate_block)}")
 print(f"apk_v2v3_carrier_sha256={hashlib.sha256(candidate_block).hexdigest()}")
 PY
+}
+
+verify_valid_signature() {
+  local label="$1" apk="$2" output result_code=0
+  output="${VERIFY_WORK_DIR}/${label}-apksigner.txt"
+  PATH="$(dirname "$JAVA"):${PATH}" "$APKSIGNER" verify --verbose --print-certs \
+    --min-sdk-version 25 "$apk" > "$output" 2>&1 || result_code=$?
+  [ "$result_code" -eq 0 ] || die "${label} expected a valid APK signature"
+  echo "${label}_signature_boundary=valid"
+}
+
+verify_signature_mode() {
+  local label="$1" apk="$2" mode="$3"
+  case "$mode" in
+    valid) verify_valid_signature "$label" "$apk" ;;
+    expected-invalid-carried-oem-block) verify_expected_invalid_signature "$label" "$apk" ;;
+    *) die "unsupported signature mode for ${label}: ${mode}" ;;
+  esac
 }
 
 verify_expected_invalid_signature() {
@@ -349,9 +459,9 @@ trap cleanup EXIT
   [ "$(read_u32_le "$PURE_EXT4" 1088)" = "$E2FSPROGS_FAKE_TIME" ] || die "ext4 lastcheck changed"
   echo "system_b_avb_fec_ext4=ok"
 
-  echo "## embedded Sidebar and OEM carrier boundary"
-  source_apk="${VERIFY_WORK_DIR}/Sidebar-source.apk"
-  embedded_apk="${VERIFY_WORK_DIR}/Sidebar-candidate.apk"
+  echo "## embedded ${TARGET_LABEL} and OEM carrier boundary"
+  source_apk="${VERIFY_WORK_DIR}/target-source.apk"
+  embedded_apk="${VERIFY_WORK_DIR}/target-candidate.apk"
   classes_dex="${VERIFY_WORK_DIR}/classes.dex"
   debugfs_dump "$SOURCE_SYSTEM_B" "$APK_PATH" "$source_apk"
   debugfs_dump "$PURE_EXT4" "$APK_PATH" "$embedded_apk"
@@ -361,16 +471,42 @@ trap cleanup EXIT
   unzip -t "$embedded_apk" >/dev/null
   unzip -p "$embedded_apk" classes.dex > "$classes_dex"
   require_hash "$classes_dex" "$CLASSES_DEX_SHA256"
-  verify_apk_delta_and_signing_block "$source_apk" "$embedded_apk" "$APK_DELTA_MODE" "$CLASSES2_DEX_SHA256"
-  verify_expected_invalid_signature source_oem_sidebar "$source_apk"
-  verify_expected_invalid_signature "$CANDIDATE_SIGNATURE_LABEL" "$embedded_apk"
-  "$DEBUGFS" -R "stat ${APK_PATH}" "$PURE_EXT4" 2>/dev/null > "${VERIFY_WORK_DIR}/Sidebar.stat.txt"
-  grep -q 'Type: regular.*Mode:  0644' "${VERIFY_WORK_DIR}/Sidebar.stat.txt" || die "Sidebar mode changed"
-  grep -q 'User:[[:space:]]*0[[:space:]]*Group:[[:space:]]*0' "${VERIFY_WORK_DIR}/Sidebar.stat.txt" \
-    || die "Sidebar owner changed"
-  grep -Fq "security.selinux (25) = \"${SYSTEM_SELABEL}" "${VERIFY_WORK_DIR}/Sidebar.stat.txt" \
-    || die "Sidebar SELinux label changed"
-  echo "embedded_sidebar_carrier=ok"
+  verify_apk_delta_and_signing_block "$source_apk" "$embedded_apk" "$APK_DELTA_MODE" "$CLASSES2_DEX_SHA256" "$REBUILT_RESOURCE_APK"
+  verify_signature_mode source_oem_carrier "$source_apk" "$SOURCE_SIGNATURE_MODE"
+  verify_signature_mode "$CANDIDATE_SIGNATURE_LABEL" "$embedded_apk" "$CANDIDATE_SIGNATURE_MODE"
+  "$DEBUGFS" -R "stat ${APK_PATH}" "$PURE_EXT4" 2>/dev/null > "${VERIFY_WORK_DIR}/target.stat.txt"
+  grep -q 'Type: regular.*Mode:  0644' "${VERIFY_WORK_DIR}/target.stat.txt" || die "${TARGET_LABEL} mode changed"
+  grep -q 'User:[[:space:]]*0[[:space:]]*Group:[[:space:]]*0' "${VERIFY_WORK_DIR}/target.stat.txt" \
+    || die "${TARGET_LABEL} owner changed"
+  grep -Fq "security.selinux (25) = \"${SYSTEM_SELABEL}" "${VERIFY_WORK_DIR}/target.stat.txt" \
+    || die "${TARGET_LABEL} SELinux label changed"
+  if [ -n "$HELD_STOCK_PATH" ]; then
+    [ -n "$HELD_STOCK_SHA256" ] || die "held-stock hash is required with held-stock path"
+    case "$HELD_STOCK_PATH" in
+      *.apk) die "held-stock path remains package-scan-visible: ${HELD_STOCK_PATH}" ;;
+    esac
+    debugfs_path_exists "$PURE_EXT4" "$HELD_STOCK_PATH" \
+      || die "held-stock path is missing: ${HELD_STOCK_PATH}"
+    held_stock_apk="${VERIFY_WORK_DIR}/target-stock-held.apk"
+    debugfs_dump "$PURE_EXT4" "$HELD_STOCK_PATH" "$held_stock_apk"
+    require_hash "$held_stock_apk" "$HELD_STOCK_SHA256"
+    unzip -t "$held_stock_apk" >/dev/null
+    echo "held_stock_path=${HELD_STOCK_PATH}"
+    echo "held_stock_sha256=${HELD_STOCK_SHA256}"
+  fi
+  if [ -n "$RETIRED_HELD_STOCK_PATH" ]; then
+    [ -n "$RETIRED_HELD_STOCK_SHA256" ] \
+      || die "retired held-stock hash is required with retired path"
+    case "$RETIRED_HELD_STOCK_PATH" in
+      *.apk) die "retired held-stock path is package-scan-visible: ${RETIRED_HELD_STOCK_PATH}" ;;
+    esac
+    ! debugfs_path_exists "$PURE_EXT4" "$RETIRED_HELD_STOCK_PATH" \
+      || die "retired held-stock path still exists: ${RETIRED_HELD_STOCK_PATH}"
+    echo "retired_held_stock_source_path=${RETIRED_HELD_STOCK_PATH}"
+    echo "retired_held_stock_sha256=${RETIRED_HELD_STOCK_SHA256}"
+    echo "retired_held_stock_path=absent"
+  fi
+  echo "embedded_target_carrier=ok"
 
   echo "## manifest component and compile-only OEM ABI boundary"
   "$DEXDUMP" -d "$classes_dex" > "${VERIFY_WORK_DIR}/dexdump.txt"
@@ -395,6 +531,31 @@ trap cleanup EXIT
     done
     echo "kotlin_callable_reference_abi=ok"
     echo "top_music_namespace_and_core=ok"
+  elif [ "$APK_DELTA_MODE" = "musicplayer-full-resource-tree-runtime" ]; then
+    classes2_dex="${VERIFY_WORK_DIR}/classes2.dex"
+    unzip -p "$embedded_apk" classes2.dex > "$classes2_dex"
+    require_hash "$classes2_dex" "$CLASSES2_DEX_SHA256"
+    "$DEXDUMP" -d "$classes2_dex" > "${VERIFY_WORK_DIR}/classes2-dexdump.txt"
+    if grep -F 'Class descriptor' "${VERIFY_WORK_DIR}/classes2-dexdump.txt" \
+      | grep -Fv 'Lcom/smartisanos/music/darkmode/' >/dev/null; then
+      die "MusicPlayer classes2.dex contains a class outside the isolated dark-mode namespace"
+    fi
+    for descriptor in \
+      'Lcom/smartisanos/music/darkmode/MusicNightAdapter$ApplyRunnable;' \
+      'Lcom/smartisanos/music/darkmode/MusicNightAdapter;' \
+      'Lcom/smartisanos/music/darkmode/NightFrameLayout;' \
+      'Lcom/smartisanos/music/darkmode/NightLinearLayout;' \
+      'Lcom/smartisanos/music/darkmode/NightProbeView;' \
+      'Lcom/smartisanos/music/darkmode/NightRelativeLayout;' \
+      'Lcom/smartisanos/music/darkmode/NightRolePolicy;' \
+      'Lcom/smartisanos/music/darkmode/NightScrollView;'
+    do
+      grep -Fq "Class descriptor  : '${descriptor}'" "${VERIFY_WORK_DIR}/classes2-dexdump.txt" \
+        || die "missing MusicPlayer dark-mode runtime class: ${descriptor}"
+    done
+    ! grep -aFq 'Lkotlin/' "$classes2_dex" \
+      || die "MusicPlayer dark-mode runtime unexpectedly references Kotlin"
+    echo "musicplayer_runtime_namespace_and_classes=ok"
   fi
   if [ "$VERIFY_REBUILT_COMPONENTS" = "1" ]; then
   required_classes=(
@@ -531,6 +692,11 @@ trap cleanup EXIT
   else
     if [ "$APK_DELTA_MODE" = "top-music" ] || [ "$APK_DELTA_MODE" = "top-music-update" ]; then
       echo "oem_manifest_classes_components_and_app_strip_preserved=ok"
+    elif [ "$APK_DELTA_MODE" = "musicplayer-full-resource-tree-runtime" ]; then
+      echo "musicplayer_manifest_primary_dex_and_runtime_scope_preserved=ok"
+    elif [ "$APK_DELTA_MODE" = "musicplayer-night-resources" ] || \
+      [ "$APK_DELTA_MODE" = "musicplayer-full-resource-tree" ]; then
+      echo "musicplayer_manifest_and_dex_preserved=ok"
     else
       echo "stock_oem_carrier_exact=ok"
     fi

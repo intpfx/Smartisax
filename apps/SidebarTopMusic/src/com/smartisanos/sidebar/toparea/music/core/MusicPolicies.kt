@@ -190,8 +190,9 @@ fun planMusicLayout(widthPx: Int, heightPx: Int, density: Float): MusicLayout {
         return IntRect(centerX - half, centerY - half, centerX + half, centerY + half)
     }
 
-    val progressHeight = max((4f * density).roundToInt(), sy(4))
-    val progressTouchHeight = max((48f * density).roundToInt(), sy(28))
+    val progressStyle = sidebarProgressVisualStyle()
+    val progressHeight = max((progressStyle.trackHeightDp * density).roundToInt(), sy(8))
+    val progressTouchHeight = max((progressStyle.touchHeightDp * density).roundToInt(), sy(28))
 
     return MusicLayout(
         bounds = IntRect(0, 0, widthPx, heightPx),

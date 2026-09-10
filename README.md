@@ -4,20 +4,33 @@ Smartisax 是一个面向 Smartisan R2 的实机改造工作区。目标设备�
 Smartisan OS 8.5.3 / Android 11。当前主路线是 hard-ROM 修改：编辑分区镜像、
 重建 `super`、刷入当前使用的 B 槽、开机验证，并始终保留一份可回滚的已验证镜像。
 
+## 独立音乐播放器
+
+[SmartisaxMusic](apps/SmartisaxMusic/README.md) 是自行开发的独立播放器，
+包名 `com.smartisax.music`，不替换系统 MusicPlayer。Gift 风格界面与原生
+Media3 播放、完整私有缓存已在 R2 验证；精确拖转、暂停长按切换、前后台、
+缓存冷启动与横竖屏通过。当前 R2 的 WebGPU Compatibility 连续渲染两次
+触发 GPU OOM，自动兼容尝试已撤回，流体月面仍未验收。
+详见 [当前状态](docs/index/current-state.md) 与模块 README。
+
 ## 当前路线
+
+以下为已记录的状态与验收结果，不代表本次文档维护重新检查了实机。当前候选、回滚和待验收项以 `docs/index/current-state.md`、`docs/rom-archive.md` 与对应 manifest 为准。
 
 ```text
 设备: Smartisan R2, Snapdragon 865/kona
 序列号: REDACTED_DEVICE_SERIAL
 当前活动槽位: B
 root: 成功 hard-ROM 构建中使用 APatch/kp
-本地大型镜像规则: `hard-rom/build/` 在一次构建/独立验证结束后的静态状态中，`super-*.sparse.img` 与 raw 分区 `*.img` 合计最多保留 3 个大型 ROM 实体，角色固定为当前物理镜像、一个回滚镜像、至多一个待刷/对照实体；raw 仅允许在构建与验证期间临时存在，候选 sparse 被接受后必须退休。满 3 个时，新构建必须先停下，由用户明确指定归档或删除哪一个，禁止静默覆盖。`stock-ota/` 的源 OTA ZIP 不占构建镜像槽。
-当前物理刷入状态: `v0.sidebar-top-music.3.2` 已按精确确认刷入 B 槽。connected preflight、fastboot `b/yes/no` 守卫、9/9 sparse 分片写入（228.707 秒）、`misc` 擦除、重启及 `1|_b|stopped|orange` 均 PASS；实际 Sidebar APK/services.jar hashes 精确匹配。PackageManager signing v3/shared UID 1000、system_server 绑定、四个 Provider/窗口和正常启动锁屏均通过。Sidebar PID 3249 在即时与启动约五分钟后的只读健康窗口保持稳定，目标 FATAL、ANR 和 ABI 错误均为 0，结果为 `PASS_POST_FLASH_HEALTH_SIDEBAR_TOP_MUSIC_3_2`。未清除 `/data`；真实歌词滚动、进度拖动、控制模式与三个小工具仍需解锁并播放音乐后人工验收。
+本地大型镜像规则: `hard-rom/build/` 在一次构建/独立验证结束后的静态状态中，`super-*.sparse.img` 与 raw 分区 `*.img` 合计最多保留 3 个大型 ROM 实体，角色固定为当前物理镜像、一个回滚镜像、至多一个待刷/对照实体；raw 仅允许在构建与验证期间临时存在，候选 sparse 被接受后必须退休。用户明确要求制作新 ROM 且满 3 槽时，按 `tools/r2-retire-oldest-rom-body.sh` 自动永久删除唯一最旧、非当前物理且清单哈希一致的本地 sparse，只保留其脚本、manifest、哈希和文本证据；存在 raw、时间歧义、哈希不符或无合格非当前镜像时必须停下。当前物理镜像、冷归档及 `stock-ota/` 源 OTA ZIP 永不自动删除，源 ZIP 也不占构建镜像槽。
+当前物理刷入状态: `v0.musicplayer-darkmode.3` 已在精确确认后刷入 B 槽。Connected preflight、fastboot `b/yes/no` 守卫、9/9 sparse 分片写入（231.043 秒）、`misc` 擦除、重启及 `1|_b|stopped|orange` 均 PASS。MusicPlayer 从 `/system/priv-app/MusicPlayer/MusicPlayer.apk` 解析，实际 APK SHA-256 为 `6e83c3ad5cbf17e0a42699e0adae9eac886f4013d7934ed397a49d25b49e5299`，版本 `80001/8.1.0` 且无 `/data/app` shadow；root、SELinux Enforcing、启动 Keyguard 与 10 秒 PID 稳定窗通过，目标 crash/ANR、crash buffer、包解析错误均为 0。尚未自动解锁、启动或触摸 App，真实暗色界面仍是人工验收门。
 顶部音乐实机边界: `.1` 已证明播放器、歌词时间轴、前后曲/播放控制、最近项目和 PIN 路径可工作，同时暴露长歌词越界/遮挡控制区，以及 FooDisplay 最终 `text:null` 的词典失败。`.2` 的解锁后实机复测已确认顶部模糊背景/黑色打孔遮罩、单行主歌词几何、元数据和 transport 布局，播放/暂停/前后曲及 recent-items 工具通过；长歌词夹具不再碰撞控制区。FooDisplay 已从真实 Settings ViewRoot 取得非空 `Hello`，证明 `.1` 的反射取词失败已修复，但释义结果卡片仍未出现，且缩放任务坐标尚需映射，因此词典端到端仍为 partial。最终只读健康结果继续为 `PASS_POST_FLASH_HEALTH_SIDEBAR_TOP_MUSIC_2`。
-顶部音乐当前版本: 真机运行 `v0.sidebar-top-music.3.2`。它保留 `.3.1` 已实机证明的 enum-free OEM Kotlin 兼容层与全部视觉布局，增加流式 FLAC `LYRICS` 标签解析、MediaStore 路径/相邻 LRC 查找、同曲 MediaSession+Binder 纯函数合并，并把 Smartisan seek 优先路由到 Binder transaction 12。Sidebar 26/26、Preview 8/8 JVM 测试、release/Lint、APK carrier、AVB/FEC/ext4/九分区、raw 退休和 frozen flash-ready 门通过；`.3.1 -> .3.2` 只有 `classes2.dex` 变化，新增 Kotlin runtime symbol 为 0，callable-reference/EnumEntries 均为 0。APK/system_b/sparse SHA-256 分别为 `3855e4171b209b3076aef7072e65547e774d45b6d4e4122dcf5d8366211c6ed8`、`b1209d42ee63a1b9bcfed296621543f1b90a7a04e2e333f992c6dbf12c09b3ae`、`4a17544c2857531a982a20458cc87925975c775e075bddc3a6e866aa366baa5a`。精确确认后的 B 槽刷入、正常锁屏启动、真机 APK/services 哈希、UID 1000、system_server 绑定、四窗口及约五分钟延迟健康门均 PASS；启动后无活动 MediaSession，因此真实歌词滚动与拖动仍是人工门。本地严格保留 v0.4 冷回滚、`.3.1` 直接回滚和当前 `.3.2` 三个 sparse，raw 为 0。
-正常锁屏状态: 启动锁屏已恢复；`.3.2` 刷后只读状态继续为 `persist.smartisax.skip_keyguard=0`、`isKeyguardShowing=true` 且 `mCurrentFocus=Keyguard`，未注入底部上滑或解锁输入，也未改 PIN、指纹、人脸或其他凭据。当前 `/data` 的 `global stay_on_while_plugged_in=3` 出现漂移，因此连接 USB/充电时自动熄屏仍可能被阻止；本次刷机授权未包含修改该设置，不能把启动 Keyguard PASS 外推为充电状态自动熄屏 PASS。
+顶部音乐当前版本: 当前物理 MusicPlayer `.3`、直接回滚 `.2` 和本地 `.1` 都继续携带已验证的 `v0.sidebar-top-music.3.4` Sidebar payload；其独立 sparse 已退休，但 APK/system_b/历史 sparse 哈希、脚本、manifest 与证据仍保留。顶部音乐的外观、拖动和工具交互人工边界不因 MusicPlayer 刷写而扩大。
+音乐 App 暗色修复状态: `.0` 因混合资源闭包启动崩溃；`.1` 以完整资源树修复启动；`.2` 实机逐页审计确认 app-owned 主体暗化但 OEM 队列/信息头/TitleBar/Switch/Tips 仍 scoped FAIL。当前物理 `.3` 在 `.2` 上补齐队列共享 night 色并增加仅由 night 布局挂载的 8-class OEM 控件运行时适配；离线、刷写、PackageManager 和短健康门已通过，但真实界面尚未人工打开验收。当前本地为 `.1` 次级回滚、`.2` 直接回滚与 `.3` 当前物理三个 sparse，raw 为 0；已拒绝 `.0` 本体已由守卫清理。
+音乐 App 当前候选: `v0.musicplayer-darkmode.3` 的 APK/runtime dex/system_b/sparse SHA-256 分别为 `6e83c3ad5cbf17e0a42699e0adae9eac886f4013d7934ed397a49d25b49e5299`、`fc279db929c2f3848e642684b20cb0463bbb03e0cf2b03073b1b1ab75210321c`、`9271322a4405847933303e0ec4bbfdc7cc1ff9a3b00bd65af4df6a76d8fb24f7` 与 `f14972aca860d82333d24dce170fd3344365c2323df5741a3452eb5018e4424d`；final free blocks 13319。离线全门、connected preflight、精确确认刷写、启动、系统包哈希和短健康门均 PASS；接下来只做用户打开后的真实暗色视觉复测。
+正常锁屏状态: MusicPlayer `.3` 启动只读状态为 `isKeyguardShowing=true` 且 `mCurrentFocus=Keyguard`，Launcher 保持后置 focused app。未注入底部上滑或解锁输入，也未改 PIN、指纹、人脸、`stay_on_while_plugged_in` 或其他 `/data` 设置；启动 Keyguard PASS 不能外推为充电状态自动熄屏 PASS。
 当前已验收回滚基线: `v0.kg2-torch-observer-null-guard`，sparse hash `160ce0055b33517db545e0c653d456b313f92c4449d0d22d9df56ccb50806362`。其 boot/root/SELinux/Smartisax HOME、Keyguard 30/11 与 `android.uid.system/1000`、原证书、behavior/held-stock APK hashes、PM/崩溃日志、Dock 与熄屏 OEM 闪光灯、3/3 睡眠唤醒均已验收。当前无凭据、无指纹登记、未启用人脸，因此不声称 PIN/指纹/人脸实际解锁；常用闪光灯路径也未直接触发 `torch_state` observer。
-Sidebar Kotlin 重写状态: `.1` 到 `.5` 的纯函数/Kotlin 研究、构建脚本、manifest、哈希和证据仍保留，但 `.5` 因视觉及三个工具回归已退出当前物理运行线；其 8.1 GiB sparse 已按用户明确要求删除。`v0.sidebar-oem-restore` 仍是顶部音乐的 OEM carrier/可重建基线，但其 8,721,090,768-byte sparse 已按用户明确确认永久删除以构建 `.2`；已拒绝的 `v0.sidebar-top-music.3` 本地 sparse 也按精确确认永久删除以构建 `.3.1`，`.2` sparse 则按精确确认永久删除以构建 `.3.2`。当前物理镜像是已通过启动与约五分钟延迟健康门的 `.3.2`；本地保留 v0.4、直接回滚 `.3.1` 和当前 `.3.2` 三个 sparse，raw 为 0；已删除版本的脚本、manifest、哈希和报告仍保留。详见 `docs/research/sidebar-kotlin-rewrite-feasibility.md`。
+Sidebar Kotlin 重写状态: `.1` 到 `.5` 的研究、脚本、manifest、哈希和证据仍保留，但 `.5` 已退出当前运行线。当前物理 MusicPlayer `.3`、直接回滚 `.2` 和本地 `.1` 均携带已验证的 `v0.sidebar-top-music.3.4` payload；当前镜像槽为 `.1/.2/.3` 三个 sparse、零 raw。详见 `docs/research/sidebar-kotlin-rewrite-feasibility.md`。
 媒体隔离状态: `IMG_1107.MOV` 的备份/源路径/临时路径与固定身份仍精确；较早的 `PASS_READ_ONLY_MEDIA_QUARANTINE_IMG1107` 仍是隔离当时的历史结果，但恢复 stock QCOM extractor 后的挂载扫描证明，仅隔离该 MOV 不足以避免 HEIC 触发的 QCOM 崩溃。
 上一条 Stage 1 状态: v0.agent0.16.1-portal-stop-status，已在精确确认后刷入 B 槽并通过完整 Stage 1 真机验收。Smartisax 为 v0.7.18/versionCode 69；device APK hash `328ba67a238131bb22fa01521206df589fd86459e976735214b3b3e6ddd488a2`。刷后证明 `sys.boot_completed=1`、slot `_b`、bootanim `stopped`、verified boot `orange`、root 可用、SELinux Enforcing、Launcher/Keyguard 正常。Portal 实际启停与 HTTP 200 通过，正常 Disable 在 2.5 秒内显示 `Stopped` 且 `ERROR=-`；Mock Agent 自动状态刷新与完成通过；Settings 返回 Shell 用时 0.626 秒；20 次 Dock 拖动窗口内最大 `slow_issue_draw_command` 为 144.235 ms，`>=250 ms` 和 `>=1 s` 都为 0。flash result `PASS_FLASH_V0AGENT0161_PORTAL_STOP_STATUS`，read-only result `PASS_READ_ONLY_V0AGENT0161_PORTAL_STOP_STATUS`。
 上一条 Dock 快捷开关状态: v0.agent0.14-dock-quick-toggles-scroll，已在精确确认后刷入 B 槽，正常启动并通过只读验证。它把 Smartisax 升到 v0.7.15/versionCode 66，在 v0.agent0.13 的 Dock 快捷开关基础上修复半高 Dock 的可达性：增加半高 snap、压缩 quick-toggle tile、加入 Android pan-y/momentum scroll CSS 和 Dock handle touch fallback。刷后验证：`sys.boot_completed=1`、slot `_b`、bootanim `stopped`、verified boot `orange`、root 可用、SELinux Enforcing、Smartisax 从 `/system/priv-app/SmartisaxShell/SmartisaxShell.apk` 生效、device APK hash `077fb0319ef45696ad30e9a12c63d4cb13ed7c5571b698ad9f7976fa2efabca4`、current focus `com.smartisax.browser/.ShellActivity`、`isKeyguardShowing=false`。flash result `PASS_FLASH_V0AGENT014_DOCK_QUICK_TOGGLES_SCROLL`，read-only result `PASS_READ_ONLY_V0AGENT014_DOCK_QUICK_TOGGLES_SCROLL`。
@@ -26,7 +39,7 @@ Sidebar Kotlin 重写状态: `.1` 到 `.5` 的纯函数/Kotlin 研究、构建�
 Portal smoke: pairing code `REDACTED_PAIRING_CODE` 已跑完 6e strict 1080/60 + 1080/90 diagnostic FAIL，但证明 1080/60 packetLossDelta 从 6b 的 560 降到 0。6f pairing code `REDACTED_PAIRING_CODE` Safari fallback strict smoke 已 PASS，两档 H264 1080x2340 可视/反控/T2P gate 都通过；6f Chrome-side/in-app browser pairing code `REDACTED_PAIRING_CODE` 则证明剩余瓶颈已收敛到 1080/60 RVFC/media callback tail：1080/60 H264 1080x2340 59.76fps、packetLossDelta 0、RVFC 51.2fps、T2P p95 124.42ms，但 RVFC >34ms gaps 123 超过 <=60 门限；1080/90 PASS，59.93fps、packetLossDelta 0、RVFC 53.79fps、T2P p95 129.26ms、RVFC gaps 63。当前 6g 已刷入并只读验证；pairing codes `REDACTED_PAIRING_CODE` 和 `REDACTED_PAIRING_CODE` 的 6g localhost receiver strict smoke 尝试都已消费 code，但只形成 `CONTROL_FAIL` 证据，不是 6g 性能失败。随后复用已配对的 `http://device.invalid:37601/` 内置浏览器 Portal tab 做 direct diagnostic：两档均 H264 1080x2340、packetLossDelta 0、反控 ack 完整，1080/60 decoded 55.66fps/RVFC gaps 61，1080/90 decoded 57.36fps/RVFC gaps 83；像素 T2P 因自动化节流暂未测。Safari fresh-code `REDACTED_PAIRING_CODE` strict smoke 证明 6g 的 1080/60 已达门：H264 1080x2340、57.94fps、packetLossDelta 0、RVFC 56.18fps、RVFC gaps 6、T2P p95 149.2ms、move-stream PASS；1080/90 的 packetLoss/T2P/input 也通过，但页面在约 33s 后进入 hidden/blur，导致 RVFC 38.93fps、gaps 163，归类为 Safari visibility contaminated diagnostic FAIL。下一步优先把 direct-in-Portal 路径固化成 strict harness，并给 Safari/in-app-browser receiver 加 foreground/visibility guard 后重跑 1080/90；目标仍是把 1080/60 `frameGapsOver34ms` 稳定保持 <=60，同时保住 packetLossDelta 0、DataChannel ack 和 T2P p95。H264 仍是交互式默认，AV1 保留实验入口，H265/VP9 暂不默认优先。当前本机保留 v0.4 回滚 sparse、v0.portal6g sparse、v0.agent0.8/v0.agent0.9 sparse、v0.agent0.10 candidate sparse，以及 v0.agent0.9/v0.agent0.10 raw system_b。
 Agent MVP: v0.agent0-vision-loop 已完成离线 build/offline verify、exact live preflight、B 槽刷入、read-only live verify、Shell/Portal/Agent 状态与 `/api/screen.png` smoke。MiMo vision provider 已用手动启动的安全 finish 任务跑通。首个 Settings tap 任务暴露坐标 grounding/finish gate 问题；`v0.agent0.1` 到 `v0.agent0.5` 依次补上 post-action/finish guard、One Step 语义动作、绑定等待、Settings-open One Step 路由和屏幕变化 reobserve；`v0.agent0.6` 增加真实 Accessibility tree 与 `click_node`；`v0.agent0.7` 证明 `getWindows()` 能看到 One Step overlay roots；`v0.agent0.8-onestep-a11y-nodes` 给 Sidebar 顶部动态 AppItem 绑定 Agent-friendly Accessibility 描述和 `ACTION_CLICK -> AppItem.openUI` listener；`v0.agent0.9-worker-a11y-targets` 修复 dead-worker status reconciliation，并证明 Settings 顶部应用节点可被 Agent 看到和点击。上一条 Agent live `v0.agent0.10-finish-target-verify` 已证明目标感知 finish 验证可接受 Settings-open 目标：accepted rerun 为 `one_step(enter)` -> stale tap reobserve -> `click_node(...)` -> `finish 100%`，最终 `complete`，`A11y Targets` 为 `13 One Step apps / 1 Settings`。
 上一条 Portal 基线: v0.portal5h-webrtc-bitrate-quality 仍是上一条完整通过 Portal smoke 的低负载线。它证明了 WebRTC-only UI、默认自动启动、H.264 ICE/DTLS/SRTP 播放、DataChannel ping/tap/swipe，以及显式 bitrate 参数生效；logcat 显示编码器使用了 600kbps minBitrateBps。
-本地回滚: v0.4 hard debloat sparse image
+本地直接回滚: `v0.sidebar-top-music.3.4` sparse image；`.3.3` 与 v0.4 本体已删除，v0.2 冷归档见 `docs/rom-archive.md`
 当前 WebView 基线: v0.35.2 M150 system provider cleanup
 已接受的 TextBoom/OCR 基线: v0.43e LocalPpOcrApi runtime adapter，删除 legacy CsOcr/Intsig 代码，保留 manifest ocr_key，使用 TextBoomArm32 codePath，修复 arm64 runtime，并已实机验证 BOOM_TEXT 和 BOOM_IMAGE。
 下一步 TextBoom/OCR: 从 v0.43e 继续做 CamScanner 资源字符串清理，以及更广的 PP-OCR 质量/内存回归；真正强制 arm32 仍是单独的 PackageManager policy 调查。
@@ -63,10 +76,11 @@ HandShaker 替代状态: v0.mirror0 证明当前 ADB 传输上的 USB 和无线 
 
 ## Agent 指南
 
-Agent 应先阅读 `AGENTS.md`，再加载
-`.agents/skills/smartisan-r2-hardrom/SKILL.md`。用 `docs/README.md` 查找支持性
-笔记。规范证据链仍然是 `docs/hard-rom-ota-trust.md`；当可以直接检查实机或
-生成镜像时，不要只依赖记忆。
+Agent 应先阅读 `AGENTS.md`，在 ROM、系统应用或实机任务需要时加载
+`.agents/skills/smartisan-r2-hardrom/SKILL.md` 及匹配的 reference。用
+`docs/README.md` 查找支持性笔记；历史基线按版本检索，不必全量加载。
+规范证据链仍然是 `docs/hard-rom-ota-trust.md`；经授权的实机或镜像操作应复核
+当前状态，纯离线文档任务无需接触设备。
 
 ## 许可证
 

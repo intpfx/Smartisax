@@ -4,6 +4,16 @@ This file was split out of `docs/README.md`; it lists important artifact directo
 Paths are repo-root-relative unless explicitly described otherwise.
 
 
+## Standalone SmartisaxMusic
+
+- `apps/SmartisaxMusic/`: source, tests, local asset provenance and build instructions.
+- `tools/preview-music.mjs`: loopback-only source preview with test-only bridge.
+- `hard-rom/inspect/smartisax-music-gift-20260910/r2-live-20260910-205650/`:
+  ignored local APKs, real-device reports, screenshots and failed GPU experiments.
+- Final APK: `SmartisaxMusic-gift-r2-verified-debug.apk`, SHA-256
+  `f16b1dda34d1d50a1631b1ff0d71af3a6a7c50c72b36494d050ee79392ef0b37`.
+  Native a/b journeys pass; continuous R2 fluid rendering does not.
+
 ## Artifact Directories And Tools
 
 ```text
@@ -1977,3 +1987,77 @@ dist/, updates/, fake-ota-server/
   Legacy systemless update artifacts and runtime. They remain in place because
   old tools still reference these paths.
 ```
+
+tools/r2-build-musicplayer-darkmode-2-apk.sh
+  APK-only wrapper for the targeted MusicPlayer `.2` night profile. It keeps
+  the `.1` baseline profile reproducible, promotes the full rebuilt resource
+  tree, and does not create a ROM image or access the device.
+
+tools/r2-verify-musicplayer-darkmode-2-apk.sh
+  Independent `.2` APK verifier. It checks exact rebuilt resource-tree closure,
+  stock Manifest/dex/non-resource/public-ID/package/version/v2-carrier
+  invariants, rejects `.0` and `.1` as older resource trees, and validates the
+  five targeted layouts, `AudioPlayerText`, and repeat/shuffle/overflow night
+  vectors after re-decode.
+
+tools/r2-build-musicplayer-darkmode-3-apk.sh
+  APK-only `.3` builder. It reuses the full resource-tree promotion path, adds
+  the queue's real shared night color, compiles the bounded Java runtime, and
+  appends only an isolated `classes2.dex` while preserving the stock primary
+  dex, binary Manifest, package/version, public IDs, carrier, and OEM v2 block.
+
+tools/r2-verify-musicplayer-darkmode-3-apk.sh
+  Independent `.3` APK verifier for exact 1662-member resource closure, `.2`
+  delta/rejection, stock-carrier invariants, DEX isolation/class overlap,
+  night-only runtime hooks, queue selector resolution, side-effect exclusions,
+  package/version, and byte-identical OEM v2 signing carrier.
+
+apps/MusicPlayerDarkModeRuntime/
+  Pure-Java role policy and thin Android boundary for the night-only,
+  class/ID-scoped MusicPlayer TitleBar/list/switch/tips repair. The policy is
+  shared with the Preview JVM tests; no settings writer or app/process launcher
+  is included.
+
+tools/r2-retire-oldest-rom-body.sh
+  Guarded offline retention helper used automatically only during an explicitly
+  requested ROM build when all three slots are full. It excludes the declared
+  current physical sparse, refuses raw/ambiguous/missing-manifest states, checks
+  the unique oldest sparse against `super_sparse_sha256`, permanently removes
+  only that body with `--execute`, and writes an immutable text report.
+
+tools/r2-hardrom-build-musicplayer-darkmode-2.sh
+  Offline ROM promotion from current physical `.1`. It pins the source sparse,
+  system_b, public `.1` APK, targeted `.2` APK, and complete rebuilt resource
+  tree; uses the held-inode replacement path; runs the independent AVB/FEC/
+  ext4/nine-extent verifier; and retires its transient raw system image.
+
+tools/r2-verify-musicplayer-darkmode-2.sh
+  Frozen flash-ready verifier for the `.2` sparse. It rehashes `.0`, physical
+  `.1`, candidate `.2`, and the APK; verifies the `.3.4` retirement report,
+  manifests, independent image markers, final 8336-block floor, three-sparse/
+  zero-raw inventory, and exact system_b extent.
+
+tools/r2-live-flash-musicplayer-darkmode-2.sh
+tools/r2-verify-musicplayer-darkmode-2-device.sh
+tools/r2-verify-musicplayer-darkmode-2-health.sh
+  Exact-confirmation flash wrapper and post-flash package/health verifiers.
+  The `.2` exact-confirmed B-slot flash and package/health gates passed.
+
+tools/r2-hardrom-build-musicplayer-darkmode-3.sh
+  Offline `.3` ROM builder pinned to physical `.2`. It verifies the APK,
+  retires the obsolete hidden `.1` APK only after hash/unique-block ownership
+  checks, performs a unique-owner public APK replacement, preserves 13319 free
+  blocks, verifies AVB/FEC/ext4 and nine sparse extents, then retires the raw.
+
+tools/r2-verify-musicplayer-darkmode-3.sh
+  Frozen flash-ready verifier for the exact `.3` sparse, `.2` physical source,
+  `.1` rollback, `.0` guarded retirement, isolated runtime DEX, complete
+  resource tree, manifests, raw retirement, and three-sparse/zero-raw cap.
+
+tools/r2-live-flash-musicplayer-darkmode-3.sh
+tools/r2-verify-musicplayer-darkmode-3-device.sh
+tools/r2-verify-musicplayer-darkmode-3-health.sh
+  Exact-confirmation flash and post-boot read-only gates. The phrase
+  `确认刷入 v0.musicplayer-darkmode.3 B 槽` was consumed once; 9/9 writes,
+  misc erase, B-slot boot, exact PackageManager path/hash, no shadow, root,
+  Enforcing, Keyguard, stable PID, and zero target error counters passed.

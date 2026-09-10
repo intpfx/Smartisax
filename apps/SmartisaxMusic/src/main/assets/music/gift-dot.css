@@ -1,0 +1,124 @@
+/* Source-preserved Gift persistent-dot geometry/material. See NOTICE. */
+/* One screen anchor shared by the composer, music hub and update-only state. */
+:root {
+  --persistent-surface-inset: max(10px, env(safe-area-inset-left), env(safe-area-inset-right));
+  /* The 48px import control must clear the home indicator at the same center. */
+  --persistent-surface-radius: max(
+    clamp(32px, 8vw, 48px),
+    calc(env(safe-area-inset-bottom) + 24px - var(--persistent-surface-inset))
+  );
+  --persistent-dot-size: 44px;
+  --persistent-dot-left:
+    calc(var(--persistent-surface-inset) + var(--persistent-surface-radius) - var(--persistent-dot-size) / 2);
+  --persistent-dot-bottom: var(--persistent-dot-left);
+  --persistent-dot-moonlight: rgb(248 245 238 / .9);
+}
+
+.persistent-dot-control {
+  display: grid;
+  width: var(--persistent-dot-control-size, 44px);
+  height: var(--persistent-dot-control-size, 44px);
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  color: rgb(248 245 238 / .82);
+  background: transparent;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  user-select: none;
+  transition: color 320ms ease, opacity 320ms ease, transform 120ms ease;
+}
+
+.persistent-dot-control:active {
+  transform: scale(.97);
+}
+
+.persistent-dot-visual {
+  position: relative;
+  display: block;
+  width: 6px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: currentColor;
+  isolation: isolate;
+  box-shadow: inset 0 -.5px 1px rgb(49 75 113 / .16);
+  transition:
+    width 420ms cubic-bezier(.22, .8, .24, 1),
+    height 420ms cubic-bezier(.22, .8, .24, 1),
+    background-color 420ms ease,
+    transform 180ms ease-out,
+    opacity 320ms ease,
+    box-shadow 420ms ease;
+}
+
+/* Translate the lightweight moon's blue/pearl palette into a tiny DOM surface.
+   Only the interior moves: the persistent center, silhouette and hit area do not. */
+.persistent-dot-visual::before,
+.persistent-dot-visual::after {
+  position: absolute;
+  content: '';
+  pointer-events: none;
+}
+
+.persistent-dot-visual::before {
+  inset: -35%;
+  background:
+    radial-gradient(ellipse at 29% 25%, #fffefa 0%, #eff7ff 19%, transparent 43%),
+    radial-gradient(ellipse at 74% 65%, #3d639c 0%, #8cb1d5 24%, transparent 47%),
+    radial-gradient(ellipse at 36% 76%, #d9eeef 0%, #b4cbdc 32%, #ecf1f4 65%);
+  opacity: 0;
+  transform: translate(-4%, 3%) rotate(-12deg);
+  transition: opacity 420ms ease;
+  /* Keep the same material timeline between modes instead of resetting its phase.
+     Paused at rest; the one bounded cycle resumes from its previous position. */
+  animation: persistent-dot-pearl-flow 10s ease-in-out both paused;
+}
+
+.persistent-dot-visual::after {
+  inset: 0;
+  border-radius: inherit;
+  background:
+    radial-gradient(ellipse at 32% 22%, rgb(255 255 255 / .78), transparent 45%),
+    radial-gradient(ellipse at 50% 38%, transparent 46%, rgb(33 56 84 / .16) 100%);
+  opacity: 0;
+  transition: opacity 420ms ease;
+}
+
+:is(.music-stage-actions, .journal-stage-actions)[data-search-open='true'] .persistent-dot-visual::before,
+.journal-writing-stack[data-composer-mode='attachments'] .persistent-dot-visual::before {
+  opacity: .94;
+  animation-play-state: running;
+}
+
+:is(.music-stage-actions, .journal-stage-actions)[data-search-open='true'] .persistent-dot-visual::after,
+.journal-writing-stack[data-composer-mode='attachments'] .persistent-dot-visual::after {
+  opacity: .8;
+}
+
+/* Activity is bounded; the decorative surface settles instead of running an idle clock. */
+.music-stage-actions[data-dot-motion='searching'] .persistent-dot-visual::before {
+  animation-play-state: running;
+}
+
+/* Status feedback remains authoritative over the decorative material. */
+.journal-stage-actions[data-publish-armed='true'] .persistent-dot-visual::before,
+.journal-stage-actions[data-publish-armed='true'] .persistent-dot-visual::after,
+.music-stage-actions[data-dot-blocked='true'] .persistent-dot-visual::before,
+.music-stage-actions[data-dot-blocked='true'] .persistent-dot-visual::after,
+.persistent-dot-control[data-update-state] .persistent-dot-visual::before,
+.persistent-dot-control[data-update-state] .persistent-dot-visual::after {
+  opacity: 0;
+  animation-play-state: paused;
+}
+
+@keyframes persistent-dot-pearl-flow {
+  0%,
+  100% {
+    transform: translate(-4%, 3%) rotate(-12deg);
+  }
+  50% {
+    transform: translate(5%, -4%) rotate(24deg);
+  }
+}

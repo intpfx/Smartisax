@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="music_black">#050507</color>
+    <color name="music_surface">#16151C</color>
+    <color name="music_surface_pressed">#262431</color>
+    <color name="music_primary">#F6F1FF</color>
+    <color name="music_secondary">#AAA4B8</color>
+    <color name="music_accent">#B39DDB</color>
+    <color name="music_transparent">#00000000</color>
+</resources>

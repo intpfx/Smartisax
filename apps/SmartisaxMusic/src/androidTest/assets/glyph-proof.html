@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="zh-CN" data-font-url="">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <script>
+    window.glyphPageErrors = [];
+    window.addEventListener('error', event => window.glyphPageErrors.push(String(event.message)));
+    window.addEventListener('unhandledrejection', event => window.glyphPageErrors.push(String(event.reason)));
+    window.glyphFixtureDiagnostics = {phase:'head-script', firstFrames:0, secondFrames:0};
+    </script>
+    <title>SmartisaxMusic 字形绘制盒夹具</title>
+    <style>
+    * {
+      box-sizing: border-box;
+    }
+    html,
+    body {
+      padding: 0;
+      margin: 0;
+      background: #17191e;
+      color: #ddd;
+    }
+    body {
+      padding: 16px;
+      font: 13px/1.5 system-ui, sans-serif;
+    }
+    header,
+    main {
+      max-width: 760px;
+      margin: auto;
+    }
+    h1 {
+      margin: 0;
+      font: 600 16px/1.5 system-ui, sans-serif;
+    }
+    p {
+      margin: 8px 0;
+    }
+    button,
+    select {
+      margin: 0 8px 8px 0;
+      padding: 5px 8px;
+      font: inherit;
+    }
+    section {
+      margin: 20px 0;
+    }
+    section[hidden] {
+      display: none;
+    }
+    h2 {
+      margin: 4px 0;
+      font: 500 13px/1.5 system-ui, sans-serif;
+    }
+    .capture {
+      width: 100%;
+      height: calc(var(--size) * 4 + 64px);
+      padding: 24px;
+      background: #000;
+      overflow: visible;
+      isolation: isolate;
+    }
+    .ink {
+      display: flex;
+      flex-wrap: wrap;
+      align-content: flex-start;
+      align-items: baseline;
+      gap: .08em .02em;
+      overflow: visible;
+      color: #fff;
+      font-family: "Glyph Proof Xiaodou", sans-serif;
+      font-size: var(--size);
+      font-weight: 400;
+      font-style: normal;
+      font-synthesis: none;
+      line-height: 1.08;
+      letter-spacing: -.02em;
+    }
+    .glyph {
+      display: inline-block;
+      flex: 0 0 auto;
+      overflow: visible;
+      padding: 0;
+      margin: 0;
+      opacity: 1;
+      transform: none;
+      animation: none;
+      text-shadow: none;
+      filter: none;
+    }
+    [data-variant="old"] .glyph,
+    [data-variant="patched"] .glyph {
+      color: transparent;
+      background: linear-gradient(118deg, #fff 8%, #fff 54%, #fff 100%);
+      background-clip: text;
+      -webkit-background-clip: text;
+    }
+    [data-variant="patched"] .glyph {
+      padding: .5em;
+      margin: -.5em;
+    }
+    html[data-paint="gift"] [data-variant="old"] .glyph,
+    html[data-paint="gift"] [data-variant="patched"] .glyph {
+      background-image: linear-gradient(118deg, rgb(248 245 238) 8%,
+        color-mix(in srgb, rgb(248 245 238) 58%, rgb(132 148 201)) 54%, rgb(132 148
+        201) 100%);
+    }
+    #status {
+      color: #f3d293;
+      overflow-wrap: anywhere;
+    }
+    </style>
+  </head>
+  <body>
+    <header>
+  <h1>字形绘制盒夹具</h1>
+  <p>「因为害怕回忆之中该死的承诺」 · 当前 Xiaodou 字体 · 35 / 48 px</p>
+  <p>这是字形裁切检查，不是真歌播放或完整播放器视觉验收。默认白色渐变隔离墨迹裁切，三个版本同字形、字号、行高和行距。</p>
+  <select id="size" aria-label="字号"><option value="35">35 px</option><option value="48">48 px</option></select>
+  <select id="variant" aria-label="绘制盒"><option value="solid">纯色基准</option><option value="old">旧绘制盒</option><option value="patched">扩大绘制盒</option></select>
+  <button id="select" type="button">只显示此样本</button><button id="all" type="button">显示全部</button>
+  <button id="manifest" type="button">导出坐标与环境 JSON</button>
+  <p id="status" role="status">等待真实字体加载；此时禁止统计。</p>
+    </header>
+    <main id="samples"></main>
+    <script>
+    (() => {
+      window.glyphFixtureDiagnostics.phase = 'fixture-script';
+      const TEXT = "因为害怕回忆之中该死的承诺";
+      const FONT_PATH =
+        "../../src/main/assets/music/fonts/xiaodou-utopia-handwriting.woff2";
+      const APP_ASSET_FONT =
+        "https://appassets.androidplatform.net/assets/music/fonts/xiaodou-utopia-handwriting.woff2";
+      const SOURCE_SHA256 =
+        "9cfbd87db67538f9b011e015a78048788830f5e1c894cd1ed4211c21c14ade21";
+      const FONT_BYTES = 3202124;
+      const fontURL = document.documentElement.dataset.fontUrl ||
+        (location.origin === "https://appassets.androidplatform.net"
+          ? APP_ASSET_FONT
+          : FONT_PATH);
+      window.glyphFixtureDiagnostics.fontURL = fontURL;
+      const panels = [];
+      const title = {
+        solid: "纯色 / 无背景裁切基准",
+        old: "逐字渐变 / padding 0",
+        patched: "逐字渐变 / padding .5em + margin -.5em",
+      };
+      let loaded = false, loadError = "";
+      for (const size of [35, 48]) {
+        for (const variant of ["solid", "old", "patched"]) {
+          const panel = document.createElement("section");
+          panel.dataset.size = size;
+          panel.dataset.variant = variant;
+          const label = document.createElement("h2");
+          label.textContent = `${size}px · ${title[variant]}`;
+          const capture = document.createElement("div");
+          capture.className = "capture";
+          capture.style.setProperty("--size", `${size}px`);
+          const ink = document.createElement("div");
+          ink.className = "ink";
+          for (const glyph of Array.from(TEXT)) {
+            const span = document.createElement("span");
+            span.className = "glyph";
+            span.textContent = glyph;
+            ink.append(span);
+          }
+          capture.append(ink);
+          panel.append(label, capture);
+          document.getElementById("samples").append(panel);
+          panels.push({ size, variant, panel, capture, ink });
+        }
+      }
+      const rect = (element) => {
+        const r = element.getBoundingClientRect();
+        return { x: r.x, y: r.y, width: r.width, height: r.height };
+      };
+      const frames = () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => {
+            window.glyphFixtureDiagnostics.firstFrames++;
+            requestAnimationFrame(() => {
+              window.glyphFixtureDiagnostics.secondFrames++;
+              resolve();
+            });
+          })
+        );
+      function manifest() {
+        return {
+          fixture: "glyph-paint-box-v1",
+          ready: loaded,
+          error: loadError,
+          text: TEXT,
+          scope:
+            "Font paint-box comparison only; no song/network audio or full-player acceptance.",
+          font: {
+            family: "Xiaodou Utopia Handwriting",
+            source: fontURL.startsWith("data:") ? "embedded data URL" : fontURL,
+            sourceSha256: SOURCE_SHA256,
+            sourceBytes: FONT_BYTES,
+          },
+          environment: {
+            userAgent: navigator.userAgent,
+            platform: navigator.platform,
+            devicePixelRatio,
+            innerWidth,
+            innerHeight,
+            visualViewport: window.visualViewport
+              ? {
+                width: visualViewport.width,
+                height: visualViewport.height,
+                scale: visualViewport.scale,
+                offsetLeft: visualViewport.offsetLeft,
+                offsetTop: visualViewport.offsetTop,
+              }
+              : null,
+          },
+          paint: document.documentElement.dataset.paint || "mask",
+          lineHeight: 1.08,
+          effects:
+            "Animations, shadows, opacity variation and scatter rotations disabled equally to isolate clipping.",
+          samples: panels.filter((p) => !p.panel.hidden).map((p) => ({
+            size: p.size,
+            variant: p.variant,
+            cropCss: rect(p.capture),
+            glyphs: Array.from(p.ink.children).map((g) => ({
+              text: g.textContent,
+              boxCss: rect(g),
+            })),
+            lineBoxCss: rect(p.ink),
+          })),
+        };
+      }
+      async function select(size, variant) {
+        if (
+          ![35, 48].includes(Number(size)) ||
+          !["solid", "old", "patched"].includes(variant)
+        ) throw new Error("Unknown sample");
+        panels.forEach((p) =>
+          p.panel.hidden = p.size !== Number(size) || p.variant !== variant
+        );
+        await ready;
+        await frames();
+        const active = panels.find((p) => !p.panel.hidden);
+        active.panel.scrollIntoView({ block: "start" });
+        await frames();
+        return manifest();
+      }
+      async function showAll() {
+        panels.forEach((p) => p.panel.hidden = false);
+        await ready;
+        await frames();
+        return manifest();
+      }
+      function paint(value) {
+        if (!["mask", "gift"].includes(value)) throw new Error("Unknown paint");
+        document.documentElement.dataset.paint = value;
+      }
+      const ready = (async () => {
+        try {
+          const face = new FontFace(
+            "Glyph Proof Xiaodou",
+            `url("${fontURL}") format("woff2")`,
+            { weight: "400", style: "normal" },
+          );
+          window.glyphFixtureDiagnostics.phase = 'face-load';
+          await face.load();
+          window.glyphFixtureDiagnostics.faceStatus = face.status;
+          window.glyphFixtureDiagnostics.phase = 'face-loaded';
+          document.fonts.add(face);
+          await Promise.all([
+            document.fonts.load('35px "Glyph Proof Xiaodou"', TEXT),
+            document.fonts.load('48px "Glyph Proof Xiaodou"', TEXT),
+          ]);
+          window.glyphFixtureDiagnostics.phase = 'fonts-load-done';
+          await document.fonts.ready;
+          window.glyphFixtureDiagnostics.phase = 'waiting-two-frames';
+          await frames();
+          window.glyphFixtureDiagnostics.phase = 'ready';
+          loaded = true;
+          document.getElementById("status").textContent =
+            "READY · 真实字体已加载。默认 mask 模式可截图统计；Gift 原色仅作颜色/边缘观察。";
+          document.documentElement.dataset.ready = "true";
+          return manifest();
+        } catch (error) {
+          loadError = String(error);
+          window.glyphFixtureDiagnostics.phase = 'font-error';
+          window.glyphFixtureDiagnostics.fontLoadError = String(error);
+          window.glyphFixtureDiagnostics.stack = String(error?.stack || '');
+          document.getElementById("status").textContent =
+            `FONT FAILED · ${loadError}`;
+          document.documentElement.dataset.ready = "false";
+          throw error;
+        }
+      })();
+      // Prevent an unhandled rejection while preserving the rejected public readiness gate.
+      ready.catch(() => {});
+      window.glyphProof = Object.freeze({
+        ready,
+        manifest,
+        select,
+        showAll,
+        paint,
+      });
+      document.getElementById("select").onclick = () =>
+        select(
+          Number(document.getElementById("size").value),
+          document.getElementById("variant").value,
+        );
+      document.getElementById("all").onclick = showAll;
+      document.getElementById("manifest").onclick = () => {
+        const file = new Blob([JSON.stringify(manifest(), null, 2)], {
+          type: "application/json",
+        });
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(file);
+        link.download = "glyph-proof-manifest.json";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      };
+    })();
+    </script>
+  </body>
+</html>

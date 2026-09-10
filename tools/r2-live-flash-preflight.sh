@@ -256,6 +256,12 @@ Variants:
   v0.sidebar-top-music.3 lyrics-first immersive/control visual with bottom-flush draggable progress
   v0.sidebar-top-music.3.1 enum-free OEM Kotlin compatibility repair retaining the .3 visual contract
   v0.sidebar-top-music.3.2 real-device embedded-FLAC lyrics and Smartisan Binder seek bridge repair
+  v0.sidebar-top-music.3.3 per-frame smoothstep lyric-motion repair on the physical .3.2 carrier
+  v0.sidebar-top-music.3.4 thumb-free thicker backdrop-adaptive progress rail on the physical .3.3 carrier
+  v0.musicplayer-darkmode.0 MusicPlayer 8.1.0 night-resource candidate on current physical .3.4
+  v0.musicplayer-darkmode.1 MusicPlayer full rebuilt-resource-tree closure repair on live-proven .3.4
+  v0.musicplayer-darkmode.2 MusicPlayer targeted queue/header/playback/icon night polish on current physical .1
+  v0.musicplayer-darkmode.3 MusicPlayer queue shared color plus narrow night-only OEM runtime adaptation on current physical .2
   v0.media1-qcom-extractor-fallback disable public QCOM extractor plugin names while retaining byte-identical .no rollback payloads
   v0.24-cleaner-apk-only-locale-prune latest eleven APK-only language-prune candidate
   v0.25-settings-noop-on-v0.24  SettingsSmartisan no-op gate rebased on live-verified v0.24
@@ -1823,6 +1829,120 @@ case "$variant" in
     live_verify="tools/r2-verify-sidebar-top-music-3-2-device.sh --read-only"
     gate_note="Real-device bridge repair on the live-proven .3.1 line. The candidate changes only Sidebar classes2.dex relative to .3.1, retains byte-identical visual layouts and the existing FooDisplay services.jar bridge, adds bounded embedded-FLAC/adjacent-LRC resolution, same-track session merge, and Smartisan Binder seek routing, and introduces no new Kotlin runtime symbol. Offline evidence cannot prove post-boot stability, real lyric scrolling, touch scrubbing, MediaSession transport, or One Step tools; those remain separate live/manual gates."
     ;;
+  v0.sidebar-top-music.3.3)
+    image="${ROOT_DIR}/hard-rom/build/super-otatrust-v0.sidebar-top-music.3.3.sparse.img"
+    image_hash="a2b61d651ea6ddc10ae406f2c158f870b8f5973fe3c136c7dee30e0900ab7a7f"
+    verifier="${ROOT_DIR}/tools/r2-verify-sidebar-top-music-3-3.sh"
+    report_dir="${ROOT_DIR}/hard-rom/inspect/v0.sidebar-top-music.3.3"
+    report_pattern="verify-v0.sidebar-top-music.3.3-flash-ready-*.txt"
+    report_required_regex='result=PASS_OFFLINE_FLASH_READY_SIDEBAR_TOP_MUSIC_3_3'
+    report_required_regex_extra='system_b_avb_fec_ext4=ok'
+    report_required_regex_extra2='frozen_retained_partitions=ok'
+    report_required_regex_extra3='candidate_top_music_3_3_sidebar_signature_boundary=expected_invalid_carried_oem_block'
+    report_required_regex_extra4='apk_changed_members=classes2.dex'
+    report_required_regex_extra5='kotlin_callable_reference_count=0'
+    report_required_regex_extra6='kotlin_enum_entries_count=0'
+    report_required_regex_extra7='partition_system_b=8306688:6479480 sha256=476e6bf5bb36c0962a1cbdf972e4938c59ea156c5ae0cd0611af5767a51975ce'
+    report_required_regex_extra8='raw_image_count=0'
+    report_required_regex_extra9='retired_dot31_sparse=absent'
+    live_verify="tools/r2-verify-sidebar-top-music-3-3-device.sh --read-only"
+    gate_note="Per-frame lyric-motion repair on the physical .3.2 line. The candidate changes only Sidebar classes2.dex relative to .3.2, retains byte-identical visual layouts and existing real-lyrics/Binder-seek/FooDisplay bridges, and adds frame-aligned 520 ms smoothstep translation, scaling, and crossfade without new Kotlin runtime symbols. Offline evidence cannot prove post-boot stability, repaired motion quality/frame timing, touch scrubbing, MediaSession transport, or One Step tools; those remain separate live/manual gates."
+    ;;
+  v0.sidebar-top-music.3.4)
+    image="${ROOT_DIR}/hard-rom/build/super-otatrust-v0.sidebar-top-music.3.4.sparse.img"
+    image_hash="8ebde0783efe531a859fca8c7a5c12ae7aa720fb2492b1b7f66e7869e3cfde15"
+    verifier="${ROOT_DIR}/tools/r2-verify-sidebar-top-music-3-4.sh"
+    report_dir="${ROOT_DIR}/hard-rom/inspect/v0.sidebar-top-music.3.4"
+    report_pattern="verify-v0.sidebar-top-music.3.4-flash-ready-*.txt"
+    report_required_regex='result=PASS_OFFLINE_FLASH_READY_SIDEBAR_TOP_MUSIC_3_4'
+    report_required_regex_extra='system_b_avb_fec_ext4=ok'
+    report_required_regex_extra2='frozen_retained_partitions=ok'
+    report_required_regex_extra3='candidate_top_music_3_4_sidebar_signature_boundary=expected_invalid_carried_oem_block'
+    report_required_regex_extra4='apk_changed_members=classes2.dex'
+    report_required_regex_extra5='kotlin_callable_reference_count=0'
+    report_required_regex_extra6='kotlin_enum_entries_count=0'
+    report_required_regex_extra7='partition_system_b=8306688:6479480 sha256=79a4c2ed60596bd89d6fee1b0e59222aa30c27d0e691d81ae431eca720e4ce87'
+    report_required_regex_extra8='raw_image_count=0'
+    report_required_regex_extra9='retired_dot32_sparse=absent'
+    live_verify="tools/r2-verify-sidebar-top-music-3-4-device.sh --read-only"
+    gate_note="Progress-visual repair on the physical .3.3 line. The candidate changes only Sidebar classes2.dex relative to .3.3, retains byte-identical carrier/layout and existing real-lyrics/Binder-seek/lyric-motion/FooDisplay bridges, removes only the visible progress thumb, and installs the thicker backdrop-adaptive rail while retaining the 48dp touch target. Offline evidence cannot prove post-boot stability, physical touch scrubbing, transport, or One Step tools; those remain separate live/manual gates."
+    ;;
+  v0.musicplayer-darkmode.0)
+    image="${ROOT_DIR}/hard-rom/build/super-otatrust-v0.musicplayer-darkmode.0.sparse.img"
+    image_hash="7683ff3acbf612623306bd5fe491864445db84d49374954395e0c2e613b79e25"
+    verifier="${ROOT_DIR}/tools/r2-verify-musicplayer-darkmode-0.sh"
+    report_dir="${ROOT_DIR}/hard-rom/inspect/v0.musicplayer-darkmode.0"
+    report_pattern="verify-v0.musicplayer-darkmode.0-flash-ready-*.txt"
+    report_required_regex='result=PASS_OFFLINE_FLASH_READY_MUSICPLAYER_DARKMODE_0'
+    report_required_regex_extra='system_b_avb_fec_ext4=ok'
+    report_required_regex_extra2='frozen_retained_partitions=ok'
+    report_required_regex_extra3='source_oem_carrier_signature_boundary=valid'
+    report_required_regex_extra4='candidate_musicplayer_darkmode_0_signature_boundary=expected_invalid_carried_oem_block'
+    report_required_regex_extra5='apk_changed_members=resources.arsc'
+    report_required_regex_extra6='apk_added_night_members=94'
+    report_required_regex_extra7='partition_system_b=8306688:6479480 sha256=fd83dca31244c21d5dc657a596c71008ca06afeb4fe168889c77a227a4bf1936'
+    report_required_regex_extra8='raw_image_count=0'
+    report_required_regex_extra9='retired_dot33_sparse=absent'
+    live_verify="tools/r2-verify-musicplayer-darkmode-0-device.sh --read-only"
+    gate_note="MusicPlayer 8.1.0 night-resource promotion on the current physical .3.4 line. Only system_b changes; AndroidManifest.xml and all dex are byte-identical, resources.arsc plus 94 night-qualified members are the APK payload delta, and the stock inode is retained at a hidden non-.apk held path. Offline evidence cannot prove PackageManager acceptance, boot stability, or real dark rendering across library/playback/queue/search/settings/dialog/status-bar/icon/Keyguard surfaces; those remain separate live/manual gates."
+    ;;
+  v0.musicplayer-darkmode.1)
+    image="${ROOT_DIR}/hard-rom/build/super-otatrust-v0.musicplayer-darkmode.1.sparse.img"
+    image_hash="c20a92f93713f404aab72556f1db239c2b9c7cdc8493f15e0a6a2e39c8944679"
+    verifier="${ROOT_DIR}/tools/r2-verify-musicplayer-darkmode-1.sh"
+    report_dir="${ROOT_DIR}/hard-rom/inspect/v0.musicplayer-darkmode.1"
+    report_pattern="verify-v0.musicplayer-darkmode.1-flash-ready-*.txt"
+    report_required_regex='result=PASS_OFFLINE_FLASH_READY_MUSICPLAYER_DARKMODE_1'
+    report_required_regex_extra='system_b_avb_fec_ext4=ok'
+    report_required_regex_extra2='frozen_retained_partitions=ok'
+    report_required_regex_extra3='candidate_musicplayer_darkmode_1_signature_boundary=expected_invalid_carried_oem_block'
+    report_required_regex_extra4='apk_resource_tree_closure=exact'
+    report_required_regex_extra5='apk_promoted_rebuilt_resource_members=1645'
+    report_required_regex_extra6='apk_manifest_and_dex=byte_identical'
+    report_required_regex_extra7='partition_system_b=8306688:6479480 sha256=3c4d07f4e6161c0425306c61b9080ed5c9cdb99ebf3b0816a03dbea316a440ca'
+    report_required_regex_extra8='raw_image_count=0'
+    report_required_regex_extra9='local_sparse_count=3'
+    live_verify="tools/r2-verify-musicplayer-darkmode-1-device.sh --read-only"
+    gate_note="MusicPlayer .0 crash repair built from live-proven .3.4. It keeps Manifest, all dex, package identity, and the OEM signing carrier while promoting resources.arsc together with the exact complete 1645-member rebuilt res tree. The known-bad .0 hybrid is rejected by the 931-missing/931-extra closure regression. Offline evidence still cannot prove PackageManager acceptance, launch stability, or visual dark-mode behavior; those require a separately confirmed flash and manual launch/rendering gate."
+    ;;
+  v0.musicplayer-darkmode.2)
+    image="${ROOT_DIR}/hard-rom/build/super-otatrust-v0.musicplayer-darkmode.2.sparse.img"
+    image_hash="1eadf884cd52a0773df9eabafd3f118ddb2c975d899a0731211ec31f13d5f1ea"
+    verifier="${ROOT_DIR}/tools/r2-verify-musicplayer-darkmode-2.sh"
+    report_dir="${ROOT_DIR}/hard-rom/inspect/v0.musicplayer-darkmode.2"
+    report_pattern="verify-v0.musicplayer-darkmode.2-flash-ready-*.txt"
+    report_required_regex='result=PASS_OFFLINE_FLASH_READY_MUSICPLAYER_DARKMODE_2'
+    report_required_regex_extra='system_b_avb_fec_ext4=ok'
+    report_required_regex_extra2='frozen_retained_partitions=ok'
+    report_required_regex_extra3='candidate_musicplayer_darkmode_2_signature_boundary=expected_invalid_carried_oem_block'
+    report_required_regex_extra4='apk_resource_tree_closure=exact'
+    report_required_regex_extra5='apk_promoted_rebuilt_resource_members=1656'
+    report_required_regex_extra6='apk_manifest_and_dex=byte_identical'
+    report_required_regex_extra7='partition_system_b=8306688:6479480 sha256=95278d2a128b1bb8fe7db4a2058666ac84875e47b31ab608a7e6c5757ec6168d'
+    report_required_regex_extra8='raw_image_count=0'
+    report_required_regex_extra9='retired_oldest_dot34=absent'
+    live_verify="tools/r2-verify-musicplayer-darkmode-2-device.sh --read-only"
+    gate_note="MusicPlayer targeted night polish built from current physical .1. It preserves Manifest, all dex, package identity, the OEM signing carrier, and exact rebuilt-resource closure while changing 102 resource members for queue, album/artist headers, playback text/TitleBar, and repeat/shuffle/overflow contrast. Offline evidence cannot prove PackageManager acceptance, launch stability, or visual correctness; those require a separately confirmed flash and manual rendering gate."
+    ;;
+  v0.musicplayer-darkmode.3)
+    image="${ROOT_DIR}/hard-rom/build/super-otatrust-v0.musicplayer-darkmode.3.sparse.img"
+    image_hash="f14972aca860d82333d24dce170fd3344365c2323df5741a3452eb5018e4424d"
+    verifier="${ROOT_DIR}/tools/r2-verify-musicplayer-darkmode-3.sh"
+    report_dir="${ROOT_DIR}/hard-rom/inspect/v0.musicplayer-darkmode.3"
+    report_pattern="verify-v0.musicplayer-darkmode.3-flash-ready-*.txt"
+    report_required_regex='result=PASS_OFFLINE_FLASH_READY_MUSICPLAYER_DARKMODE_3'
+    report_required_regex_extra='system_b_avb_fec_ext4=ok'
+    report_required_regex_extra2='frozen_retained_partitions=ok'
+    report_required_regex_extra3='candidate_musicplayer_darkmode_3_signature_boundary=expected_invalid_carried_oem_block'
+    report_required_regex_extra4='apk_resource_tree_closure=exact'
+    report_required_regex_extra5='apk_promoted_rebuilt_resource_members=1662'
+    report_required_regex_extra6='apk_manifest_and_primary_dex=byte_identical'
+    report_required_regex_extra7='musicplayer_runtime_namespace_and_classes=ok'
+    report_required_regex_extra8='partition_system_b=8306688:6479480 sha256=9271322a4405847933303e0ec4bbfdc7cc1ff9a3b00bd65af4df6a76d8fb24f7'
+    report_required_regex_extra9='retired_oldest_dot0=absent'
+    live_verify="tools/r2-verify-musicplayer-darkmode-3-device.sh --read-only"
+    gate_note="MusicPlayer .3 is built from current physical .2. It fixes the queue shared-color path and adds one isolated Java classes2.dex for night-only Smartisan TitleBar/List/Switch/Tips runtime adaptation while keeping Manifest and primary dex byte-identical, exact rebuilt-resource closure, and the carried OEM signing block. Offline evidence cannot prove PackageManager acceptance, launch stability, or visual correctness; those require the separately confirmed flash and manual rendering gate."
+    ;;
   v0.media1|v0.media1-qcom-extractor-fallback)
     variant="v0.media1-qcom-extractor-fallback"
     image="${ROOT_DIR}/hard-rom/build/super-otatrust-v0.media1-qcom-extractor-fallback.sparse.img"
@@ -1913,8 +2033,8 @@ case "$variant" in
     ;;
 esac
 
-rollback="${TOOL_ROOT}/hard-rom/build/super-otatrust-v0.4-debloat-exact-current.sparse.img"
-rollback_hash="313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5"
+rollback="${TOOL_ROOT}/hard-rom/build/super-otatrust-v0.musicplayer-darkmode.1.sparse.img"
+rollback_hash="c20a92f93713f404aab72556f1db239c2b9c7cdc8493f15e0a6a2e39c8944679"
 
 echo "# R2 live flash preflight"
 echo "variant=${variant}"

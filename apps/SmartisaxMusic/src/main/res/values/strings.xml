@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Smartisax Music</string>
+    <string name="brand_mark">SMARTISAX MUSIC</string>
+    <string name="music_source">GD 在线音乐 · 网易源</string>
+    <string name="moon_progress">月球播放进度</string>
+    <string name="time_zero">00:00</string>
+    <string name="search_hint">搜索歌曲、歌手</string>
+    <string name="search_action">搜索</string>
+    <string name="searching">正在搜索…</string>
+    <string name="search_empty">没有找到可播放的歌曲</string>
+    <string name="search_error">搜索失败，请稍后重试</string>
+    <string name="selecting_track">正在连接 GD 在线音源…</string>
+    <string name="play">播放</string>
+    <string name="pause">暂停</string>
+    <string name="ready_prompt">搜索并选择一首歌</string>
+    <string name="unknown_artist">未知歌手</string>
+    <string name="online_only_note">当前版本仅在线播放，不扫描本地音乐</string>
+    <string name="search_result_count">找到 %1$d 首，选择一首播放</string>
+    <string name="play_track">播放 %1$s</string>
+    <string name="playback_online">GD 在线播放</string>
+    <string name="playback_service_failed">播放服务连接失败</string>
+    <string name="playback_service_not_ready">播放服务尚未就绪</string>
+    <string name="playback_failed">播放失败，请重新选择或稍后重试</string>
+</resources>

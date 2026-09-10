@@ -69,8 +69,16 @@ VENDOR_B_SIZE=868663296
 ODM_B_SIZE=1056768
 SYSTEM_B_SALT="fd64da91753a58a5c95717d8e67e8147f314f9635769d2b6983c01adb98797a6"
 SYSTEM_SELABEL="u:object_r:system_file:s0"
-PACKAGE_DIR="/system/priv-app/Sidebar"
-APK_PATH="${PACKAGE_DIR}/Sidebar.apk"
+TARGET_LABEL="${TARGET_LABEL:-Sidebar}"
+APK_MANIFEST_PREFIX="${APK_MANIFEST_PREFIX:-sidebar}"
+PACKAGE_DIR="${PACKAGE_DIR:-/system/priv-app/Sidebar}"
+APK_PATH="${APK_PATH:-${PACKAGE_DIR}/Sidebar.apk}"
+HELD_STOCK_TAG="${HELD_STOCK_TAG:-}"
+APK_BASENAME="$(basename "$APK_PATH")"
+HELD_STOCK_PATH="${HELD_STOCK_PATH:-${PACKAGE_DIR}/.${APK_BASENAME}.smartisax-${HELD_STOCK_TAG}-stock-held}"
+TEMP_APK_PATH="${TEMP_APK_PATH:-${PACKAGE_DIR}/.${APK_BASENAME}.smartisax-${HELD_STOCK_TAG}-tmp}"
+RETIRE_EXISTING_HELD_PATH="${RETIRE_EXISTING_HELD_PATH:-}"
+RETIRE_EXISTING_HELD_SHA256="${RETIRE_EXISTING_HELD_SHA256:-}"
 SERVICES_JAR_PATH="/system/framework/services.jar"
 SERVICES_JAR_DIR="/system/framework"
 E2FSPROGS_FAKE_TIME="${E2FSPROGS_FAKE_TIME:-1785600000}"
@@ -164,8 +172,38 @@ normalize_ext4_times() {
 replace_sidebar_apk() {
   local command_file="${WORK_DIR}/replace-sidebar.debugfs"
   debugfs_path_exists "$SYSTEM_B_IMG" "$APK_PATH" || die "source Sidebar APK missing"
-  "$DEBUGFS" -w -R "unlink ${APK_PATH}" "$SYSTEM_B_IMG" >/dev/null
+  if [ -n "$HELD_STOCK_TAG" ]; then
+    debugfs_path_exists "$SYSTEM_B_IMG" "$HELD_STOCK_PATH" \
+      && die "held-stock path already exists: ${HELD_STOCK_PATH}"
+    debugfs_path_exists "$SYSTEM_B_IMG" "$TEMP_APK_PATH" \
+      && die "temporary APK path already exists: ${TEMP_APK_PATH}"
+    {
+      echo "ln ${APK_PATH} ${HELD_STOCK_PATH}"
+      echo "write ${APK} ${TEMP_APK_PATH}"
+      echo "set_inode_field ${TEMP_APK_PATH} mode 0100644"
+      echo "set_inode_field ${TEMP_APK_PATH} uid 0"
+      echo "set_inode_field ${TEMP_APK_PATH} gid 0"
+      echo "ea_set ${TEMP_APK_PATH} security.selinux ${SYSTEM_SELABEL}"
+      echo "unlink ${APK_PATH}"
+      echo "ln ${TEMP_APK_PATH} ${APK_PATH}"
+      echo "unlink ${TEMP_APK_PATH}"
+      for field in ctime atime mtime crtime; do
+        echo "set_inode_field ${APK_PATH} ${field} ${FIXED_TIME_HEX}"
+        echo "set_inode_field ${PACKAGE_DIR} ${field} ${FIXED_TIME_HEX}"
+      done
+    } > "$command_file"
+    "$DEBUGFS" -w -f "$command_file" "$SYSTEM_B_IMG" >/dev/null
+    debugfs_path_exists "$SYSTEM_B_IMG" "$APK_PATH" \
+      || die "replacement APK is missing: ${APK_PATH}"
+    debugfs_path_exists "$SYSTEM_B_IMG" "$HELD_STOCK_PATH" \
+      || die "held-stock APK is missing: ${HELD_STOCK_PATH}"
+    return
+  fi
+  assert_unique_blocks_for_delete "$SYSTEM_B_IMG" "$APK_PATH" "target-apk-replacement"
+  "$DEBUGFS" -w -R "rm ${APK_PATH}" "$SYSTEM_B_IMG" >/dev/null
   fsck_rw "$SYSTEM_B_IMG" "${WORK_DIR}/candidate-system-after-unlink-e2fsck-fy.txt"
+  debugfs_path_exists "$SYSTEM_B_IMG" "$APK_PATH" \
+    && die "public APK path remains after guarded removal: ${APK_PATH}"
   reclaimed_free_blocks="$(debugfs_stat_value "$SYSTEM_B_IMG" 'Free blocks')"
   echo "reclaimed_free_blocks=${reclaimed_free_blocks}"
   [ "$reclaimed_free_blocks" -gt 1400 ] \
@@ -430,6 +468,15 @@ if [ -n "$SERVICES_JAR_CANDIDATE" ]; then
 elif [ -n "$SERVICES_JAR_BUILDER$SERVICES_JAR_CANDIDATE_SHA256$SOURCE_SERVICES_JAR_SHA256" ]; then
   die "incomplete optional services.jar replacement configuration"
 fi
+if [ -n "$RETIRE_EXISTING_HELD_PATH$RETIRE_EXISTING_HELD_SHA256" ]; then
+  [ -n "$RETIRE_EXISTING_HELD_PATH" ] \
+    || die "RETIRE_EXISTING_HELD_PATH is required with RETIRE_EXISTING_HELD_SHA256"
+  [ -n "$RETIRE_EXISTING_HELD_SHA256" ] \
+    || die "RETIRE_EXISTING_HELD_SHA256 is required with RETIRE_EXISTING_HELD_PATH"
+  case "$RETIRE_EXISTING_HELD_PATH" in
+    *.apk) die "existing held path remains package-scan-visible: ${RETIRE_EXISTING_HELD_PATH}" ;;
+  esac
+fi
 
 retained_image_count="$(find "$OUT_DIR" -maxdepth 1 -type f -name '*.img' -print | wc -l | tr -d '[:space:]')"
 if [ "$retained_image_count" -ge 3 ]; then
@@ -461,7 +508,7 @@ trap cleanup_temporary_inputs EXIT
   echo "system_b_growth_bytes=${SYSTEM_B_GROWTH_BYTES}"
   echo
 
-  echo "## prepare and verify Sidebar carrier"
+  echo "## prepare and verify ${TARGET_LABEL} carrier"
   ARTIFACT_TAG="$APK_ARTIFACT_TAG" "$APK_BUILDER"
   actual_apk_sha256="$(sha256_one "$APK")"
   if [ -n "$APK_SHA256" ] && [ "$actual_apk_sha256" != "$APK_SHA256" ]; then
@@ -498,9 +545,27 @@ trap cleanup_temporary_inputs EXIT
   python3 "$AVBTOOL" erase_footer --image "$SYSTEM_B_IMG"
   check_size source_system_b_pure_ext4 "$SYSTEM_B_IMG" "$SOURCE_SYSTEM_B_EXT4_SIZE"
   fsck_ro "$SYSTEM_B_IMG" "${WORK_DIR}/source-system-e2fsck-fn.txt"
-  source_dump="${WORK_DIR}/Sidebar-source.apk"
+  source_dump="${WORK_DIR}/target-source.apk"
   debugfs_dump "$SYSTEM_B_IMG" "$APK_PATH" "$source_dump"
   require_hash "$source_dump" "$SOURCE_APK_SHA256"
+  if [ -n "$RETIRE_EXISTING_HELD_PATH" ]; then
+    debugfs_path_exists "$SYSTEM_B_IMG" "$RETIRE_EXISTING_HELD_PATH" \
+      || die "existing held APK is missing: ${RETIRE_EXISTING_HELD_PATH}"
+    retired_held_dump="${WORK_DIR}/retired-existing-held.apk"
+    debugfs_dump "$SYSTEM_B_IMG" "$RETIRE_EXISTING_HELD_PATH" "$retired_held_dump"
+    require_hash "$retired_held_dump" "$RETIRE_EXISTING_HELD_SHA256"
+    retired_held_links="$("$DEBUGFS" -R "stat ${RETIRE_EXISTING_HELD_PATH}" "$SYSTEM_B_IMG" 2>/dev/null | awk '$1 == "Links:" {print $2; exit}')"
+    [ "$retired_held_links" = "1" ] \
+      || die "existing held APK inode is shared; refusing retirement"
+    assert_unique_blocks_for_delete "$SYSTEM_B_IMG" "$RETIRE_EXISTING_HELD_PATH" "retired-existing-held"
+    "$DEBUGFS" -w -R "rm ${RETIRE_EXISTING_HELD_PATH}" "$SYSTEM_B_IMG" >/dev/null
+    fsck_rw "$SYSTEM_B_IMG" "${WORK_DIR}/candidate-system-after-held-retirement-e2fsck-fy.txt"
+    debugfs_path_exists "$SYSTEM_B_IMG" "$RETIRE_EXISTING_HELD_PATH" \
+      && die "retired existing held APK remains: ${RETIRE_EXISTING_HELD_PATH}"
+    echo "retired_existing_held_path=${RETIRE_EXISTING_HELD_PATH}"
+    echo "retired_existing_held_sha256=${RETIRE_EXISTING_HELD_SHA256}"
+    echo "retired_existing_held_unique_inode_and_blocks=ok"
+  fi
   if [ -n "$SERVICES_JAR_CANDIDATE" ]; then
     source_services_dump="${WORK_DIR}/services-source.jar"
     debugfs_dump "$SYSTEM_B_IMG" "$SERVICES_JAR_PATH" "$source_services_dump"
@@ -536,7 +601,7 @@ trap cleanup_temporary_inputs EXIT
   echo "grown_ext4_size=${SYSTEM_B_EXT4_SIZE}"
   echo "grown_free_blocks=${grown_free_blocks}"
 
-  echo "## replace public Sidebar APK and validate ext4"
+  echo "## replace public ${TARGET_LABEL} APK and validate ext4"
   replace_sidebar_apk
   fsck_rw "$SYSTEM_B_IMG" "${WORK_DIR}/candidate-system-e2fsck-fy.txt"
   if [ -n "$SERVICES_JAR_CANDIDATE" ]; then
@@ -546,8 +611,18 @@ trap cleanup_temporary_inputs EXIT
   fi
   normalize_ext4_times
   fsck_ro "$SYSTEM_B_IMG" "${WORK_DIR}/candidate-system-e2fsck-fn.txt"
-  candidate_dump="${WORK_DIR}/Sidebar-candidate.apk"
-  verify_sidebar_file "$candidate_dump" "${WORK_DIR}/Sidebar-candidate.stat.txt"
+  candidate_dump="${WORK_DIR}/target-candidate.apk"
+  verify_sidebar_file "$candidate_dump" "${WORK_DIR}/target-candidate.stat.txt"
+  if [ -n "$HELD_STOCK_TAG" ]; then
+    held_dump="${WORK_DIR}/target-stock-held.apk"
+    debugfs_dump "$SYSTEM_B_IMG" "$HELD_STOCK_PATH" "$held_dump"
+    require_hash "$held_dump" "$SOURCE_APK_SHA256"
+    case "$HELD_STOCK_PATH" in
+      *.apk) die "held-stock path remains package-scan-visible: ${HELD_STOCK_PATH}" ;;
+    esac
+    echo "held_stock_path=${HELD_STOCK_PATH}"
+    echo "held_stock_sha256=${SOURCE_APK_SHA256}"
+  fi
   if [ -n "$SERVICES_JAR_CANDIDATE" ]; then
     services_dump="${WORK_DIR}/services-candidate.jar"
     verify_services_file "$services_dump" "${WORK_DIR}/services-candidate.stat.txt"
@@ -648,8 +723,16 @@ trap cleanup_temporary_inputs EXIT
     echo "source_free_blocks=${source_free_blocks}"
     echo "grown_free_blocks=${grown_free_blocks}"
     echo "final_free_blocks=${final_free_blocks}"
-    echo "sidebar_apk_path=${APK_PATH}"
-    echo "sidebar_apk_sha256=${APK_SHA256}"
+    echo "${APK_MANIFEST_PREFIX}_apk_path=${APK_PATH}"
+    echo "${APK_MANIFEST_PREFIX}_apk_sha256=${APK_SHA256}"
+    if [ -n "$HELD_STOCK_TAG" ]; then
+      echo "held_stock_path=${HELD_STOCK_PATH}"
+      echo "held_stock_sha256=${SOURCE_APK_SHA256}"
+    fi
+    if [ -n "$RETIRE_EXISTING_HELD_PATH" ]; then
+      echo "retired_existing_held_path=${RETIRE_EXISTING_HELD_PATH}"
+      echo "retired_existing_held_sha256=${RETIRE_EXISTING_HELD_SHA256}"
+    fi
     if [ -n "$SERVICES_JAR_CANDIDATE" ]; then
       echo "services_jar_path=${SERVICES_JAR_PATH}"
       echo "source_services_jar_sha256=${SOURCE_SERVICES_JAR_SHA256}"
@@ -680,7 +763,15 @@ trap cleanup_temporary_inputs EXIT
     echo "changed_partitions=system_b"
     echo "retained_partition_verification=sparse_extent_sha256_match"
     echo "raw_super_status=not_materialized_space_bounded"
-    echo "sidebar_apk_sha256=${APK_SHA256}"
+    echo "${APK_MANIFEST_PREFIX}_apk_sha256=${APK_SHA256}"
+    if [ -n "$HELD_STOCK_TAG" ]; then
+      echo "held_stock_path=${HELD_STOCK_PATH}"
+      echo "held_stock_sha256=${SOURCE_APK_SHA256}"
+    fi
+    if [ -n "$RETIRE_EXISTING_HELD_PATH" ]; then
+      echo "retired_existing_held_path=${RETIRE_EXISTING_HELD_PATH}"
+      echo "retired_existing_held_sha256=${RETIRE_EXISTING_HELD_SHA256}"
+    fi
     if [ -n "$SERVICES_JAR_CANDIDATE" ]; then
       echo "services_jar_candidate_sha256=${SERVICES_JAR_CANDIDATE_SHA256}"
       echo "services_jar_changed_entries=classes2.dex"

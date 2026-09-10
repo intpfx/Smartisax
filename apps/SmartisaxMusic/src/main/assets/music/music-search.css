@@ -1,0 +1,355 @@
+/* Gift src/music-experience.css search HUD, full viewport geometry and typography.
+ * Android's native audio/cache ownership is supplied through music-search-orbit.js. */
+.music-search-panel {
+  z-index: 30;
+  --music-search-radius: 40px;
+  --music-search-hit-radius: 96px;
+  --music-result-accent-rgb: var(--music-theme-rgb, 132 148 201);
+}
+.music-search-panel[hidden] {
+  display: none;
+}
+.music-search-queue > li[hidden] {
+  display: none;
+}
+.music-search-layer {
+  position: absolute;
+  z-index: 30;
+  inset: 0;
+  width: auto;
+  max-width: none;
+  height: auto;
+  margin: 0;
+  border: 0;
+  display: block;
+  overflow: visible;
+  padding: 0;
+  pointer-events: none;
+  background: transparent;
+}
+
+.music-search-panel {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  color: rgba(248, 251, 255, .94);
+  background: transparent;
+  pointer-events: auto;
+  touch-action: none;
+  animation: music-search-arrival 240ms cubic-bezier(.23, 1, .32, 1) both;
+}
+
+.music-search-dial {
+  position: absolute;
+  z-index: 1;
+  left: calc(var(--music-search-origin-left) - var(--music-search-hit-radius));
+  bottom: calc(var(--music-search-origin-bottom) -
+    var(--music-search-hit-radius));
+  width: calc(var(--music-search-hit-radius) * 2);
+  height: calc(var(--music-search-hit-radius) * 2);
+  border-radius: 50%;
+  outline: 0;
+  cursor: grab;
+  touch-action: none;
+  pointer-events: auto;
+  transform-origin: 50% 50%;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.music-search-dial[data-dragging="true"],
+.music-search-panel[data-dragging="true"] .music-search-dial {
+  cursor: grabbing;
+}
+
+.music-search-dial:focus-visible {
+  outline: 0;
+}
+
+.music-search-panel label {
+  pointer-events: none;
+}
+
+.music-search-row {
+  position: relative;
+  display: block;
+  background: transparent;
+}
+
+.music-search-row input {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  padding-right: .72em;
+  border: 0;
+  outline: 0;
+  color: inherit;
+  background: transparent;
+  caret-color: currentColor;
+  -webkit-touch-callout: default;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.music-search-row input::-webkit-search-cancel-button,
+.music-search-row input::-webkit-search-decoration {
+  display: none;
+  -webkit-appearance: none;
+}
+
+.music-search-row input::-ms-clear {
+  display: none;
+}
+
+.music-search-retro-caret-track {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  overflow: hidden;
+  width: 100%;
+  max-width: 100%;
+  align-items: center;
+  color: transparent;
+  font: inherit;
+  line-height: inherit;
+  white-space: pre;
+  pointer-events: none;
+}
+
+.music-search-retro-caret-track > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  flex: 0 1 auto;
+}
+
+.music-search-row[data-caret-mode="block"] input {
+  caret-color: transparent;
+}
+
+.music-search-retro-caret {
+  display: none;
+  width: .48em;
+  height: .78em;
+  flex: 0 0 .48em;
+  margin-left: .24em;
+  background: rgba(250, 252, 255, .9);
+  box-shadow: 0 0 8px rgb(var(--music-theme-rgb) / .5);
+  animation: music-search-caret-blink 900ms steps(1, end) infinite;
+}
+
+.music-search-row[data-caret-mode="block"]:focus-within .music-search-retro-caret {
+  display: block;
+}
+
+@keyframes music-search-caret-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+.music-search-error {
+  position: absolute;
+  z-index: 3;
+  left: calc(var(--music-search-origin-left) + 22px);
+  bottom: calc(var(--music-search-origin-bottom) - 36px);
+  width: min(270px, calc(100vw - var(--music-search-origin-left) - 42px));
+  margin: 0;
+  color: rgba(255, 214, 226, .68);
+  font-size: 10px;
+  text-align: left;
+  pointer-events: none;
+}
+
+.music-search-queue {
+  position: absolute;
+  z-index: 2;
+  inset: 50% auto auto 50%;
+  width: 0;
+  height: 0;
+  padding: 0;
+  margin: 0;
+  overflow: visible;
+  list-style: none;
+  pointer-events: none;
+}
+
+.music-search-queue > li {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--music-search-item-radius);
+  height: 0;
+  border: 0;
+  background: transparent;
+  pointer-events: none;
+  transform: rotate(var(--music-search-item-angle));
+  transform-origin: 0 50%;
+  transition:
+    width 220ms cubic-bezier(.2, .74, .22, 1),
+    transform 220ms cubic-bezier(.2, .74, .22, 1);
+}
+
+.music-search-queue > li[data-kind="query"] {
+  z-index: 3;
+}
+
+.music-search-panel[data-dragging="true"] .music-search-queue > li {
+  transition: none;
+}
+
+.music-search-queue-control {
+  position: absolute;
+  left: 100%;
+  top: 0;
+  display: block;
+  width: clamp(144px, 44vw, 230px);
+  min-height: 24px;
+  padding: 1px 0;
+  border: 0;
+  color: rgba(246, 250, 255, .82);
+  background: transparent;
+  text-align: left;
+  touch-action: none;
+  pointer-events: auto;
+  filter: blur(var(--music-search-edge-blur));
+  opacity: var(--music-search-item-opacity);
+  transform:
+    translateY(-50%)
+    rotate(calc(var(--music-search-item-angle) * -1 +
+    var(--music-search-label-tilt)));
+  transform-origin: 0 50%;
+  transition:
+    color 180ms ease,
+    filter 220ms ease,
+    opacity 180ms ease,
+    text-shadow 180ms ease;
+}
+
+.music-search-queue-control[data-kind="result"] {
+  min-height: 22px;
+  padding: 0;
+}
+
+.music-search-queue > li[data-source="local"] .music-search-queue-control {
+  color: rgb(var(--music-result-accent-rgb) / .9);
+  text-shadow: 0 0 16px rgb(var(--music-result-accent-rgb) / .28);
+}
+
+.music-search-queue > li[data-source="local"] .music-search-queue-control:hover,
+.music-search-queue > li[data-source="local"] .music-search-queue-control:focus-visible,
+.music-search-queue > li[data-source="local"] .music-search-queue-control[aria-current="true"] {
+  color: color-mix(in srgb, rgb(var(--music-result-accent-rgb)) 76%, white);
+  filter: blur(0);
+  text-shadow: 0 0 22px rgb(var(--music-result-accent-rgb) / .72);
+}
+
+.music-search-queue-control[data-kind="query"] {
+  color: rgb(var(--music-lyric-moonlight-rgb) / .88);
+  filter: blur(0);
+  text-shadow: 0 0 16px rgb(var(--music-theme-rgb) / .28);
+}
+
+.music-search-queue-control:hover,
+.music-search-queue-control:focus-visible {
+  outline: 0;
+  color: #fff;
+  filter: blur(0);
+  text-shadow: 0 0 18px rgb(var(--music-theme-rgb) / .5);
+}
+
+.music-search-queue-control[aria-current="true"] {
+  z-index: 2;
+  color: #fff;
+  filter: blur(0);
+  text-shadow: 0 0 22px rgb(var(--music-theme-rgb) / .72);
+}
+
+.music-search-dial:focus-visible .music-search-queue-control[aria-current="true"] {
+  text-shadow: 0 0 28px rgb(var(--music-theme-rgb) / .86);
+}
+
+.music-search-queue-control[aria-current="true"] .music-search-queue-meta {
+  color: rgb(var(--music-lyric-moonlight-rgb) / .72);
+}
+
+.music-search-queue-title,
+.music-search-queue-meta {
+  white-space: nowrap;
+}
+
+.music-search-queue-title {
+  font-family: "Momo Album Handwriting", "STXingkai", "Kaiti SC", cursive;
+  font-size: clamp(22px, 3.25vw, 34px);
+  font-weight: 400;
+  line-height: 1.08;
+  letter-spacing: -.02em;
+}
+
+.music-search-queue-meta {
+  color: rgba(220, 231, 245, .46);
+  font-family: "Momo Album Handwriting", "STXingkai", "Kaiti SC", cursive;
+  font-size: clamp(11px, 1.05vw, 15px);
+  line-height: 1.15;
+  letter-spacing: .025em;
+}
+
+.music-search-result-line {
+  display: inline-flex;
+  align-items: baseline;
+  column-gap: .42em;
+  width: max-content;
+  max-width: none;
+  overflow: visible;
+  line-height: 1.05;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+
+.music-search-result-meta {
+  flex: 0 0 auto;
+  margin-left: 0;
+  overflow: visible;
+  font-size: .62em;
+  line-height: inherit;
+  text-overflow: clip;
+  vertical-align: .08em;
+}
+
+@keyframes music-search-arrival {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 720px) {
+  .music-search-panel {
+    --music-search-radius: 34px;
+    --music-search-hit-radius: 112px;
+  }
+  .music-search-queue-control {
+    width: min(38vw, 148px);
+    min-height: 22px;
+  }
+  .music-search-queue-title {
+    font-size: clamp(18px, 5.1vw, 20px);
+  }
+}
+@media (max-height: 620px) and (orientation: landscape) {
+  .music-search-panel {
+    --music-search-radius: clamp(34px, 4vw, 40px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .music-search-panel,
+  .music-search-retro-caret {
+    animation: none !important;
+  }
+  .music-search-queue > li {
+    transition: none !important;
+  }
+}

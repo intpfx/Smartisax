@@ -110,9 +110,11 @@ private data class PreviewFixture(
             positionMs = 127_000L,
             isPlaying = true,
             lyrics = listOf(
-                TimedLyricLine(112_000L, "风穿过旧城的拱门"),
                 TimedLyricLine(124_000L, "我们在时间之外重逢"),
-                TimedLyricLine(138_000L, "让所有未说完的故事继续"),
+                TimedLyricLine(128_000L, "风穿过旧城的拱门"),
+                TimedLyricLine(132_000L, "记忆沿着唱针缓缓发亮"),
+                TimedLyricLine(136_000L, "让所有未说完的故事继续"),
+                TimedLyricLine(140_000L, "今夜仍在同一颗星下"),
             ),
         )
 

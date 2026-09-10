@@ -2,7 +2,6 @@ package com.smartisanos.sidebar.toparea.music
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
@@ -21,6 +20,7 @@ import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
 import com.smartisanos.sidebar.toparea.music.core.IntRect
+import com.smartisanos.sidebar.toparea.music.core.LyricLineMotion
 import com.smartisanos.sidebar.toparea.music.core.MusicEvent
 import com.smartisanos.sidebar.toparea.music.core.MusicInteractionEvent
 import com.smartisanos.sidebar.toparea.music.core.MusicInteractionState
@@ -31,7 +31,9 @@ import com.smartisanos.sidebar.toparea.music.core.MusicUiState
 import com.smartisanos.sidebar.toparea.music.core.TimedLyricLine
 import com.smartisanos.sidebar.toparea.music.core.blurArgb
 import com.smartisanos.sidebar.toparea.music.core.fitSingleLineTextSizePx
+import com.smartisanos.sidebar.toparea.music.core.lyricLineMotion
 import com.smartisanos.sidebar.toparea.music.core.lyricProgressFraction
+import com.smartisanos.sidebar.toparea.music.core.planLyricMotion
 import com.smartisanos.sidebar.toparea.music.core.planMusicLayout
 import com.smartisanos.sidebar.toparea.music.core.progressFraction
 import com.smartisanos.sidebar.toparea.music.core.projectPosition
@@ -39,6 +41,7 @@ import com.smartisanos.sidebar.toparea.music.core.reduceMusicInteraction
 import com.smartisanos.sidebar.toparea.music.core.reduceMusicState
 import com.smartisanos.sidebar.toparea.music.core.seekPositionMs
 import com.smartisanos.sidebar.toparea.music.core.selectLyricLine
+import com.smartisanos.sidebar.toparea.music.core.sidebarProgressVisualStyle
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -53,7 +56,25 @@ class SidebarMusicView @JvmOverloads constructor(
     private val backgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val overlayPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val progressPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val progressVisualStyle = sidebarProgressVisualStyle()
     private val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
+    private val normalTypeface = Typeface.create("sans-serif", Typeface.NORMAL)
+    private val boldTypeface = Typeface.create("sans-serif", Typeface.BOLD)
+    private val titleMotion = LyricLineMotion(index = -1, role = 0f, emphasis = 1f, visibility = 1f)
+    private val playerBounds = RectF()
+    private val progressBounds = RectF()
+    private val progressFillBounds = RectF()
+    private val progressHighlightBounds = RectF()
+    private val glyphBounds = RectF()
+    private var fallbackBackgroundShader: Shader? = null
+    private var warmOverlayShader: Shader? = null
+    private var veilOverlayShader: Shader? = null
+    private var punchGuardShader: Shader? = null
+    private var controlScrimShader: Shader? = null
+    private var progressBackdropShader: Shader? = null
+    private var progressRailShader: Shader? = null
+    private var progressShader: Shader? = null
+    private var glyphFaceShader: Shader? = null
     private val glyphFacePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val glyphShadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.argb(118, 0, 0, 0)
@@ -79,7 +100,7 @@ class SidebarMusicView @JvmOverloads constructor(
         override fun run() {
             if (!shouldRun() || state.snapshot?.isPlaying != true) return
             dispatch(MusicEvent.ClockTick(environment.elapsedRealtimeMs()))
-            mainHandler.postDelayed(this, TICK_INTERVAL_MS)
+            postOnAnimation(this)
         }
     }
 
@@ -89,7 +110,6 @@ class SidebarMusicView @JvmOverloads constructor(
 
     init {
         setWillNotDraw(false)
-        setLayerType(LAYER_TYPE_SOFTWARE, null)
         isClickable = true
         isFocusable = false
         contentDescription = "一步音乐播放器"
@@ -122,7 +142,7 @@ class SidebarMusicView @JvmOverloads constructor(
     }
 
     override fun onDetachedFromWindow() {
-        mainHandler.removeCallbacks(tick)
+        removeCallbacks(tick)
         mainHandler.removeCallbacks(hideControls)
         runtime?.close()
         runtime = null
@@ -154,8 +174,98 @@ class SidebarMusicView @JvmOverloads constructor(
     override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) {
         super.onSizeChanged(width, height, oldWidth, oldHeight)
         if (width > 0 && height > 0) {
-            layout = planMusicLayout(width, height, density)
+            layout = planMusicLayout(width, height, density).also(::updateDrawingResources)
         }
+    }
+
+    private fun updateDrawingResources(currentLayout: MusicLayout) {
+        playerBounds.set(
+            currentLayout.bounds.left.toFloat(),
+            currentLayout.bounds.top.toFloat(),
+            currentLayout.bounds.right.toFloat(),
+            currentLayout.bounds.bottom.toFloat(),
+        )
+        fallbackBackgroundShader = LinearGradient(
+            0f,
+            0f,
+            width.toFloat(),
+            height.toFloat(),
+            intArrayOf(Color.rgb(4, 5, 5), Color.rgb(39, 26, 16), Color.rgb(10, 8, 7)),
+            floatArrayOf(0f, 0.68f, 1f),
+            Shader.TileMode.CLAMP,
+        )
+        warmOverlayShader = RadialGradient(
+            width * 0.79f,
+            height * 0.17f,
+            width * 0.58f,
+            intArrayOf(Color.argb(92, 191, 127, 61), Color.argb(24, 118, 43, 28), Color.TRANSPARENT),
+            floatArrayOf(0f, 0.54f, 1f),
+            Shader.TileMode.CLAMP,
+        )
+        veilOverlayShader = LinearGradient(
+            0f,
+            0f,
+            width.toFloat(),
+            height.toFloat(),
+            intArrayOf(Color.argb(220, 0, 0, 0), Color.argb(66, 0, 0, 0), Color.argb(148, 0, 0, 0)),
+            floatArrayOf(0f, 0.57f, 1f),
+            Shader.TileMode.CLAMP,
+        )
+        val fadeRadius = currentLayout.punchFadeRadius.toFloat()
+        punchGuardShader = RadialGradient(
+            currentLayout.punchCoreCenterX.toFloat(),
+            currentLayout.punchCoreCenterY.toFloat(),
+            fadeRadius,
+            intArrayOf(Color.BLACK, Color.BLACK, Color.argb(224, 0, 0, 0), Color.argb(82, 0, 0, 0), Color.TRANSPARENT),
+            floatArrayOf(0f, currentLayout.punchCoreRadius / fadeRadius, 0.64f, 0.82f, 1f),
+            Shader.TileMode.CLAMP,
+        )
+        controlScrimShader = LinearGradient(
+            0f,
+            0f,
+            0f,
+            currentLayout.bounds.bottom.toFloat(),
+            intArrayOf(Color.argb(22, 0, 0, 0), Color.argb(72, 0, 0, 0), Color.argb(172, 0, 0, 0)),
+            floatArrayOf(0f, 0.5f, 1f),
+            Shader.TileMode.CLAMP,
+        )
+        progressBackdropShader = LinearGradient(
+            0f,
+            currentLayout.progressTrack.top - progressVisualStyle.contrastVeilHeightDp * density,
+            0f,
+            currentLayout.progressTrack.bottom.toFloat(),
+            intArrayOf(Color.TRANSPARENT, Color.argb(112, 0, 0, 0)),
+            null,
+            Shader.TileMode.CLAMP,
+        )
+        progressRailShader = LinearGradient(
+            0f,
+            currentLayout.progressTrack.top.toFloat(),
+            0f,
+            currentLayout.progressTrack.bottom.toFloat(),
+            intArrayOf(Color.argb(86, 255, 255, 255), Color.argb(46, 214, 205, 190)),
+            null,
+            Shader.TileMode.CLAMP,
+        )
+        progressShader = LinearGradient(
+            0f,
+            currentLayout.progressTrack.top.toFloat(),
+            width.toFloat(),
+            currentLayout.progressTrack.bottom.toFloat(),
+            intArrayOf(Color.argb(230, 245, 241, 232), Color.rgb(216, 180, 122)),
+            null,
+            Shader.TileMode.CLAMP,
+        )
+        val glyphCenterY = currentLayout.playPauseControl.centerY()
+        glyphFaceShader = LinearGradient(
+            0f,
+            glyphCenterY - 24f * density,
+            0f,
+            glyphCenterY + 24f * density,
+            intArrayOf(Color.rgb(255, 254, 250), Color.rgb(233, 227, 217), Color.rgb(169, 158, 144)),
+            floatArrayOf(0f, 0.46f, 1f),
+            Shader.TileMode.CLAMP,
+        )
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -288,7 +398,7 @@ class SidebarMusicView @JvmOverloads constructor(
             runtime?.start()
         } else if (!run && runtimeStarted) {
             runtimeStarted = false
-            mainHandler.removeCallbacks(tick)
+            removeCallbacks(tick)
             mainHandler.removeCallbacks(hideControls)
             lrcRepository?.cancel()
             runtime?.stop()
@@ -303,9 +413,9 @@ class SidebarMusicView @JvmOverloads constructor(
         state.attached && state.visible && isShown && windowVisibility == VISIBLE
 
     private fun scheduleTick() {
-        mainHandler.removeCallbacks(tick)
+        removeCallbacks(tick)
         if (shouldRun() && state.snapshot?.isPlaying == true) {
-            mainHandler.postDelayed(tick, TICK_INTERVAL_MS)
+            postOnAnimation(tick)
         }
     }
 
@@ -332,54 +442,25 @@ class SidebarMusicView @JvmOverloads constructor(
         if (width <= 0) 0f else (x / width.toFloat()).coerceIn(0f, 1f)
 
     private fun drawBackground(canvas: Canvas, currentLayout: MusicLayout) {
-        val bounds = RectF(
-            currentLayout.bounds.left.toFloat(),
-            currentLayout.bounds.top.toFloat(),
-            currentLayout.bounds.right.toFloat(),
-            currentLayout.bounds.bottom.toFloat(),
-        )
         val currentArtwork = artwork
         if (currentArtwork != null && !currentArtwork.isRecycled) {
             backgroundPaint.shader = null
             backgroundPaint.alpha = 238
             backgroundPaint.isFilterBitmap = true
-            canvas.drawBitmap(currentArtwork, null, bounds, backgroundPaint)
+            canvas.drawBitmap(currentArtwork, null, playerBounds, backgroundPaint)
             backgroundPaint.alpha = 255
         } else {
-            backgroundPaint.shader = LinearGradient(
-                0f,
-                0f,
-                width.toFloat(),
-                height.toFloat(),
-                intArrayOf(Color.rgb(4, 5, 5), Color.rgb(39, 26, 16), Color.rgb(10, 8, 7)),
-                floatArrayOf(0f, 0.68f, 1f),
-                Shader.TileMode.CLAMP,
-            )
-            canvas.drawRect(bounds, backgroundPaint)
+            backgroundPaint.shader = fallbackBackgroundShader
+            canvas.drawRect(playerBounds, backgroundPaint)
             backgroundPaint.shader = null
         }
 
         overlayPaint.style = Paint.Style.FILL
-        overlayPaint.shader = RadialGradient(
-            width * 0.79f,
-            height * 0.17f,
-            width * 0.58f,
-            intArrayOf(Color.argb(92, 191, 127, 61), Color.argb(24, 118, 43, 28), Color.TRANSPARENT),
-            floatArrayOf(0f, 0.54f, 1f),
-            Shader.TileMode.CLAMP,
-        )
-        canvas.drawRect(bounds, overlayPaint)
+        overlayPaint.shader = warmOverlayShader
+        canvas.drawRect(playerBounds, overlayPaint)
 
-        overlayPaint.shader = LinearGradient(
-            0f,
-            0f,
-            width.toFloat(),
-            height.toFloat(),
-            intArrayOf(Color.argb(220, 0, 0, 0), Color.argb(66, 0, 0, 0), Color.argb(148, 0, 0, 0)),
-            floatArrayOf(0f, 0.57f, 1f),
-            Shader.TileMode.CLAMP,
-        )
-        canvas.drawRect(bounds, overlayPaint)
+        overlayPaint.shader = veilOverlayShader
+        canvas.drawRect(playerBounds, overlayPaint)
         overlayPaint.shader = null
 
         drawPunchHoleGuard(canvas, currentLayout)
@@ -391,43 +472,22 @@ class SidebarMusicView @JvmOverloads constructor(
         val coreRadius = currentLayout.punchCoreRadius.toFloat()
         val fadeRadius = currentLayout.punchFadeRadius.toFloat()
         overlayPaint.style = Paint.Style.FILL
-        overlayPaint.shader = RadialGradient(
-            centerX,
-            centerY,
-            fadeRadius,
-            intArrayOf(Color.BLACK, Color.BLACK, Color.argb(224, 0, 0, 0), Color.argb(82, 0, 0, 0), Color.TRANSPARENT),
-            floatArrayOf(0f, coreRadius / fadeRadius, 0.64f, 0.82f, 1f),
-            Shader.TileMode.CLAMP,
-        )
+        overlayPaint.shader = punchGuardShader
         canvas.drawCircle(centerX, centerY, fadeRadius, overlayPaint)
         overlayPaint.shader = null
 
         overlayPaint.style = Paint.Style.STROKE
         overlayPaint.strokeWidth = max(1f, density * 0.35f)
         overlayPaint.color = Color.argb(12, 255, 246, 230)
-        listOf(0.66f, 0.82f, 0.98f).forEach { scale ->
-            canvas.drawCircle(centerX, centerY, coreRadius * scale, overlayPaint)
-        }
+        canvas.drawCircle(centerX, centerY, coreRadius * 0.66f, overlayPaint)
+        canvas.drawCircle(centerX, centerY, coreRadius * 0.82f, overlayPaint)
+        canvas.drawCircle(centerX, centerY, coreRadius * 0.98f, overlayPaint)
         overlayPaint.style = Paint.Style.FILL
     }
 
     private fun drawControlScrim(canvas: Canvas, currentLayout: MusicLayout) {
-        overlayPaint.shader = LinearGradient(
-            0f,
-            0f,
-            0f,
-            currentLayout.bounds.bottom.toFloat(),
-            intArrayOf(Color.argb(22, 0, 0, 0), Color.argb(72, 0, 0, 0), Color.argb(172, 0, 0, 0)),
-            floatArrayOf(0f, 0.5f, 1f),
-            Shader.TileMode.CLAMP,
-        )
-        canvas.drawRect(
-            currentLayout.bounds.left.toFloat(),
-            currentLayout.bounds.top.toFloat(),
-            currentLayout.bounds.right.toFloat(),
-            currentLayout.bounds.bottom.toFloat(),
-            overlayPaint,
-        )
+        overlayPaint.shader = controlScrimShader
+        canvas.drawRect(playerBounds, overlayPaint)
         overlayPaint.shader = null
     }
 
@@ -436,89 +496,140 @@ class SidebarMusicView @JvmOverloads constructor(
         val now = currentElapsedRealtime()
         val position = displayedPosition(now)
         val index = selectLyricLine(state.lyrics, position)
-        val current = index?.let { state.lyrics.getOrNull(it)?.text }
-            ?: snapshot?.title
-            ?: "尚未播放"
-        val previous = index?.let { state.lyrics.getOrNull(it - 1)?.text }.orEmpty()
-        val next = index?.let { state.lyrics.getOrNull(it + 1)?.text }.orEmpty()
         val highlightFraction = if (index == null) {
             progressFraction(snapshot, now, interaction.scrubFraction)
         } else {
             lyricProgressFraction(state.lyrics, index, position, snapshot?.durationMs ?: 0L)
         }
-
-        textPaint.maskFilter = if (controlsVisible) {
-            BlurMaskFilter(7f * density, BlurMaskFilter.Blur.NORMAL)
-        } else {
-            null
-        }
-        textPaint.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
-        textPaint.textSize = 18f * scaledDensity
-        textPaint.color = Color.argb(if (controlsVisible) 34 else 78, 255, 255, 255)
-        drawEllipsized(
-            canvas,
-            previous,
-            currentLayout.previousLyricX.toFloat(),
-            currentLayout.previousLyricBaseline.toFloat(),
-            currentLayout.previousLyricMaxWidth.toFloat(),
+        val frame = planLyricMotion(
+            lines = state.lyrics,
+            positionMs = position,
+            animateTransitions = snapshot?.isPlaying == true,
         )
+        if (frame == null) {
+            drawMotionLyric(
+                canvas = canvas,
+                text = snapshot?.title ?: "尚未播放",
+                motion = titleMotion,
+                currentLayout = currentLayout,
+                controlsVisible = controlsVisible,
+                highlightFraction = highlightFraction,
+            )
+            return
+        }
 
-        textPaint.typeface = Typeface.create("sans-serif", Typeface.BOLD)
-        val maxWidth = currentLayout.currentLyricMaxWidth.toFloat()
-        val maximumTextSize = 42f * scaledDensity
+        val emphasizedIndex = frame.centerIndex.roundToInt().coerceIn(frame.firstLineIndex, frame.lastLineIndex)
+        var lineIndex = frame.firstLineIndex
+        while (lineIndex <= frame.lastLineIndex) {
+            if (lineIndex != emphasizedIndex) {
+                val motion = lyricLineMotion(lineIndex, frame.centerIndex)
+                drawMotionLyric(
+                    canvas = canvas,
+                    text = state.lyrics[lineIndex].text,
+                    motion = motion,
+                    currentLayout = currentLayout,
+                    controlsVisible = controlsVisible,
+                    highlightFraction = highlightFraction.takeIf { lineIndex == index },
+                )
+            }
+            lineIndex += 1
+        }
+        val emphasizedMotion = lyricLineMotion(emphasizedIndex, frame.centerIndex)
+        drawMotionLyric(
+            canvas = canvas,
+            text = state.lyrics[emphasizedIndex].text,
+            motion = emphasizedMotion,
+            currentLayout = currentLayout,
+            controlsVisible = controlsVisible,
+            highlightFraction = highlightFraction.takeIf { emphasizedIndex == index },
+        )
+    }
+
+    private fun drawMotionLyric(
+        canvas: Canvas,
+        text: String,
+        motion: LyricLineMotion,
+        currentLayout: MusicLayout,
+        controlsVisible: Boolean,
+        highlightFraction: Float?,
+    ) {
+        if (text.isEmpty() || motion.visibility <= 0f) return
+        val role = motion.role.coerceIn(-2f, 2f)
+        val x = roleAnchor(
+            role = role,
+            before = currentLayout.previousLyricX + 96f * density,
+            previous = currentLayout.previousLyricX.toFloat(),
+            current = currentLayout.currentLyricX.toFloat(),
+            next = currentLayout.nextLyricX.toFloat(),
+            after = currentLayout.nextLyricX.toFloat(),
+        )
+        val baseline = roleAnchor(
+            role = role,
+            before = currentLayout.previousLyricBaseline - 54f * density,
+            previous = currentLayout.previousLyricBaseline.toFloat(),
+            current = currentLayout.currentLyricFirstBaseline.toFloat(),
+            next = currentLayout.nextLyricBaseline.toFloat(),
+            after = currentLayout.nextLyricBaseline + 48f * density,
+        )
+        val maxWidth = roleAnchor(
+            role = role,
+            before = currentLayout.previousLyricMaxWidth.toFloat(),
+            previous = currentLayout.previousLyricMaxWidth.toFloat(),
+            current = currentLayout.currentLyricMaxWidth.toFloat(),
+            next = currentLayout.nextLyricMaxWidth.toFloat(),
+            after = currentLayout.nextLyricMaxWidth.toFloat(),
+        ).coerceAtLeast(1f)
+        val surroundingTextSize = 18f * scaledDensity
+        val maximumTextSize = lerp(surroundingTextSize, 42f * scaledDensity, motion.emphasis)
+        val fittedWidth = (maxWidth - 2f * density).coerceAtLeast(1f)
+
+        textPaint.typeface = boldTypeface
         textPaint.textSize = maximumTextSize
         textPaint.textSize = fitSingleLineTextSizePx(
-            measuredWidthAtMaxPx = textPaint.measureText(current),
+            measuredWidthAtMaxPx = textPaint.measureText(text),
             maxTextSizePx = maximumTextSize,
-            minTextSizePx = 30f * scaledDensity,
-            availableWidthPx = maxWidth,
+            minTextSizePx = surroundingTextSize.coerceAtMost(maximumTextSize),
+            availableWidthPx = fittedWidth,
         )
-        val ellipsizedCurrent = ellipsized(current, maxWidth)
-        textPaint.color = Color.argb(if (controlsVisible) 58 else 116, 247, 244, 236)
-        canvas.drawText(
-            ellipsizedCurrent,
-            0,
-            ellipsizedCurrent.length,
-            currentLayout.currentLyricX.toFloat(),
-            currentLayout.currentLyricFirstBaseline.toFloat(),
-            textPaint,
-        )
-        if (!controlsVisible && ellipsizedCurrent.isNotEmpty()) {
-            val textWidth = textPaint.measureText(ellipsizedCurrent, 0, ellipsizedCurrent.length)
-            val clipRight = currentLayout.currentLyricX + textWidth * highlightFraction
+        val value = ellipsized(text, maxWidth)
+        val modeOpacity = if (controlsVisible) 0.3f else 1f
+        val baseAlpha = lerp(76f, 116f, motion.emphasis) * motion.visibility * modeOpacity
+        textPaint.color = Color.argb(baseAlpha.roundToInt().coerceIn(0, 255), 247, 244, 236)
+        canvas.drawText(value, 0, value.length, x, baseline, textPaint)
+
+        if (!controlsVisible && highlightFraction != null && value.isNotEmpty()) {
+            val textWidth = textPaint.measureText(value, 0, value.length)
+            val clipRight = x + textWidth * highlightFraction.coerceIn(0f, 1f)
             val save = canvas.save()
             canvas.clipRect(
-                currentLayout.currentLyricX.toFloat(),
-                currentLayout.currentLyricFirstBaseline - textPaint.textSize * 1.15f,
+                x,
+                baseline - textPaint.textSize * 1.15f,
                 clipRight,
-                currentLayout.currentLyricFirstBaseline + textPaint.textSize * 0.25f,
+                baseline + textPaint.textSize * 0.25f,
             )
-            textPaint.color = Color.rgb(255, 253, 247)
-            canvas.drawText(
-                ellipsizedCurrent,
-                0,
-                ellipsizedCurrent.length,
-                currentLayout.currentLyricX.toFloat(),
-                currentLayout.currentLyricFirstBaseline.toFloat(),
-                textPaint,
-            )
+            val highlightAlpha = (255f * motion.visibility).roundToInt().coerceIn(0, 255)
+            textPaint.color = Color.argb(highlightAlpha, 255, 253, 247)
+            canvas.drawText(value, 0, value.length, x, baseline, textPaint)
             canvas.restoreToCount(save)
         }
-
-        if (next.isNotEmpty()) {
-            textPaint.typeface = Typeface.create("sans-serif", Typeface.BOLD)
-            textPaint.textSize = 18f * scaledDensity
-            textPaint.color = Color.argb(if (controlsVisible) 28 else 76, 255, 255, 255)
-            drawEllipsized(
-                canvas,
-                next,
-                currentLayout.nextLyricX.toFloat(),
-                currentLayout.nextLyricBaseline.toFloat(),
-                currentLayout.nextLyricMaxWidth.toFloat(),
-            )
-        }
-        textPaint.maskFilter = null
     }
+
+    private fun roleAnchor(
+        role: Float,
+        before: Float,
+        previous: Float,
+        current: Float,
+        next: Float,
+        after: Float,
+    ): Float = when {
+        role <= -1f -> lerp(before, previous, role + 2f)
+        role <= 0f -> lerp(previous, current, role + 1f)
+        role <= 1f -> lerp(current, next, role)
+        else -> lerp(next, after, role - 1f)
+    }
+
+    private fun lerp(start: Float, end: Float, fraction: Float): Float =
+        start + (end - start) * fraction.coerceIn(0f, 1f)
 
     private fun drawImmersiveMetadata(canvas: Canvas, currentLayout: MusicLayout) {
         val metadata = compactMetadata(state.snapshot)
@@ -531,7 +642,7 @@ class SidebarMusicView @JvmOverloads constructor(
         canvas.drawLine(lineStart, baseline - 5f * density, lineStart + 28f * density, baseline - 5f * density, overlayPaint)
         overlayPaint.style = Paint.Style.FILL
 
-        textPaint.typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        textPaint.typeface = boldTypeface
         textPaint.textSize = 12f * scaledDensity
         textPaint.color = Color.argb(112, 245, 241, 232)
         drawEllipsized(
@@ -551,7 +662,7 @@ class SidebarMusicView @JvmOverloads constructor(
             .joinToString(" · ")
 
         textPaint.textAlign = Paint.Align.LEFT
-        textPaint.typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        textPaint.typeface = boldTypeface
         textPaint.textSize = 17f * scaledDensity
         textPaint.color = Color.rgb(255, 253, 248)
         drawEllipsized(
@@ -562,7 +673,7 @@ class SidebarMusicView @JvmOverloads constructor(
             currentLayout.controlMetadataMaxWidth.toFloat(),
         )
 
-        textPaint.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+        textPaint.typeface = normalTypeface
         textPaint.textSize = 11f * scaledDensity
         textPaint.color = Color.argb(128, 245, 241, 232)
         drawEllipsized(
@@ -574,7 +685,7 @@ class SidebarMusicView @JvmOverloads constructor(
         )
 
         textPaint.textAlign = Paint.Align.RIGHT
-        textPaint.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+        textPaint.typeface = normalTypeface
         textPaint.textSize = 11f * scaledDensity
         textPaint.color = Color.argb(108, 245, 241, 232)
         canvas.drawText(
@@ -598,29 +709,42 @@ class SidebarMusicView @JvmOverloads constructor(
     private fun drawProgress(canvas: Canvas, currentLayout: MusicLayout) {
         val fraction = progressFraction(state.snapshot, currentElapsedRealtime(), interaction.scrubFraction)
         val track = currentLayout.progressTrack
+        val trackTop = track.top.toFloat()
+        val trackBottom = track.bottom.toFloat()
+        val radius = track.height / 2f
         progressPaint.style = Paint.Style.FILL
-        progressPaint.shader = null
-        progressPaint.color = Color.argb(66, 255, 255, 255)
-        canvas.drawRect(track.left.toFloat(), track.top.toFloat(), track.right.toFloat(), track.bottom.toFloat(), progressPaint)
+
+        progressPaint.shader = progressBackdropShader
+        canvas.drawRect(
+            track.left.toFloat(),
+            trackTop - progressVisualStyle.contrastVeilHeightDp * density,
+            track.right.toFloat(),
+            trackBottom,
+            progressPaint,
+        )
+
+        progressBounds.set(-radius, trackTop, width + radius, trackBottom)
+        progressPaint.shader = progressRailShader
+        canvas.drawRoundRect(progressBounds, radius, radius, progressPaint)
 
         val progressRight = width * fraction
-        progressPaint.shader = LinearGradient(
-            0f,
-            track.top.toFloat(),
-            width.toFloat(),
-            track.bottom.toFloat(),
-            intArrayOf(Color.argb(230, 245, 241, 232), Color.rgb(216, 180, 122)),
-            null,
-            Shader.TileMode.CLAMP,
-        )
-        canvas.drawRect(0f, track.top.toFloat(), progressRight, track.bottom.toFloat(), progressPaint)
-        progressPaint.shader = null
+        if (progressRight > 0f) {
+            progressFillBounds.set(-radius, trackTop, progressRight, trackBottom)
+            progressPaint.shader = progressShader
+            canvas.drawRoundRect(progressFillBounds, radius, radius, progressPaint)
 
-        if (state.snapshot?.durationMs ?: 0L > 0L) {
-            val radius = max(track.height * 0.72f, 3f * density)
-            progressPaint.color = Color.rgb(255, 253, 248)
-            canvas.drawCircle(progressRight, height - radius, radius, progressPaint)
+            val highlightHeight = min(1.25f * density, track.height * 0.28f)
+            progressHighlightBounds.set(-radius, trackTop, progressRight, trackTop + highlightHeight)
+            progressPaint.shader = null
+            progressPaint.color = Color.argb(74, 255, 255, 255)
+            canvas.drawRoundRect(
+                progressHighlightBounds,
+                highlightHeight / 2f,
+                highlightHeight / 2f,
+                progressPaint,
+            )
         }
+        progressPaint.shader = null
     }
 
     private fun drawPrevious(canvas: Canvas, bounds: IntRect, enabled: Boolean) {
@@ -630,7 +754,9 @@ class SidebarMusicView @JvmOverloads constructor(
         val barHeight = 25f * density
         drawGlyphRoundRect(
             canvas,
-            RectF(centerX - 17f * density, centerY - barHeight / 2f, centerX - 17f * density + barWidth, centerY + barHeight / 2f),
+            glyphBounds.apply {
+                set(centerX - 17f * density, centerY - barHeight / 2f, centerX - 17f * density + barWidth, centerY + barHeight / 2f)
+            },
             barWidth / 2f,
             enabled,
         )
@@ -641,7 +767,7 @@ class SidebarMusicView @JvmOverloads constructor(
             27f * density,
             pointingRight = false,
         )
-        drawGlyphPath(canvas, glyphPath, centerY - 14f * density, centerY + 14f * density, enabled)
+        drawGlyphPath(canvas, glyphPath, enabled)
     }
 
     private fun drawNext(canvas: Canvas, bounds: IntRect, enabled: Boolean) {
@@ -654,12 +780,14 @@ class SidebarMusicView @JvmOverloads constructor(
             27f * density,
             pointingRight = true,
         )
-        drawGlyphPath(canvas, glyphPath, centerY - 14f * density, centerY + 14f * density, enabled)
+        drawGlyphPath(canvas, glyphPath, enabled)
         val barWidth = 5f * density
         val barHeight = 25f * density
         drawGlyphRoundRect(
             canvas,
-            RectF(centerX + 17f * density - barWidth, centerY - barHeight / 2f, centerX + 17f * density, centerY + barHeight / 2f),
+            glyphBounds.apply {
+                set(centerX + 17f * density - barWidth, centerY - barHeight / 2f, centerX + 17f * density, centerY + barHeight / 2f)
+            },
             barWidth / 2f,
             enabled,
         )
@@ -674,19 +802,23 @@ class SidebarMusicView @JvmOverloads constructor(
             val gap = 5f * density
             drawGlyphRoundRect(
                 canvas,
-                RectF(centerX - gap - barWidth, centerY - barHeight / 2f, centerX - gap, centerY + barHeight / 2f),
+                glyphBounds.apply {
+                    set(centerX - gap - barWidth, centerY - barHeight / 2f, centerX - gap, centerY + barHeight / 2f)
+                },
                 barWidth / 2f,
                 enabled,
             )
             drawGlyphRoundRect(
                 canvas,
-                RectF(centerX + gap, centerY - barHeight / 2f, centerX + gap + barWidth, centerY + barHeight / 2f),
+                glyphBounds.apply {
+                    set(centerX + gap, centerY - barHeight / 2f, centerX + gap + barWidth, centerY + barHeight / 2f)
+                },
                 barWidth / 2f,
                 enabled,
             )
         } else {
             roundedTrianglePath(centerX, centerY, 35f * density, 39f * density, pointingRight = true)
-            drawGlyphPath(canvas, glyphPath, centerY - 20f * density, centerY + 20f * density, enabled)
+            drawGlyphPath(canvas, glyphPath, enabled)
         }
     }
 
@@ -721,7 +853,7 @@ class SidebarMusicView @JvmOverloads constructor(
         glyphPath.close()
     }
 
-    private fun drawGlyphPath(canvas: Canvas, path: Path, top: Float, bottom: Float, enabled: Boolean) {
+    private fun drawGlyphPath(canvas: Canvas, path: Path, enabled: Boolean) {
         val alpha = if (enabled) 255 else 62
         glyphShadowPaint.alpha = if (enabled) 118 else 32
         val shadowSave = canvas.save()
@@ -730,7 +862,7 @@ class SidebarMusicView @JvmOverloads constructor(
         canvas.restoreToCount(shadowSave)
 
         glyphFacePaint.alpha = alpha
-        glyphFacePaint.shader = glyphGradient(top, bottom)
+        glyphFacePaint.shader = glyphFaceShader
         canvas.drawPath(path, glyphFacePaint)
         glyphFacePaint.shader = null
 
@@ -746,23 +878,13 @@ class SidebarMusicView @JvmOverloads constructor(
         canvas.restoreToCount(shadowSave)
 
         glyphFacePaint.alpha = if (enabled) 255 else 62
-        glyphFacePaint.shader = glyphGradient(bounds.top, bounds.bottom)
+        glyphFacePaint.shader = glyphFaceShader
         canvas.drawRoundRect(bounds, radius, radius, glyphFacePaint)
         glyphFacePaint.shader = null
 
         glyphHighlightPaint.alpha = if (enabled) 118 else 28
         canvas.drawRoundRect(bounds, radius, radius, glyphHighlightPaint)
     }
-
-    private fun glyphGradient(top: Float, bottom: Float): Shader = LinearGradient(
-        0f,
-        top,
-        0f,
-        bottom,
-        intArrayOf(Color.rgb(255, 254, 250), Color.rgb(233, 227, 217), Color.rgb(169, 158, 144)),
-        floatArrayOf(0f, 0.46f, 1f),
-        Shader.TileMode.CLAMP,
-    )
 
     private fun compactMetadata(snapshot: MusicSessionSnapshot?): String =
         if (snapshot == null) {
@@ -842,7 +964,6 @@ class SidebarMusicView @JvmOverloads constructor(
     }
 
     companion object {
-        private const val TICK_INTERVAL_MS = 500L
         private const val BACKDROP_WIDTH = 96
         private const val BACKDROP_HEIGHT = 39
         private const val BACKDROP_BLUR_RADIUS = 6

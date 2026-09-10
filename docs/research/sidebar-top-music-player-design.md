@@ -1,9 +1,13 @@
 # Sidebar Top Music Player Design
 
-Status: `v0.sidebar-top-music.3.1` is the current B-slot compatibility carrier.
-Its boot/package/process-health gates pass; final visual, seek, transport, and
-three-tool UX acceptance remains separate. A simulator-only Preview Harness now
-drives the production player View with deterministic fixtures. Last audited:
+Status: `v0.sidebar-top-music.3.4` is the current B-slot carrier. Its connected
+preflight, flash, boot/package/framework, and approximately five-minute delayed
+health gates pass. It retains `.3.3`'s accepted per-frame lyric motion and
+`.3.2`'s real embedded-FLAC lyrics/Binder seek bridge.
+A simulator Preview Harness drives the production player View with deterministic
+fixtures. The user has accepted the real R2 `.3.3` motion quality. The `.3.4`
+thumb-free progress treatment is now physical; its final visual and interaction
+acceptance remains manual. Last audited:
 2026-08-10.
 
 ## Decision
@@ -280,10 +284,83 @@ LocalLrcRepository ────────┤
 ArtworkPaletteAdapter ─────┘
 ```
 
-Only the visible/playing state schedules a coarse progress projection tick
-(target 250-500 ms). Callbacks and broadcasts handle semantic changes. Hidden,
-detached, or stopped state cancels ticks, callbacks, Binder connection, pending
-artwork work, and animations.
+Only the visible/playing state schedules a frame-aligned projection tick.
+Callbacks and broadcasts still handle semantic changes. Hidden, detached, or
+stopped state cancels ticks, callbacks, Binder connection, pending artwork
+work, and animations.
+
+## Post-.3.2 Lyric Motion Revision
+
+The `.3.2` manual gate proved the embedded lyric source but rejected its motion:
+the View advanced on a 500 ms Handler tick, remapped three strings directly to
+fixed baselines, and forced the entire title surface through a software layer.
+The follow-up remains a native Canvas implementation and adds no framework,
+manifest, provider, or app-strip change:
+
+- the visible playing state uses `postOnAnimation` so projected media time and
+  lyric geometry advance on display frames;
+- a pure `LyricMotionPolicy` maps media position to a continuous fractional
+  line center; each timestamp boundary uses a symmetric 520 ms smoothstep with
+  zero start/end velocity;
+- surrounding, outgoing, and incoming lines translate, resize, and crossfade
+  through the existing asymmetric lyric anchors; paused playback settles on
+  the selected line instead of freezing halfway through a transition;
+- the View uses the window's hardware-accelerated Canvas and caches size-bound
+  background, veil, punch guard, progress, and glyph shaders rather than
+  recreating them on every frame.
+
+This revision is frozen and flashed as `v0.sidebar-top-music.3.3`.
+Sidebar 31/31, Preview 8/8, release/Lint, isolated OEM carrier ABI,
+AVB/FEC/ext4, all nine sparse extents, transient raw retirement, and frozen
+flash-ready verification pass. Only `classes2.dex` changes from `.3.2`.
+APK/system_b/sparse SHA-256 values are
+`0dfb91af85cf4c92f5db6e5028598eb1f1b5a02933f148ccb10e00645743cf67`,
+`476e6bf5bb36c0962a1cbdf972e4938c59ea156c5ae0cd0611af5767a51975ce`,
+and `a2b61d651ea6ddc10ae406f2c158f870b8f5973fe3c136c7dee30e0900ab7a7f`.
+Exact-confirmed connected preflight, B/unlocked/non-userspace guards, 9/9
+writes in 228.311 seconds, boot-Keyguard, exact live APK/services hashes,
+UID 1000, system_server binding, four windows, and immediate plus approximately
+five-minute process-health gates pass. It is now the physical B-slot image, and
+the user subsequently accepted the repaired lyric scrolling as visually good.
+
+## Post-.3.3 Progress Track Revision
+
+The `.3.4` source/APK follow-up changes the progress presentation without
+changing its interaction contract:
+
+- the visible circular thumb is removed; the DEX verifier confirms that
+  `drawProgress` has zero `drawCircle` calls;
+- the track doubles from 4dp to 8dp, while the transparent touch region stays
+  48dp high and continues to dispatch `ScrubStarted`, scrub movement, and the
+  existing `seekPositionMs`/Smartisan Binder route;
+- a 12dp dark contrast veil separates the bottom edge from bright or noisy
+  artwork, a translucent neutral rail keeps the unplayed section legible, and
+  the active section uses the existing warm ivory-to-gold palette plus a soft
+  top highlight;
+- all size-bound shaders and reusable `RectF` objects remain cached outside
+  the per-frame allocation path.
+
+Sidebar 33/33, Preview 8/8, release/Lint, Kotlin ABI, and APK scope verification
+pass. `.3.3 -> .3.4` changes only `classes2.dex`; APK/classes2 SHA-256 values are
+`54c27d35de7624f6ef8ff202658b4039e2770f99fcb31c8f40b0da904d47fa0b` and
+`228b83730a6c7c6e422ac55c43eec7cb85018865d37638c78837b55fa0839a5a`.
+The production View was also exercised in the emulator Preview over artwork
+and fallback backgrounds; a bottom-edge drag changed progress from roughly
+20% to 75% without rendering a thumb. The user subsequently authorized
+permanent deletion of the `.3.2` sparse body, then requested an offline `.3.4`
+ROM build. Build, independent AVB/FEC/ext4 and nine-partition verification,
+raw retirement, and frozen flash-ready verification pass. The system_b/sparse
+SHA-256 values are
+`79a4c2ed60596bd89d6fee1b0e59222aa30c27d0e691d81ae431eca720e4ce87` and
+`8ebde0783efe531a859fca8c7a5c12ae7aa720fb2492b1b7f66e7869e3cfde15`;
+the final filesystem retains 18,310 free 4 KiB blocks. Exact-confirmed connected
+preflight, B/unlocked/non-userspace guard, 9/9 writes in 228.741 seconds,
+`misc` erase, reboot, exact live APK/services hashes, UID 1000, system_server
+binding, four windows, boot Keyguard, and immediate plus approximately
+five-minute delayed health pass. PID 3210 remained stable with zero target
+crash/ANR, fatal, or ABI errors. v0.4 cold rollback, direct rollback `.3.3`,
+and current physical `.3.4` fill all three retained slots. No `/data` clear,
+setting write, unlock, or touch injection occurred.
 
 ## Phase 1 Candidate
 
@@ -396,11 +473,13 @@ Current offline result:
 
 The build directory again contains exactly three ROM image bodies, all sparse:
 
-1. `v0.sidebar-top-music.2` — current physical B-slot image;
-2. `v0.sidebar-top-music.3` — independently verified pending candidate;
+1. `v0.sidebar-top-music.3.4` — current physical B-slot image;
+2. `v0.sidebar-top-music.3.3` — direct rollback image;
 3. `v0.4-debloat-exact-current` — cold rollback baseline.
 
-The user precisely authorized permanent deletion of the `.1` sparse. The `.3`
+The earlier `.2`/`.3` list at this gate was superseded by the later exact
+retirements and `.3.4` physical promotion. Historically, the user precisely
+authorized permanent deletion of the `.1` sparse. The `.3`
 builder then reconstructed the exact `.2` system_b from its accepted sparse
 extent. A fixed-size first attempt safely stopped at 7,690 free blocks; the
 accepted build grows the logical `system_b` partition by 64 MiB and uses

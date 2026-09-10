@@ -1,0 +1,24 @@
+Local SmartisaxMusic port from the user's Gift checkout:
+  src/colorful-infinity-wgsl.ts (complete original WGSL)
+  src/colorful-infinity-model.ts (geometry, playback clock, pause scale, pulse)
+  src/dream-renderer.ts and dream-renderer-webgpu-backend.ts (raster and uniforms)
+  src/calendar-motion.ts (820 ms orientation geometry)
+  src/music-experience.css and the persistent-dot section of src/styles.css
+  src/components/MusicLyricStage.tsx and src/music-lyrics.ts
+  src/music-fonts.css, src/music-theme.ts, src/music-search-orbit.ts
+  src/components/MusicMoonControl.tsx and MusicArtworkTransition.tsx
+  src/assets/fonts/momo-album-handwriting.woff2
+  src/assets/fonts/xiaodou-utopia-handwriting.woff2
+
+OpenFX/domains/maci/Assets/Music contributes the JavaScript palette port and
+the glyph paint-box correction. Its compact-panel layout is not used.
+
+The WebGPU material is preserved. Only the visual host is adapted to an Android
+WebView and native PlaybackService. The shell contains no Gift birthday,
+journal, account, credentials, private data, camera or microphone integration.
+
+The font files are user-supplied local Gift assets. No redistribution license
+for these fonts was present in the inspected Gift source. Local reuse does not
+establish public redistribution rights. The fonts are not relicensed by the
+Smartisax Apache-2.0 license. Public redistribution requires resolving their
+font licenses. This build is a local verification artifact.

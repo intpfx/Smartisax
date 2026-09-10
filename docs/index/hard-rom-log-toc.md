@@ -472,3 +472,28 @@ Generated navigation for `docs/hard-rom-ota-trust.md`. The evidence log remains 
     - L50894: 2026-08-10 Top Music .3.1 Real-Input Diagnosis And .3.2 APK-Only PASS
     - L50954: 2026-08-10 Confirmed Top Music .2 Sparse Retirement And .3.2 Offline ROM PASS
     - L51021: 2026-08-10 Top Music .3.2 Exact B-Slot Flash, Boot, And Delayed Health PASS
+    - L51118: 2026-08-10 Top Music .3.2 Manual Lyric-Motion Rejection And Offline Repair
+    - L51192: 2026-08-10 Confirmed Top Music .3.1 Sparse Retirement
+    - L51226: 2026-08-10 Top Music .3.3 Offline ROM And Flash-Ready PASS
+    - L51334: 2026-08-10 Top Music .3.3 Exact B-Slot Flash, Boot, And Delayed Health PASS
+    - L51442: 2026-08-10 Top Music .3.3 Motion Acceptance And .3.4 APK-Only Progress Visual PASS
+    - L51518: 2026-08-10 Confirmed Top Music .3.2 Sparse Retirement
+    - L51559: 2026-08-10 Top Music .3.4 Offline ROM And Flash-Ready PASS
+    - L51640: 2026-08-10 Top Music .3.4 Exact B-Slot Flash, Boot, And Delayed Health PASS
+    - L51730: 2026-08-11 MusicPlayer Dark Mode .0 APK-Only Offline PASS
+    - L51798: 2026-08-11 v0.4 Cold-Rollback Sparse Retirement PASS
+    - L51841: 2026-08-11 Top Music .3.3 Sparse Retirement PASS
+    - L51876: 2026-08-11 MusicPlayer Dark Mode .0 Offline ROM And Flash-Ready PASS
+    - L51945: 2026-08-11 MusicPlayer Dark Mode .0 Exact B-Slot Flash, Boot, And Delayed Health PASS
+    - L52027: 2026-08-11 MusicPlayer .0 Resource-Path Crash Diagnosis And .1 Offline PASS
+    - L52094: 2026-08-11 MusicPlayer Dark Mode .1 Exact B-Slot Flash, Boot, And Short Health PASS
+    - L52178: 2026-08-11 MusicPlayer Dark Mode .2 APK-Only Targeted Polish PASS
+    - L52242: 2026-08-11 Guarded Oldest ROM Retirement And MusicPlayer .2 Offline ROM PASS
+    - L52362: 2026-08-11 MusicPlayer Dark Mode .2 Exact B-Slot Flash, Boot, And Health PASS
+    - L52454: 2026-08-11 MusicPlayer Dark Mode .2 Real-Screen Visual Audit Scoped FAIL
+    - L52582: 2026-08-11 MusicPlayer Dark Mode .3 Queue And Narrow OEM Runtime APK-Only PASS
+    - L52690: 2026-08-11 MusicPlayer Dark Mode .3 ROM Build And Connected Preflight PASS
+    - L52818: 2026-08-12 MusicPlayer Dark Mode .3 Exact B-Slot Flash, Boot, And Health PASS
+
+    - L52911: 2026-09-10 - SmartisaxMusic standalone Gift presentation port (local only)
+    - L52988: 2026-09-10 - SmartisaxMusic R2 APK install and native journey PASS; fluid GPU blocked

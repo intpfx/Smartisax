@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.SmartisaxMusic" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowBackground">@color/music_black</item>
+        <item name="android:colorAccent">@color/music_accent</item>
+        <item name="android:navigationBarColor">@color/music_black</item>
+        <item name="android:statusBarColor">@color/music_transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="MusicSearchField" parent="Widget.AppCompat.EditText">
+        <item name="android:background">@drawable/bg_search_field</item>
+        <item name="android:textColorHint">@color/music_secondary</item>
+        <item name="android:paddingStart">18dp</item>
+        <item name="android:paddingEnd">18dp</item>
+        <item name="android:textColor">@color/music_primary</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:singleLine">true</item>
+    </style>
+</resources>

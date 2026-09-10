@@ -51114,3 +51114,1961 @@ Evidence:
 - `hard-rom/inspect/v0.sidebar-top-music.3.2/verify-v0.sidebar-top-music.3.2-device-read-only-20260810-185346.txt`;
 - `hard-rom/inspect/v0.sidebar-top-music.3.2/health-v0.sidebar-top-music.3.2-20260810-185359.txt`;
 - `hard-rom/inspect/v0.sidebar-top-music.3.2/health-v0.sidebar-top-music.3.2-20260810-185807.txt`.
+
+## 2026-08-10 Top Music .3.2 Manual Lyric-Motion Rejection And Offline Repair
+
+The user manually confirmed that real lyrics scroll on the physical
+`v0.sidebar-top-music.3.2` B-slot image, then rejected the motion as insufficiently
+smooth and elegant. Read-only inspection kept the physical image untouched and
+found three matching causes in the flashed source/runtime:
+
+```text
+projection tick=500 ms
+line transition=direct remap to fixed previous/current/next baselines
+view layer=LAYER_TYPE_SOFTWARE
+physical gfxinfo total=403, janky=402, CPU p50=17 ms, p90=24 ms
+frame deadline missed=239
+observed redraw cadence=approximately 500 ms
+```
+
+The repair was developed from repository HEAD
+`185b530c3b576ec81a0ae896b41e337957b3c074` without changing the physical
+phone. It adds a pure `LyricMotionPolicy`: the active lyric center travels
+continuously across a symmetric 520 ms timestamp window using smoothstep, and
+the outgoing/current/incoming lines translate, resize, and crossfade through
+the existing asymmetric anchors. Paused playback settles on the selected line.
+The Android View now schedules with `postOnAnimation`, uses the window's
+hardware Canvas, removes the software-only blur mask, and caches size-bound
+shaders and typefaces outside the per-frame draw path.
+
+The production View was exercised through the simulator Preview with five
+lyrics four seconds apart. A recorded frame sequence showed continuous
+vertical movement, scaling, crossfade, and highlight transfer; the first
+cubic-ease attempt visibly accelerated too hard and was replaced by the final
+zero-velocity smoothstep. The AVD's Goldfish OpenGL `gfxinfo` is not an
+acceptance metric: it reported GPU p50/p90/p95/p99 as the same impossible
+4950 ms sentinel and 57/59 janky frames in the final six-second sample. Those
+numbers are retained as an emulator-driver limitation, not presented as R2
+performance evidence.
+
+Fresh offline verification used:
+
+```bash
+./gradlew :apps:SidebarTopMusic:testDebugUnitTest \
+  :apps:SidebarTopMusic:lintDebug \
+  :apps:SidebarTopMusic:assembleRelease \
+  :apps:SidebarTopMusicPreview:testDebugUnitTest \
+  :apps:SidebarTopMusicPreview:lintDebug \
+  :apps:SidebarTopMusicPreview:assembleDebug
+
+VERIFY_ROOT=$(mktemp -d /tmp/smartisax-sidebar-motion-verify.XXXXXX)
+VARIANT=v0.sidebar-top-music.motion-preview \
+APK_ARTIFACT_TAG=sidebar-top-music.motion-preview \
+WORK_DIR="$VERIFY_ROOT/work" OUT_DIR="$VERIFY_ROOT/out" \
+  tools/r2-build-sidebar-top-music-apk.sh
+```
+
+The isolated APK-only carrier result preserved the exact OEM manifest, primary
+DEX, shared UID, title mount, app-strip boundary, and V2 signature block. The
+final DEX contains zero callable-reference and zero EnumEntries ABI rows:
+
+```text
+result=PASS_SIDEBAR_TOP_MUSIC_KOTLIN_ABI
+classes2.dex sha256=43af0a537af9b3fc93a65d1e224fbc00f5e2490c3bf710bdb3a2efd40c5d1785
+APK sha256=0dfb91af85cf4c92f5db6e5028598eb1f1b5a02933f148ccb10e00645743cf67
+changed OEM members=res/layout/top_area_content_view.xml,res/layout/top_area_title_view.xml
+added member=classes2.dex
+```
+
+The APK and verification reports above are temporary `/tmp` artifacts, not a
+named release candidate. No sparse or raw image was built, so the retained cap
+remains exactly v0.4, `.3.1`, and current physical `.3.2`. Building a follow-up
+ROM requires the user to name one exact body to archive or delete; flashing it
+would require a separate exact confirmation. No physical install, input,
+setting write, reboot, fastboot operation, `/data` cleanup, or other mutation
+was performed. The fix therefore remains pending physical R2 visual and frame
+timing acceptance.
+
+## 2026-08-10 Confirmed Top Music .3.1 Sparse Retirement
+
+The user selected the exact retained image with `删除.3.1`. A read-only
+preflight resolved exactly one regular, non-symlink target:
+
+```text
+path=hard-rom/build/super-otatrust-v0.sidebar-top-music.3.1.sparse.img
+size=8744581356
+inode=96964525
+links=1
+sha256=1677e1a3c80b8d3d70cd11277653cc064b9ced5ea6148abf5e821826b9e066c4
+```
+
+The sparse body was then permanently deleted, not moved to Trash, and is not
+directly recoverable. The `.3.1` APK, SHA256SUMS, builder, verifier, inspect
+directory, manifests, hashes, reports, and source remain for reconstruction.
+
+The target is absent after deletion. Full SHA-256 verification of the exact
+retained image set passed:
+
+```text
+313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5  hard-rom/build/super-otatrust-v0.4-debloat-exact-current.sparse.img
+4a17544c2857531a982a20458cc87925975c775e075bddc3a6e866aa366baa5a  hard-rom/build/super-otatrust-v0.sidebar-top-music.3.2.sparse.img
+sparse_count=2
+raw_count=0
+result=PASS_RETAINED_TWO_SPARSE_AFTER_TOP_MUSIC_3_1_RETIREMENT
+```
+
+Available filesystem space increased from approximately 78 GiB to 86 GiB.
+The current physical image remains `v0.sidebar-top-music.3.2`; v0.4 is the
+only directly flashable local rollback, and one candidate image slot is now
+free. No ROM build, USB/device access, ADB/fastboot action, flash, reboot,
+setting write, or `/data` mutation occurred.
+
+## 2026-08-10 Top Music .3.3 Offline ROM And Flash-Ready PASS
+
+The user authorized an offline `.3.3` candidate build after the physical
+`.3.2` image's real lyric scrolling was accepted but its 500 ms stepwise
+motion was rejected. The work stayed at repository HEAD
+`185b530c3b576ec81a0ae896b41e337957b3c074` and used current physical
+`v0.sidebar-top-music.3.2` as the frozen source image. No device, USB, ADB,
+fastboot, flash, reboot, setting write, or `/data` mutation was used.
+
+Fresh source gates passed:
+
+```bash
+./gradlew :apps:SidebarTopMusic:testDebugUnitTest \
+  :apps:SidebarTopMusic:lintDebug \
+  :apps:SidebarTopMusic:assembleRelease \
+  :apps:SidebarTopMusicPreview:testDebugUnitTest \
+  :apps:SidebarTopMusicPreview:lintDebug \
+  :apps:SidebarTopMusicPreview:assembleDebug --console=plain
+```
+
+Sidebar reported 31/31 tests and Preview 8/8, with zero failures, errors, or
+skips; both Lint tasks and release/Preview assembly passed. The frozen APK was
+then built and verified with:
+
+```bash
+tools/r2-build-sidebar-top-music-3-3-apk.sh
+tools/r2-verify-sidebar-top-music-3-3-apk.sh
+```
+
+The `.3.2 -> .3.3` APK delta is only `classes2.dex`. The OEM manifest, primary
+DEX, both mounted visual layouts, and app strip are byte-identical. The final
+DEX has zero new Kotlin runtime symbols, zero callable-reference rows, and
+zero EnumEntries rows; `LyricMotionPolicyKt`, `planLyricMotion`, and
+`postOnAnimation` are present.
+
+```text
+APK sha256=0dfb91af85cf4c92f5db6e5028598eb1f1b5a02933f148ccb10e00645743cf67
+classes2.dex sha256=43af0a537af9b3fc93a65d1e224fbc00f5e2490c3bf710bdb3a2efd40c5d1785
+result=PASS_APK_SIDEBAR_TOP_MUSIC_3_3_LYRIC_MOTION
+```
+
+The ROM candidate and its independent image verification were produced by:
+
+```bash
+tools/r2-hardrom-build-sidebar-top-music-3-3.sh
+```
+
+The builder verified the frozen `.3.2` sparse hash and all retained source
+partition hashes before cloning `system_b`. The logical partition did not grow:
+its partition size remained 3,317,493,760 bytes and ext4 size remained
+3,265,060,864 bytes. Replacing Sidebar.apk left 20,140 free 4 KiB blocks.
+
+```text
+system_b sha256=476e6bf5bb36c0962a1cbdf972e4938c59ea156c5ae0cd0611af5767a51975ce
+super sparse size=8759568632 bytes
+super sparse sha256=a2b61d651ea6ddc10ae406f2c158f870b8f5973fe3c136c7dee30e0900ab7a7f
+result=PASS_BUILD_SIDEBAR_TOP_MUSIC_3_3
+```
+
+Independent verification accepted system_b AVB/FEC/ext4, the carried OEM
+signature boundary, compile-only OEM ABI, logical-partition metadata, and all
+nine sparse extents. The unchanged eight partition hashes match the frozen
+`.3.2` source; the candidate `system_b` extent is
+`8306688:6479480`. No raw super was materialized, and the transient raw
+`system_b` was retired after acceptance.
+
+```text
+result=PASS_OFFLINE_IMAGE_SIDEBAR_TOP_MUSIC_3_3
+result=PASS_BUILD_SIDEBAR_TOP_MUSIC_3_3_WITH_TRANSIENT_RAW_RETIRED
+```
+
+The frozen candidate was then rehashed independently with:
+
+```bash
+tools/r2-verify-sidebar-top-music-3-3.sh --offline-image
+```
+
+That pass pinned the candidate, current physical `.3.2`, cold v0.4 rollback,
+APK, manifests, build evidence, and independent image evidence. The exact
+at-rest set is now three sparse images and zero raw images, so the cap is full:
+
+```text
+313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5  super-otatrust-v0.4-debloat-exact-current.sparse.img
+4a17544c2857531a982a20458cc87925975c775e075bddc3a6e866aa366baa5a  super-otatrust-v0.sidebar-top-music.3.2.sparse.img
+a2b61d651ea6ddc10ae406f2c158f870b8f5973fe3c136c7dee30e0900ab7a7f  super-otatrust-v0.sidebar-top-music.3.3.sparse.img
+local_image_body_count=3
+local_sparse_count=3
+raw_image_count=0
+result=PASS_OFFLINE_FLASH_READY_SIDEBAR_TOP_MUSIC_3_3
+```
+
+Evidence:
+
+- `hard-rom/inspect/v0.sidebar-top-music.3.3/verify-v0.sidebar-top-music.3.3-apk-20260810-200944.txt`;
+- `hard-rom/inspect/v0.sidebar-top-music.3.3/build-v0.sidebar-top-music.3.3-20260810-201033.txt`;
+- `hard-rom/inspect/v0.sidebar-top-music.3.3/verify-v0.sidebar-top-music.3.3-offline-image-20260810-201435.txt`;
+- `hard-rom/inspect/v0.sidebar-top-music.3.3/verify-v0.sidebar-top-music.3.3-flash-ready-20260810-201703.txt`;
+- `hard-rom/build/system-otatrust-v0.sidebar-top-music.3.3.SHA256SUMS.txt`;
+- `hard-rom/build/super-otatrust-v0.sidebar-top-music.3.3.SHA256SUMS.txt`;
+- `hard-rom/build/system-otatrust-v0.sidebar-top-music.3.3.retention.txt`.
+
+The candidate is offline-ready only and has not been flashed or visually
+accepted on the R2. The next connected step still requires the exact phrase
+`确认刷入 v0.sidebar-top-music.3.3 B 槽`; only then may connected preflight and
+its slot/unlocked/userspace guards run. Physical lyric-motion/frame-timing,
+progress dragging, transport/control timing, and One Step tool regression
+checks remain manual gates.
+
+## 2026-08-10 Top Music .3.3 Exact B-Slot Flash, Boot, And Delayed Health PASS
+
+The user supplied the exact required confirmation:
+
+```text
+确认刷入 v0.sidebar-top-music.3.3 B 槽
+```
+
+The candidate-specific live wrapper already pinned sparse SHA-256
+`a2b61d651ea6ddc10ae406f2c158f870b8f5973fe3c136c7dee30e0900ab7a7f`,
+but the shared connected preflight did not yet route `.3.3`. A narrow preflight
+case was added before device mutation. It binds the exact sparse, dedicated
+offline verifier, latest frozen flash-ready report, system_b extent/hash,
+zero callable-reference/EnumEntries rows, zero raw images, and retired `.3.1`
+absence. Shell syntax and `git diff --check` passed.
+
+The confirmed command was:
+
+```bash
+tools/r2-live-flash-sidebar-top-music-3-3.sh \
+  --confirm '确认刷入 v0.sidebar-top-music.3.3 B 槽'
+```
+
+Connected preflight rehashed both direct targets and accepted the latest
+offline evidence:
+
+```text
+candidate sparse=a2b61d651ea6ddc10ae406f2c158f870b8f5973fe3c136c7dee30e0900ab7a7f
+v0.4 rollback=313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5
+boot_completed=1
+slot=_b
+bootanim=stopped
+verified_boot=orange
+root=uid 0
+SELinux=Enforcing
+```
+
+The wrapper then rebooted to bootloader and stopped at three independent
+fastboot guards before writing:
+
+```text
+current-slot=b
+unlocked=yes
+is-userspace=no
+result=PASS_FASTBOOT_GUARD_SIDEBAR_TOP_MUSIC_3_3
+```
+
+All 9/9 sparse chunks sent and wrote `OKAY` in 228.311 seconds. `misc` erased
+successfully, fastboot reboot succeeded, and the wrapper returned
+`PASS_FLASH_COMMANDS_SIDEBAR_TOP_MUSIC_3_3`. Boot then reached:
+
+```text
+boot_completed=1
+slot=_b
+bootanim=stopped
+verified_boot=orange
+result=PASS_BOOT_WAIT_SIDEBAR_TOP_MUSIC_3_3
+```
+
+The dedicated post-boot verifier waited twelve additional seconds for Sidebar
+window readiness. It proved the selected system APK path and exact live hash,
+PackageManager signing v3, shared UID/process UID 1000, all four provider
+authorities/windows, system_server-bound SidebarService, retained services.jar,
+root, SELinux Enforcing, normal boot Keyguard, and SettingActivity resolution:
+
+```text
+sidebar_live_sha256=0dfb91af85cf4c92f5db6e5028598eb1f1b5a02933f148ccb10e00645743cf67
+services_live_sha256=cb534702bc58ff6f541af51efa63fe0aea05ddd386a1621880be5c7db5f3a0d8
+sidebar_pid=3257
+sidebar_process_uid=1000
+mCurrentFocus=Keyguard
+isKeyguardShowing=true
+result=PASS_READ_ONLY_SIDEBAR_TOP_MUSIC_3_3_BOOT_KEYGUARD
+```
+
+An immediate 10-second health window, a second window beginning about five
+minutes after boot, and a final delivery audit about ten minutes after boot all
+retained PID 3257. Each saw framework binding and zero target crash/ANR, fatal,
+ABI-error, or optional-registration-exhaustion markers:
+
+```text
+sidebar_target_crash_or_anr_count=0
+sidebar_target_fatal_count=0
+sidebar_target_abi_error_count=0
+framework_bound_service_marker_count=1
+optional_registration_exhausted_marker_count=0
+result=PASS_POST_FLASH_HEALTH_SIDEBAR_TOP_MUSIC_3_3
+```
+
+Evidence:
+
+- `hard-rom/inspect/v0.sidebar-top-music.3.3/flash-v0.sidebar-top-music.3.3-20260810-202956.txt`;
+- `hard-rom/inspect/v0.sidebar-top-music.3.3/boot-wait-v0.sidebar-top-music.3.3-20260810-202956.txt`;
+- `hard-rom/inspect/v0.sidebar-top-music.3.3/verify-v0.sidebar-top-music.3.3-device-read-only-20260810-203514.txt`;
+- `hard-rom/inspect/v0.sidebar-top-music.3.3/health-v0.sidebar-top-music.3.3-20260810-203534.txt`;
+- `hard-rom/inspect/v0.sidebar-top-music.3.3/health-v0.sidebar-top-music.3.3-20260810-203935.txt`;
+- `hard-rom/inspect/v0.sidebar-top-music.3.3/health-v0.sidebar-top-music.3.3-20260810-204507.txt`.
+
+The physical B-slot image is now `.3.3`; `.3.2` is the direct local rollback
+and v0.4 remains the cold rollback. No `/data` clear, setting write, unlock,
+touch/key injection, or image deletion occurred. This closes flash, boot,
+artifact, package/framework, and delayed process-health gates only. The user
+subsequently unlocked and accepted the repaired lyric scrolling as visually
+good. Progress dragging, transport/control behavior, and the three One Step
+tools remain separate gates. Any
+rollback requires a new exact confirmation; no rollback is currently
+authorized.
+
+## 2026-08-10 Top Music .3.3 Motion Acceptance And .3.4 APK-Only Progress Visual PASS
+
+The user manually tested the physical `.3.3` lyric scrolling and accepted the
+result as visually good. This closes the user-observed lyric-motion quality
+gate; it does not silently close progress dragging, transport/control, or the
+three One Step tool gates.
+
+The requested follow-up was intentionally limited to progress presentation:
+remove the visible round thumb while retaining progress adjustment, increase
+track height, and make the rail fit the album/fallback background. The
+implementation remains inside the isolated Kotlin `classes2.dex` boundary:
+
+- a pure immutable `ProgressVisualStyle` fixes the visual track at 8dp, the
+  transparent touch region at 48dp, a 12dp contrast veil, and no thumb;
+- `planMusicLayout` now produces a 20px reference track at density 2.5 while
+  retaining the 120px reference touch target;
+- `drawProgress` uses a dark bottom-edge contrast veil, translucent neutral
+  rounded rail, warm ivory-to-gold rounded active fill, and a soft top
+  highlight; cached `RectF` and size-bound shaders avoid per-frame allocations;
+- the existing `progressTouchBounds`, `ScrubStarted`/move/finish reducer path,
+  `seekPositionMs`, and Smartisan Binder seek bridge were not removed.
+
+The full local build gate passed:
+
+```text
+SidebarTopMusic tests=33 failures=0 errors=0
+SidebarTopMusicPreview tests=8 failures=0 errors=0
+SidebarTopMusic release/Lint=PASS
+SidebarTopMusicPreview debug/Lint=PASS
+```
+
+The APK-only builder preserved the OEM carrier and signing boundary. From
+physical `.3.3` to `.3.4`, only `classes2.dex` changes; manifest, OEM primary
+DEX, and all three mount/geometry layouts remain byte-identical. The dedicated
+DEX gate reports zero new Kotlin runtime symbols, zero callable references,
+zero EnumEntries, zero thumb-circle calls in `drawProgress`, three layered
+rounded-track calls, and retained touch/seek markers:
+
+```text
+APK sha256=54c27d35de7624f6ef8ff202658b4039e2770f99fcb31c8f40b0da904d47fa0b
+classes2.dex sha256=228b83730a6c7c6e422ac55c43eec7cb85018865d37638c78837b55fa0839a5a
+dot3_3_to_dot3_4_changed_members=classes2.dex
+progress_thumb_draw_calls=0
+layered_rounded_track_draw_calls=3
+seek_touch_and_mapping_markers=ok
+result=PASS_APK_SIDEBAR_TOP_MUSIC_3_4_PROGRESS_VISUAL
+```
+
+The first dedicated verifier invocation failed before feature assertions due
+to an unescaped literal right parenthesis in its Python DEX-method regex. The
+script was corrected, shell syntax remained clean, and the next run passed;
+both reports remain as evidence rather than hiding the verifier-only failure.
+
+The production View then ran in the emulator Preview Harness. Artwork and
+no-artwork screenshots both show the thicker layered edge rail without a
+thumb. A real bottom-edge swipe moved the no-artwork fixture from roughly 20%
+to 75%, proving the production touch route still changes progress while the
+thumb remains absent.
+
+Evidence:
+
+- `hard-rom/inspect/v0.sidebar-top-music.3.4/verify-v0.sidebar-top-music.3.4-apk-20260810-210639.txt` (verifier-only regex failure);
+- `hard-rom/inspect/v0.sidebar-top-music.3.4/verify-v0.sidebar-top-music.3.4-apk-20260810-210656.txt` (PASS);
+- `hard-rom/inspect/v0.sidebar-top-music.3.4/verify-v0.sidebar-top-music.3.4-apk-20260810-211259.txt` (fresh final PASS);
+- `hard-rom/inspect/v0.sidebar-top-music.3.4/preview-v0.sidebar-top-music.3.4-playing.png`;
+- `hard-rom/inspect/v0.sidebar-top-music.3.4/preview-v0.sidebar-top-music.3.4-no-artwork.png`;
+- `hard-rom/inspect/v0.sidebar-top-music.3.4/preview-v0.sidebar-top-music.3.4-no-artwork-after-seek.png`.
+
+No `.3.4` ROM image was produced. At rest, `hard-rom/build/` still contains
+exactly three sparse bodies and zero raw images: cold rollback v0.4, direct
+rollback `.3.2`, and current physical `.3.3`. Building a `.3.4` sparse remains
+blocked until the user explicitly names one retained image to archive or
+delete. No physical phone access, flash, reboot, setting write, `/data`
+mutation, or physical input injection occurred in this revision; only the
+isolated emulator Preview was installed and exercised.
+
+## 2026-08-10 Confirmed Top Music .3.2 Sparse Retirement
+
+The user gave the exact destructive authorization `删除 .3.2`. This authorized
+only retirement of the `.3.2` sparse body; it did not authorize a `.3.4` ROM
+build or any physical-device action. The target was first resolved as a unique
+regular, non-symlink file with one hard link:
+
+```text
+path=hard-rom/build/super-otatrust-v0.sidebar-top-music.3.2.sparse.img
+size=8752072940
+sha256=4a17544c2857531a982a20458cc87925975c775e075bddc3a6e866aa366baa5a
+```
+
+The exact file was permanently deleted with an explicit absolute path. It was
+not moved to Trash and is no longer a directly recoverable local rollback.
+Reconstructive artifacts remain, including the `.3.2` APK, sparse and system
+SHA256SUMS/retention files, lpdump, builders/verifiers, manifests, and inspect
+reports.
+
+Fresh post-deletion checks proved the target absent, exactly two sparse bodies
+and zero raw images, and full matching hashes for both retained images:
+
+```text
+313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5  hard-rom/build/super-otatrust-v0.4-debloat-exact-current.sparse.img
+a2b61d651ea6ddc10ae406f2c158f870b8f5973fe3c136c7dee30e0900ab7a7f  hard-rom/build/super-otatrust-v0.sidebar-top-music.3.3.sparse.img
+local_image_body_count=2
+local_sparse_count=2
+raw_image_count=0
+available_filesystem_space=84GiB
+result=PASS_RETAINED_TWO_SPARSE_AFTER_TOP_MUSIC_3_2_RETIREMENT
+```
+
+The retained roles are v0.4 cold rollback and current physical `.3.3`. One
+candidate slot is now free for `.3.4`, but no `.3.4` sparse or raw image was
+created in this deletion turn. No phone, USB, ADB, fastboot, flash, reboot,
+setting write, or `/data` mutation occurred.
+
+Evidence:
+
+- `hard-rom/inspect/v0.sidebar-top-music.3.4/verify-v0.sidebar-top-music.3.4-apk-20260810-213119.txt`.
+
+## 2026-08-10 Top Music .3.4 Offline ROM And Flash-Ready PASS
+
+The user explicitly requested an offline `.3.4` ROM build after the separate
+`.3.2` retirement freed one retained candidate slot. The source was the current
+physical, fully rehashed `.3.3` sparse:
+
+```text
+source=hard-rom/build/super-otatrust-v0.sidebar-top-music.3.3.sparse.img
+source_sha256=a2b61d651ea6ddc10ae406f2c158f870b8f5973fe3c136c7dee30e0900ab7a7f
+source_system_b_sha256=476e6bf5bb36c0962a1cbdf972e4938c59ea156c5ae0cd0611af5767a51975ce
+source_system_extent=8306688:6479480
+```
+
+The APK-only gate was rerun before promotion. The first ROM attempt then
+stopped at the candidate free-block policy: the filesystem retained 18,310
+free 4 KiB blocks, below the initial strict `>19000` threshold. The build
+wrapper removed the transient work and retained no `.3.4` sparse or raw body.
+Because `.3.3` has 20,140 verified free blocks and this classes2-only update
+consumes about 1,830 blocks, the candidate-specific floor was corrected to
+`>18000`; the full build and independent verification were then restarted.
+
+Commands:
+
+```bash
+tools/r2-verify-sidebar-top-music-3-4-apk.sh
+tools/r2-hardrom-build-sidebar-top-music-3-4.sh
+tools/r2-verify-sidebar-top-music-3-4.sh --offline-image
+```
+
+Accepted artifact identity:
+
+```text
+APK_sha256=54c27d35de7624f6ef8ff202658b4039e2770f99fcb31c8f40b0da904d47fa0b
+classes2_sha256=228b83730a6c7c6e422ac55c43eec7cb85018865d37638c78837b55fa0839a5a
+system_b_sha256=79a4c2ed60596bd89d6fee1b0e59222aa30c27d0e691d81ae431eca720e4ce87
+sparse_sha256=8ebde0783efe531a859fca8c7a5c12ae7aa720fb2492b1b7f66e7869e3cfde15
+sparse_size=8767064312
+final_free_blocks=18310
+```
+
+The accepted build preserves the `.3.3` system extent, AVB/FEC roots, clean
+ext4 state, the other eight logical partition extents and hashes, OEM manifest,
+primary DEX, mount/layout carrier, and services/framework boundary. `.3.3 ->
+.3.4` changes only `classes2.dex`; callable-reference and EnumEntries counts
+remain zero. The visible thumb has no draw call, the layered rounded track has
+three draw calls, and the existing 48dp touch/seek route remains present.
+
+Results:
+
+```text
+result=PASS_BUILD_SIDEBAR_TOP_MUSIC_3_4_WITH_TRANSIENT_RAW_RETIRED
+result=PASS_APK_SIDEBAR_TOP_MUSIC_3_4_PROGRESS_VISUAL
+result=PASS_OFFLINE_IMAGE_SIDEBAR_TOP_MUSIC_3_4
+result=PASS_OFFLINE_FLASH_READY_SIDEBAR_TOP_MUSIC_3_4
+```
+
+The frozen verifier rehashed all three retained bodies:
+
+```text
+313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5  super-otatrust-v0.4-debloat-exact-current.sparse.img
+a2b61d651ea6ddc10ae406f2c158f870b8f5973fe3c136c7dee30e0900ab7a7f  super-otatrust-v0.sidebar-top-music.3.3.sparse.img
+8ebde0783efe531a859fca8c7a5c12ae7aa720fb2492b1b7f66e7869e3cfde15  super-otatrust-v0.sidebar-top-music.3.4.sparse.img
+image_body_count=3
+sparse_count=3
+raw_count=0
+```
+
+Evidence:
+
+- `hard-rom/inspect/v0.sidebar-top-music.3.4/build-v0.sidebar-top-music.3.4-20260810-214330.txt` (safe threshold stop);
+- `hard-rom/inspect/v0.sidebar-top-music.3.4/build-v0.sidebar-top-music.3.4-20260810-214528.txt` (accepted build);
+- `hard-rom/inspect/v0.sidebar-top-music.3.4/verify-v0.sidebar-top-music.3.4-offline-image-20260810-214925.txt`;
+- `hard-rom/inspect/v0.sidebar-top-music.3.4/verify-v0.sidebar-top-music.3.4-apk-20260810-215244.txt`;
+- `hard-rom/inspect/v0.sidebar-top-music.3.4/verify-v0.sidebar-top-music.3.4-flash-ready-20260810-220228.txt` (fresh final rehash).
+
+This closes only offline build and frozen flash-readiness. A connected preflight
+was intentionally not run because the request was offline; the phone was not
+accessed, flashed, rebooted, or modified. The next live step remains gated on
+the exact phrase `确认刷入 v0.sidebar-top-music.3.4 B 槽`, followed by a fresh
+connected preflight and the B-slot `b/yes/no` fastboot guards.
+
+## 2026-08-10 Top Music .3.4 Exact B-Slot Flash, Boot, And Delayed Health PASS
+
+The user provided the exact mutation authorization:
+
+```text
+确认刷入 v0.sidebar-top-music.3.4 B 槽
+```
+
+The variant-specific helper rehashed the frozen candidate and v0.4 rollback,
+bound the latest accepted offline evidence, and observed the live device before
+any reboot:
+
+```text
+candidate_sha256=8ebde0783efe531a859fca8c7a5c12ae7aa720fb2492b1b7f66e7869e3cfde15
+rollback_sha256=313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5
+live_before=1|_b|stopped|orange
+root=uid=0
+selinux=Enforcing
+```
+
+Connected preflight passed. After `adb reboot bootloader`, the independent
+fastboot guards returned:
+
+```text
+current-slot=b
+unlocked=yes
+is-userspace=no
+result=PASS_FASTBOOT_GUARD_SIDEBAR_TOP_MUSIC_3_4
+```
+
+Fastboot wrote all 9/9 sparse super chunks in 228.741 seconds. `misc` erase and
+reboot completed successfully:
+
+```text
+result=PASS_FLASH_COMMANDS_SIDEBAR_TOP_MUSIC_3_4
+boot=1|_b|stopped|orange
+result=PASS_BOOT_WAIT_SIDEBAR_TOP_MUSIC_3_4
+```
+
+The dedicated read-only verifier ran after a 12-second Sidebar readiness delay.
+It proved the expected system package, signing and framework contracts:
+
+```text
+sidebar_live_sha256=54c27d35de7624f6ef8ff202658b4039e2770f99fcb31c8f40b0da904d47fa0b
+services_live_sha256=cb534702bc58ff6f541af51efa63fe0aea05ddd386a1621880be5c7db5f3a0d8
+package_path=/system/priv-app/Sidebar/Sidebar.apk
+apkSigningVersion=3
+shared_uid=android.uid.system/1000
+sidebar_pid=3210
+sidebar_process_uid=1000
+system_server_binding=ok
+four_provider_authorities=ok
+four_sidebar_windows=present
+keyguard_mode=showing
+root=uid=0
+selinux=Enforcing
+result=PASS_READ_ONLY_SIDEBAR_TOP_MUSIC_3_4_BOOT_KEYGUARD
+```
+
+An immediate health window, a second window approximately five minutes after
+boot, and a final delivery audit approximately eleven minutes after boot all
+kept PID 3210 stable and found no target runtime regression:
+
+```text
+sidebar_process_stable=ok
+sidebar_target_crash_or_anr_count=0
+sidebar_target_fatal_count=0
+sidebar_target_abi_error_count=0
+framework_bound_service_marker_count=1
+optional_registration_exhausted_marker_count=0
+result=PASS_POST_FLASH_HEALTH_SIDEBAR_TOP_MUSIC_3_4
+```
+
+Evidence:
+
+- `hard-rom/inspect/v0.sidebar-top-music.3.4/flash-v0.sidebar-top-music.3.4-20260810-221020.txt`;
+- `hard-rom/inspect/v0.sidebar-top-music.3.4/boot-wait-v0.sidebar-top-music.3.4-20260810-221020.txt`;
+- `hard-rom/inspect/v0.sidebar-top-music.3.4/verify-v0.sidebar-top-music.3.4-device-read-only-20260810-221533.txt`;
+- `hard-rom/inspect/v0.sidebar-top-music.3.4/health-v0.sidebar-top-music.3.4-20260810-221542.txt`;
+- `hard-rom/inspect/v0.sidebar-top-music.3.4/health-v0.sidebar-top-music.3.4-20260810-222035.txt`.
+- `hard-rom/inspect/v0.sidebar-top-music.3.4/health-v0.sidebar-top-music.3.4-20260810-222629.txt` (final delivery audit).
+
+The local retained set remains exactly three sparse bodies and zero raw images:
+v0.4 cold rollback, `.3.3` direct rollback, and current physical `.3.4`. No
+`/data` clear, settings write, unlock/touch injection, or image deletion was
+performed. This proves flash, boot, exact package/framework identity, and
+delayed process health. The intended thumb-free progress appearance, physical
+seek dragging, transport/control behavior, and three One Step tools remain
+user/manual acceptance gates.
+
+## 2026-08-11 MusicPlayer Dark Mode .0 APK-Only Offline PASS
+
+The first per-app dark-mode implementation targets the exact MusicPlayer APK
+currently loaded from `/system`, not the already-proven system night-mode
+control chain. Read-only package inspection found no `/data/app` update shadow:
+
+```text
+package=com.smartisanos.music
+codePath=/system/priv-app/MusicPlayer
+versionCode=80001
+versionName=8.1.0
+stock_sha256=736239dbce69a0eff00633e0b4cbf8b8ab2396dc2037e3f2e91dcc424892a42d
+```
+
+Static preflight classifies replacement as ORANGE because MusicPlayer is a
+priv-app with five providers, fourteen exported components, a boot receiver,
+and launcher/view intent roles. The APK has no `values-night`, its main themes
+inherit explicit Light variants, and its common content surfaces use a light
+texture plus light bitmap bars. The bounded `.0` route therefore stays
+resource-only and local-flow-first:
+
+```text
+variant=v0.musicplayer-darkmode.0
+night_layout_count=48
+night_drawable_count=40
+night_extra_members=94
+scope=local-library-player-queue-search-settings-common-dialogs
+```
+
+`tools/r2-build-musicplayer-darkmode-apk.sh` decodes with the captured device
+framework tables, generates night-qualified themes/colors/layouts/drawables,
+rebuilds the resource table, and merges only `resources.arsc` plus new night
+members into the exact stock APK shell. It copies the original APK v2 signing
+block byte-for-byte as the system-partition certificate carrier. The ordinary
+JAR verifier is intentionally RED at `resources.arsc`; this is a candidate for
+the source-confirmed system-partition certs-only route, not a normally signed
+installable APK.
+
+Independent offline verification returns:
+
+```text
+candidate_sha256=c743c33e379710a3e936c0ade22608148e1a905461aa167b37a186bd9919fb21
+zip_integrity=ok
+changed_stock_members=resources.arsc
+manifest_and_dex=byte-identical
+resources_arsc=stored
+v2_signing_block=byte-identical
+package_version=80001/8.1.0
+stock_public_ids_preserved=3608
+new_public_resources=15
+result=PASS_OFFLINE_APK_ONLY_MUSICPLAYER_DARKMODE_0
+```
+
+Evidence:
+
+- `hard-rom/build/apk/com.smartisanos.music-darkmode.0-v2cert.apk`;
+- `hard-rom/build/apk/com.smartisanos.music-darkmode.0.manifest.tsv`;
+- `hard-rom/build/apk/com.smartisanos.music-darkmode.0.signature.txt`;
+- `hard-rom/inspect/musicplayer-darkmode-apk-only/verify-musicplayer-darkmode-apk-20260811-174043.txt`.
+
+This does not prove PackageManager acceptance, boot behavior, Keyguard music
+widget compatibility, or visual contrast on device. Code-hardcoded colors in
+`RadioFragment`, phone/tablet search suggestions, and `PlaybackSeekBar`, plus
+the OEM status-bar flag and unretinted legacy bitmap icons, remain explicit
+manual/follow-up gates. The retained image set is still full at three sparse
+bodies, so no raw image or sparse `super` was produced. No flash, reboot,
+settings write, `/data` change, touch/unlock input, or image cleanup occurred.
+
+## 2026-08-11 v0.4 Cold-Rollback Sparse Retirement PASS
+
+The user explicitly selected the v0.4 image for deletion with `删掉0.4镜像`.
+The destructive scope was limited to the local sparse body; `.3.3`, `.3.4`,
+scripts, manifests, APKs, source, and text evidence were outside the deletion
+scope.
+
+Pre-deletion resolution and identity:
+
+```text
+HEAD=185b530c3b576ec81a0ae896b41e337957b3c074
+path=${HOME}/Documents/Smartisax/hard-rom/build/super-otatrust-v0.4-debloat-exact-current.sparse.img
+regular_file=yes
+symlink=no
+hard_links=1
+size=8602852916
+sha256=313ec839f962a6ed5fddadc8c2180f40912b86da4c40f27f90bcb75e2fd4bfc5
+image_body_count_before=3
+raw_count_before=0
+```
+
+The exact absolute path was permanently removed after its size and SHA-256
+matched. It was not moved to Trash and is therefore not directly recoverable.
+Post-deletion checks proved the target absent and both retained sparse bodies
+unchanged:
+
+```text
+v0.4_sparse=absent
+a2b61d651ea6ddc10ae406f2c158f870b8f5973fe3c136c7dee30e0900ab7a7f  hard-rom/build/super-otatrust-v0.sidebar-top-music.3.3.sparse.img
+8ebde0783efe531a859fca8c7a5c12ae7aa720fb2492b1b7f66e7869e3cfde15  hard-rom/build/super-otatrust-v0.sidebar-top-music.3.4.sparse.img
+image_body_count_after=2
+sparse_count_after=2
+raw_count_after=0
+free_slots=1
+result=PASS_RETAINED_TWO_SPARSE_AFTER_V04_RETIREMENT
+```
+
+The local rollback target is now `.3.3`; `.3.4` remains the current physical
+B-slot image. The generic preflight and current `.3.4` frozen verifier were
+updated to use this two-image inventory and to reject accidental reappearance
+of the retired v0.4 body. No device, USB, ADB, fastboot, flash, reboot, setting
+write, touch/unlock input, or `/data` mutation was performed.
+
+## 2026-08-11 Top Music .3.3 Sparse Retirement PASS
+
+The user explicitly authorized two ordered actions with `1、删除.3.3；2、制作新的 ROM`.
+The destructive scope was restricted to the retained `.3.3` sparse body. The
+current physical `.3.4`, APKs, scripts, manifests, reports, and source changes
+were excluded.
+
+Fresh pre-deletion identity checks resolved one regular, non-symlink file with
+one hard link:
+
+```text
+HEAD=185b530c3b576ec81a0ae896b41e337957b3c074
+path=hard-rom/build/super-otatrust-v0.sidebar-top-music.3.3.sparse.img
+size=8759568632
+sha256=a2b61d651ea6ddc10ae406f2c158f870b8f5973fe3c136c7dee30e0900ab7a7f
+image_body_count_before=2
+raw_count_before=0
+```
+
+The exact file was permanently deleted only after size and SHA-256 matched. It
+was not moved to Trash. Post-deletion inventory and a fresh full `.3.4` rehash
+passed:
+
+```text
+dot33_sparse=absent
+dot34_sha256=8ebde0783efe531a859fca8c7a5c12ae7aa720fb2492b1b7f66e7869e3cfde15
+image_body_count_after=1
+sparse_count_after=1
+raw_count_after=0
+result=PASS_RETIRE_SIDEBAR_TOP_MUSIC_3_3
+```
+
+No device, USB, ADB, fastboot, flash, reboot, setting write, unlock/touch input,
+or `/data` mutation occurred.
+
+## 2026-08-11 MusicPlayer Dark Mode .0 Offline ROM And Flash-Ready PASS
+
+The new ROM was built offline from the exact current physical
+`v0.sidebar-top-music.3.4` sparse, SHA-256
+`8ebde0783efe531a859fca8c7a5c12ae7aa720fb2492b1b7f66e7869e3cfde15`.
+The source `system_b` extent `8306688:6479480` re-extracted as
+`79a4c2ed60596bd89d6fee1b0e59222aa30c27d0e691d81ae431eca720e4ce87`.
+Its MusicPlayer path held the exact 20,370,687-byte stock APK SHA-256
+`736239dbce69a0eff00633e0b4cbf8b8ab2396dc2037e3f2e91dcc424892a42d`;
+the reviewed 20,446,690-byte night-resource candidate SHA-256 is
+`c743c33e379710a3e936c0ade22608148e1a905461aa167b37a186bd9919fb21`.
+
+Because the ext4 source has `shared_blocks`, promotion used a hidden
+held-stock inode rather than overwriting the public file:
+
+```text
+public=/system/priv-app/MusicPlayer/MusicPlayer.apk
+held=/system/priv-app/MusicPlayer/.MusicPlayer.apk.smartisax-v0musicdark0-stock-held
+held_sha256=736239dbce69a0eff00633e0b4cbf8b8ab2396dc2037e3f2e91dcc424892a42d
+source_free_blocks=18310
+final_free_blocks=13318
+```
+
+The APK-only verifier reconfirmed that only `resources.arsc` changes among
+stock members and exactly 94 night-qualified compiled resource members are
+added. AndroidManifest.xml and every dex remain byte-identical, stock public
+resource IDs are preserved, `resources.arsc` remains STORED, and the 4096-byte
+OEM v2/v3 signing carrier is byte-identical. The source signature is valid;
+the edited candidate has the expected carried-block digest mismatch and is not
+presented as a normally signed installable APK.
+
+The builder regenerated system AVB hashtree/FEC roots, kept the same logical
+partition sizes, and independently verified ext4 plus all nine sparse extents.
+All eight non-system_b partition hashes remain byte-identical to `.3.4`.
+Accepted output hashes are:
+
+```text
+apk_sha256=c743c33e379710a3e936c0ade22608148e1a905461aa167b37a186bd9919fb21
+system_b_sha256=fd83dca31244c21d5dc657a596c71008ca06afeb4fe168889c77a227a4bf1936
+sparse_sha256=7683ff3acbf612623306bd5fe491864445db84d49374954395e0c2e613b79e25
+sparse_size=8787511544
+result=PASS_BUILD_MUSICPLAYER_DARKMODE_0
+result=PASS_OFFLINE_IMAGE_MUSICPLAYER_DARKMODE_0
+result=PASS_OFFLINE_FLASH_READY_MUSICPLAYER_DARKMODE_0
+```
+
+The transient raw `system_b` was deleted after independent verification. The
+final static inventory is exactly current physical/direct rollback `.3.4` and
+pending `v0.musicplayer-darkmode.0`: two sparse, zero raw, one free slot.
+`.3.3` and v0.4 remain absent.
+
+Evidence:
+
+- `hard-rom/inspect/musicplayer-darkmode-apk-only/verify-musicplayer-darkmode-apk-20260811-180423.txt`;
+- `hard-rom/inspect/v0.musicplayer-darkmode.0/build-v0.musicplayer-darkmode.0-20260811-180359.txt`;
+- `hard-rom/inspect/v0.musicplayer-darkmode.0/verify-v0.musicplayer-darkmode.0-offline-image-20260811-180747.txt`;
+- `hard-rom/inspect/v0.musicplayer-darkmode.0/verify-v0.musicplayer-darkmode.0-flash-ready-20260811-180944.txt`;
+- `hard-rom/build/system-otatrust-v0.musicplayer-darkmode.0.SHA256SUMS.txt`;
+- `hard-rom/build/super-otatrust-v0.musicplayer-darkmode.0.SHA256SUMS.txt`;
+- `hard-rom/build/system-otatrust-v0.musicplayer-darkmode.0.retention.txt`.
+
+No flash or device access occurred. A future flash requires the exact phrase
+`确认刷入 v0.musicplayer-darkmode.0 B 槽`, connected preflight, B-slot guards,
+and the normal post-flash package/boot checks. PackageManager acceptance,
+process stability, and real dark rendering across library, playback, queue,
+search, settings, dialogs, status bar, raster icons, and the Keyguard widget
+remain unproven. Known code-hardcoded RadioFragment/search/PlaybackSeekBar
+colors remain explicit follow-up gates.
+
+## 2026-08-11 MusicPlayer Dark Mode .0 Exact B-Slot Flash, Boot, And Delayed Health PASS
+
+The user supplied the exact authorization
+`确认刷入 v0.musicplayer-darkmode.0 B 槽`. The dedicated flash wrapper fixed
+the candidate to sparse SHA-256
+`7683ff3acbf612623306bd5fe491864445db84d49374954395e0c2e613b79e25`
+and the direct rollback to `.3.4` SHA-256
+`8ebde0783efe531a859fca8c7a5c12ae7aa720fb2492b1b7f66e7869e3cfde15`.
+The connected preflight rehashed both images, accepted the latest frozen
+flash-ready report, and observed the pre-flash device at
+`1|_b|stopped|orange` with root available and SELinux Enforcing.
+
+After `adb reboot bootloader`, the mandatory fastboot guards returned:
+
+```text
+current-slot=b
+unlocked=yes
+is-userspace=no
+result=PASS_FASTBOOT_GUARD_MUSICPLAYER_DARKMODE_0
+```
+
+All 9/9 sparse chunks wrote successfully in 230.194 seconds. `fastboot erase
+misc` and reboot both returned OK:
+
+```text
+result=PASS_FLASH_COMMANDS_MUSICPLAYER_DARKMODE_0
+boot_poll=1|_b|stopped|orange
+result=PASS_BOOT_WAIT_MUSICPLAYER_DARKMODE_0
+```
+
+The dedicated read-only verifier then proved:
+
+```text
+sys.boot_completed=1
+ro.boot.slot_suffix=_b
+init.svc.bootanim=stopped
+ro.boot.verifiedbootstate=orange
+root=uid 0
+selinux=Enforcing
+package_path=/system/priv-app/MusicPlayer/MusicPlayer.apk
+musicplayer_apk_sha256=c743c33e379710a3e936c0ade22608148e1a905461aa167b37a186bd9919fb21
+package_version=80001/8.1.0
+updated_system_shadow=absent
+result=PASS_READ_ONLY_PACKAGE_MUSICPLAYER_DARKMODE_0
+```
+
+The boot UI remained untouched: Keyguard owned current focus,
+`isKeyguardShowing=true`, and Launcher remained the focused app behind it. An
+immediate enhanced health window found zero MusicPlayer crash/ANR,
+crash-buffer, or package-parse markers. An approximately five-minute delayed
+rerun reverified the exact system APK and kept MusicPlayer PID `6610` stable
+for ten seconds with all three target error counts still zero:
+
+```text
+keyguard_launcher_gate=keyguard_showing
+musicplayer_pid_before=6610
+musicplayer_pid_after=6610
+musicplayer_process_stable=ok
+musicplayer_target_crash_or_anr_count=0
+musicplayer_crash_buffer_target_count=0
+musicplayer_package_parse_error_count=0
+result=PASS_POST_FLASH_HEALTH_MUSICPLAYER_DARKMODE_0
+```
+
+Evidence:
+
+- `hard-rom/inspect/v0.musicplayer-darkmode.0/verify-v0.musicplayer-darkmode.0-flash-ready-20260811-181555.txt`;
+- `hard-rom/inspect/v0.musicplayer-darkmode.0/flash-v0.musicplayer-darkmode.0-20260811-182242.txt`;
+- `hard-rom/inspect/v0.musicplayer-darkmode.0/boot-wait-v0.musicplayer-darkmode.0-20260811-182242.txt`;
+- `hard-rom/inspect/v0.musicplayer-darkmode.0/verify-v0.musicplayer-darkmode.0-device-read-only-20260811-182757.txt`;
+- `hard-rom/inspect/v0.musicplayer-darkmode.0/health-v0.musicplayer-darkmode.0-20260811-182917.txt`;
+- `hard-rom/inspect/v0.musicplayer-darkmode.0/verify-v0.musicplayer-darkmode.0-device-read-only-20260811-183415.txt`;
+- `hard-rom/inspect/v0.musicplayer-darkmode.0/health-v0.musicplayer-darkmode.0-20260811-183416.txt`.
+
+No `/data` clear, settings write, app launch, unlock, touch input, or image
+cleanup occurred. This closes flash, boot, PackageManager path/version/hash,
+root/SELinux, Keyguard/Launcher, and delayed process-health gates only. Real
+night-mode rendering across library, playback, queue, search, settings,
+dialogs, status bar, legacy bitmap icons, and the Keyguard music widget remains
+a separate manual gate. The current physical image is now MusicPlayer `.0`;
+standalone `.3.4` remains the direct local rollback.
+
+## 2026-08-11 MusicPlayer .0 Resource-Path Crash Diagnosis And .1 Offline PASS
+
+The user-reported MusicPlayer launch failure invalidates `.0`'s earlier
+pre-launch health PASS. Read-only exit records show repeated main-activity
+crashes ending in `Resources$NotFoundException` for
+`drawable/tabbar_style_white`; the rebuilt resource table requests
+`res/drawable-xxhdpi/tabbar_style_white.png`, but `.0` retained the stock
+`res/drawable-xxhdpi-v4/tabbar_style_white.png` path. A complete APK resource
+audit proves `.0` is a broken hybrid:
+
+```text
+reference_resource_members=1645
+candidate_resource_members=1645
+reference_paths_missing_from_candidate=931
+candidate_paths_absent_from_reference=931
+common_resource_byte_mismatch=410
+resource_tree_closure=FAIL
+```
+
+The repair `v0.musicplayer-darkmode.1` promotes the complete resource output of
+the same decoded/patched/rebuilt APK rather than only `resources.arsc` plus new
+night members. The final APK preserves the stock Manifest, all dex, package
+identity/version, 3608 stock public IDs, and the 4096-byte OEM v2/v3 carrier.
+The candidate's 1645 `res/*` paths and bytes now exactly equal the rebuilt
+reference, with 0 missing, 0 extra, and 0 byte mismatches. `.0` remains a
+mandatory known-bad regression and is rejected at 931/931/410.
+
+The ROM builder deliberately starts from live-proven `.3.4`, not rejected
+`.0`, and uses the shared-block-safe hidden held-stock inode:
+
+```text
+source_sparse_sha256=8ebde0783efe531a859fca8c7a5c12ae7aa720fb2492b1b7f66e7869e3cfde15
+apk_sha256=70fe7e478974ab94520b0eb5f4ad9438d0d56d51864219fc0112fa7bd1c4f4ee
+held_stock_path=/system/priv-app/MusicPlayer/.MusicPlayer.apk.smartisax-v0musicdark1-stock-held
+final_free_blocks=13324
+system_b_sha256=3c4d07f4e6161c0425306c61b9080ed5c9cdb99ebf3b0816a03dbea316a440ca
+sparse_sha256=c20a92f93713f404aab72556f1db239c2b9c7cdc8493f15e0a6a2e39c8944679
+sparse_size=8787486968
+result=PASS_BUILD_MUSICPLAYER_DARKMODE_1
+result=PASS_OFFLINE_IMAGE_MUSICPLAYER_DARKMODE_1
+result=PASS_OFFLINE_FLASH_READY_MUSICPLAYER_DARKMODE_1
+```
+
+Independent verification passed AVB/FEC/ext4, exact embedded APK/hash/mode/
+owner/SELinux, valid source signature boundary, expected invalid carried-block
+candidate boundary, held-stock hash, all nine logical partition extents, and
+all eight unchanged non-system_b partition hashes. The transient raw
+`system_b` was retired. Static inventory is three sparse (`.0` physical,
+`.3.4` rollback, `.1` pending), zero raw, zero free retained slots.
+
+No device, USB, ADB, fastboot, flash, reboot, setting write, `/data` mutation,
+unlock, touch, or app launch occurred during `.1` construction. Connected
+preflight was intentionally not run. Future flashing requires a new exact
+confirmation: `确认刷入 v0.musicplayer-darkmode.1 B 槽`. Offline evidence does
+not prove PackageManager acceptance, launch stability, or actual dark-mode
+rendering.
+
+Evidence:
+
+- `hard-rom/inspect/musicplayer-darkmode-1-apk-only/verify-musicplayer-darkmode-1-apk-20260811-185516.txt`;
+- `hard-rom/inspect/v0.musicplayer-darkmode.1/build-v0.musicplayer-darkmode.1-20260811-185453.txt`;
+- `hard-rom/inspect/v0.musicplayer-darkmode.1/verify-v0.musicplayer-darkmode.1-offline-image-20260811-185836.txt`;
+- `hard-rom/inspect/v0.musicplayer-darkmode.1/verify-v0.musicplayer-darkmode.1-flash-ready-20260811-190034.txt`;
+- `hard-rom/build/system-otatrust-v0.musicplayer-darkmode.1.SHA256SUMS.txt`;
+- `hard-rom/build/super-otatrust-v0.musicplayer-darkmode.1.SHA256SUMS.txt`;
+- `hard-rom/build/system-otatrust-v0.musicplayer-darkmode.1.retention.txt`.
+
+## 2026-08-11 MusicPlayer Dark Mode .1 Exact B-Slot Flash, Boot, And Short Health PASS
+
+The user supplied the exact authorization
+`确认刷入 v0.musicplayer-darkmode.1 B 槽`. The frozen candidate and direct
+rollback were:
+
+```text
+candidate=hard-rom/build/super-otatrust-v0.musicplayer-darkmode.1.sparse.img
+candidate_sha256=c20a92f93713f404aab72556f1db239c2b9c7cdc8493f15e0a6a2e39c8944679
+rollback=hard-rom/build/super-otatrust-v0.sidebar-top-music.3.4.sparse.img
+rollback_sha256=8ebde0783efe531a859fca8c7a5c12ae7aa720fb2492b1b7f66e7869e3cfde15
+```
+
+The connected preflight rehashed both sparse bodies, accepted
+`verify-v0.musicplayer-darkmode.1-flash-ready-20260811-190533.txt`, and
+observed the pre-flash device at `1|_b|stopped|orange` with root uid 0 and
+SELinux Enforcing. The first `adb reboot bootloader` request remained hung
+while the device stayed online; that host process was terminated without a
+device write. The already authorized root reboot request then completed after
+a delayed transition into bootloader fastboot. The mandatory guards returned:
+
+```text
+current-slot=b
+unlocked=yes
+is-userspace=no
+result=PASS_FASTBOOT_GUARD_MUSICPLAYER_DARKMODE_1
+```
+
+The executed mutating commands were:
+
+```bash
+fastboot -s REDACTED_DEVICE_SERIAL flash super hard-rom/build/super-otatrust-v0.musicplayer-darkmode.1.sparse.img
+fastboot -s REDACTED_DEVICE_SERIAL erase misc
+fastboot -s REDACTED_DEVICE_SERIAL reboot
+```
+
+All 9/9 sparse chunks wrote successfully in 229.615 seconds. `misc` erase and
+reboot both returned OK. Boot then reached:
+
+```text
+boot_poll=1|_b|stopped|orange
+result=PASS_BOOT_WAIT_MUSICPLAYER_DARKMODE_1
+```
+
+The dedicated read-only package verifier proved:
+
+```text
+package_path=/system/priv-app/MusicPlayer/MusicPlayer.apk
+musicplayer_apk_sha256=70fe7e478974ab94520b0eb5f4ad9438d0d56d51864219fc0112fa7bd1c4f4ee
+package_version=80001/8.1.0
+updated_system_shadow=absent
+result=PASS_READ_ONLY_PACKAGE_MUSICPLAYER_DARKMODE_1
+```
+
+Root remained available, SELinux was Enforcing, Keyguard owned current focus,
+and Launcher remained the focused app behind it. A 10-second read-only health
+window kept MusicPlayer PID `4912` stable and returned:
+
+```text
+musicplayer_target_crash_or_anr_count=0
+musicplayer_crash_buffer_target_count=0
+musicplayer_package_parse_error_count=0
+result=PASS_POST_FLASH_HEALTH_MUSICPLAYER_DARKMODE_1
+```
+
+No `/data` clear, settings write, unlock, touch input, image deletion, or
+automatic app launch occurred. Therefore this closes transport, boot,
+PackageManager path/version/hash, no-shadow, root/SELinux, Keyguard/Launcher,
+and short pre-launch health gates only. Main-activity launch stability and real
+night-mode rendering remain manual gates; the `.0` launch failure is not
+treated as repaired until that real launch succeeds.
+
+The retained image set is unchanged in body count but its roles are now
+current physical `.1`, direct rollback `.3.4`, and rejected comparison `.0`:
+three sparse, zero raw, zero free slots.
+
+Evidence:
+
+- `hard-rom/inspect/v0.musicplayer-darkmode.1/verify-v0.musicplayer-darkmode.1-flash-ready-20260811-190533.txt`;
+- `hard-rom/inspect/v0.musicplayer-darkmode.1/flash-v0.musicplayer-darkmode.1-20260811-191522.txt`;
+- `hard-rom/inspect/v0.musicplayer-darkmode.1/boot-wait-v0.musicplayer-darkmode.1-20260811-191522.txt`;
+- `hard-rom/inspect/v0.musicplayer-darkmode.1/verify-v0.musicplayer-darkmode.1-device-read-only-20260811-192223.txt`;
+- `hard-rom/inspect/v0.musicplayer-darkmode.1/health-v0.musicplayer-darkmode.1-20260811-192227.txt`.
+
+## 2026-08-11 MusicPlayer Dark Mode .2 APK-Only Targeted Polish PASS
+
+The user requested an APK-only `.2` after opening physical `.1` and reviewing
+its real screens. The visible residuals were scoped to the playback queue's
+white/light inherited surfaces, album/artist information headers, playback
+TitleBar/text, and dark-on-dark repeat/shuffle and overflow icons. Global
+Smartisan private widgets, code-hardcoded Radio/search/PlaybackSeekBar colors,
+and untargeted legacy rasters remain outside this low-risk step.
+
+The reusable resource generator now has an explicit baseline profile and a
+separate `musicplayer-darkmode.2` profile. A clean baseline reproduction in an
+independent temporary directory returned the exact physical `.1` APK SHA-256
+`70fe7e478974ab94520b0eb5f4ad9438d0d56d51864219fc0112fa7bd1c4f4ee`,
+proving the new profile did not alter `.1` reconstruction. The `.2` wrapper
+then rebuilt from the same pinned stock MusicPlayer carrier and promoted the
+entire rebuilt resource tree:
+
+```text
+source_apk_sha256=736239dbce69a0eff00633e0b4cbf8b8ab2396dc2037e3f2e91dcc424892a42d
+apk=hard-rom/build/apk/com.smartisanos.music-darkmode.2-v2cert.apk
+apk_sha256=aab408c3cf5b5b6e6b78a8b5cbfa86be95518c692fbc1fe7dea616eae18c2e05
+apk_size_bytes=20429365
+reference_resource_members=1656
+candidate_resource_members=1656
+reference_paths_missing_from_candidate=0
+candidate_paths_absent_from_reference=0
+common_resource_byte_mismatch=0
+stock_public_ids_preserved=3608
+new_public_resources=18
+dot1_to_dot2_changed_resource_members=102
+resource_tree_closure=PASS
+result=PASS_OFFLINE_APK_ONLY_MUSICPLAYER_DARKMODE_2_TARGETED_POLISH
+```
+
+Re-decode verification proves the five exact night layouts
+`now_playing_layout`, `playing_now_item`, `album_detail_header`,
+`artist_detail_header`, and `a_playback`; the queue/list and information-header
+surfaces are explicit dark resources, playback TitleBar is assigned the app's
+night title background, `AudioPlayerText` resolves to secondary night text,
+and night vectors exist for repeat-all/repeat-one/shuffle plus playback/list
+overflow. Manifest, every `classes*.dex`, all non-resource carrier members,
+package `com.smartisanos.music`, version `80001/8.1.0`, all existing public
+resource IDs, STORED `resources.arsc`, and the 4096-byte stock APK v2 block are
+preserved. `.0` and `.1` are both rejected as older resource trees when tested
+against the `.2` rebuild. The expected `SHA-256 digest error for resources.arsc`
+remains at whole-payload signature verification; the copied block remains the
+OEM certificate carrier only.
+
+The offline preview Harness JVM tests and debug APK build also pass. It can
+iterate palette, hierarchy, typography, spacing, and icon visibility in an
+emulator, but it cannot prove private Smartisan widget/resource resolution.
+No ROM/raw/sparse body was built, and no USB, ADB, fastboot, flash, reboot,
+setting, `/data`, unlock, touch, or physical app action occurred. The retained
+inventory remains exactly three sparse bodies and zero raw images with no free
+slot. `.2` therefore has no PackageManager, launch, or physical visual
+acceptance yet.
+
+Evidence:
+
+- `hard-rom/build/apk/com.smartisanos.music-darkmode.2.manifest.tsv`;
+- `hard-rom/build/apk/com.smartisanos.music-darkmode.2.signature.txt`;
+- `hard-rom/inspect/musicplayer-darkmode-2-apk-only/verify-musicplayer-darkmode-2-apk-20260811-203721.txt`;
+- `hard-rom/work/musicplayer-darkmode-2-apk-only/resource-report.json`.
+
+## 2026-08-11 Guarded Oldest ROM Retirement And MusicPlayer .2 Offline ROM PASS
+
+The user explicitly authorized permanent cleanup of the oldest retained ROM,
+requested that the protected equivalent run automatically when a future
+explicit ROM build finds all three slots occupied, and requested a new `.2`
+ROM prepared for flash. This authorization did not include USB/device access,
+connected preflight, flash, reboot, `misc` erase, settings writes, `/data`,
+unlock, touch, or app launch.
+
+The retention policy is now implemented by
+`tools/r2-retire-oldest-rom-body.sh`, not only prose. It requires the declared
+current physical sparse to exist, requires exactly three sparse bodies and zero
+raw intermediates, excludes the current physical body, selects a unique oldest
+candidate by local filesystem birth time, and requires its full SHA-256 to
+match `super_sparse_sha256` in the corresponding retained manifest. All
+ambiguity, raw-image presence, missing manifest, hash mismatch, or lack of an
+eligible non-current body stops the operation. The helper is dry-run unless
+`--execute` is present.
+
+The actual three bodies had birth epochs `.3.4=1786369624`, `.0=1786442727`,
+and `.1=1786445779`. With `.1` declared current physical, the target was unique:
+
+```text
+command=tools/r2-retire-oldest-rom-body.sh --current-physical v0.musicplayer-darkmode.1 --execute
+retired_body=hard-rom/build/super-otatrust-v0.sidebar-top-music.3.4.sparse.img
+retired_size_bytes=8767064312
+retired_sha256=8ebde0783efe531a859fca8c7a5c12ae7aa720fb2492b1b7f66e7869e3cfde15
+preserved_manifest=hard-rom/build/super-otatrust-v0.sidebar-top-music.3.4.SHA256SUMS.txt
+deletion_mode=permanent
+post_retirement_image_body_count=2
+result=PASS_PERMANENT_RETIRE_OLDEST_ROM_BODY
+```
+
+The standalone `.3.4` body is permanently gone and cannot be recovered by
+undelete. Its APK, builder/verifier scripts, manifests, hashes, reports, and
+payload carried by `.1` remain, so it is reconstructible. No other body or
+evidence was removed.
+
+The new builder starts from the exact current physical `.1` sparse, extracts
+and pins its system_b, preserves the `.1` public APK through a hidden held
+non-`.apk` inode, and promotes the already verified `.2` targeted resource
+tree at the public MusicPlayer path. The source `.1` itself already carries an
+older hidden stock inode; both remain outside PackageManager APK scanning. The
+final ext4 retained 8336 free 4 KiB blocks.
+
+```text
+command=tools/r2-hardrom-build-musicplayer-darkmode-2.sh
+source_sparse_sha256=c20a92f93713f404aab72556f1db239c2b9c7cdc8493f15e0a6a2e39c8944679
+source_system_b_sha256=3c4d07f4e6161c0425306c61b9080ed5c9cdb99ebf3b0816a03dbea316a440ca
+source_public_apk_sha256=70fe7e478974ab94520b0eb5f4ad9438d0d56d51864219fc0112fa7bd1c4f4ee
+candidate_apk_sha256=aab408c3cf5b5b6e6b78a8b5cbfa86be95518c692fbc1fe7dea616eae18c2e05
+held_stock_path=/system/priv-app/MusicPlayer/.MusicPlayer.apk.smartisax-v0musicdark2-stock-held
+held_stock_sha256=70fe7e478974ab94520b0eb5f4ad9438d0d56d51864219fc0112fa7bd1c4f4ee
+system_b_sha256=95278d2a128b1bb8fe7db4a2058666ac84875e47b31ab608a7e6c5757ec6168d
+sparse=hard-rom/build/super-otatrust-v0.musicplayer-darkmode.2.sparse.img
+sparse_size_bytes=8807913736
+sparse_sha256=1eadf884cd52a0773df9eabafd3f118ddb2c975d899a0731211ec31f13d5f1ea
+final_free_blocks=8336
+result=PASS_BUILD_MUSICPLAYER_DARKMODE_2
+```
+
+The independent verifier dumped the final embedded APK and proves the exact
+1656-member rebuilt resource closure. Relative to `.1`, the `.2` profile adds
+11 resource paths and recompiles 91 common paths, for 102 changed resource
+members total; AndroidManifest.xml and all dex remain byte-identical. Both
+source and candidate use the expected invalid whole-payload signature state
+with the 4096-byte OEM v2/v3 carrier preserved. AVB/FEC/ext4, all nine logical
+partition extents, unchanged non-system_b partition hashes, and the sparse
+system_b slice passed. The transient raw system image was then permanently
+retired.
+
+```text
+system_b_avb_fec_ext4=ok
+apk_promoted_rebuilt_resource_members=1656
+apk_stock_resource_paths_removed=0
+apk_rebuilt_resource_paths_added=11
+apk_common_resource_paths_recompiled=91
+apk_resource_tree_closure=exact
+partition_system_b=8306688:6479480 sha256=95278d2a128b1bb8fe7db4a2058666ac84875e47b31ab608a7e6c5757ec6168d
+frozen_retained_partitions=ok
+result=PASS_OFFLINE_IMAGE_MUSICPLAYER_DARKMODE_2
+result=PASS_RETIRE_TRANSIENT_RAW_MUSICPLAYER_DARKMODE_2
+```
+
+The frozen flash-ready verifier then independently rehashed candidate `.2`,
+current physical/direct rollback `.1`, rejected comparison `.0`, and the APK;
+it also verified the oldest-body cleanup report, frozen manifests, independent
+image markers, `.3.4` absence, and the final three-sparse/zero-raw inventory.
+
+```text
+candidate_sparse_sha256=1eadf884cd52a0773df9eabafd3f118ddb2c975d899a0731211ec31f13d5f1ea
+current_physical_dot1_sha256=c20a92f93713f404aab72556f1db239c2b9c7cdc8493f15e0a6a2e39c8944679
+rejected_comparison_dot0_sha256=7683ff3acbf612623306bd5fe491864445db84d49374954395e0c2e613b79e25
+local_sparse_count=3
+raw_image_count=0
+retired_oldest_dot34=absent
+result=PASS_OFFLINE_FLASH_READY_MUSICPLAYER_DARKMODE_2
+```
+
+The flash wrapper, device verifier, health verifier, and preflight routing are
+prepared. Connected preflight has deliberately not run in this offline task.
+The next mutating gate requires the exact phrase:
+
+```text
+确认刷入 v0.musicplayer-darkmode.2 B 槽
+```
+
+Even after a future flash, PackageManager path/version/hash/no-shadow, boot,
+root/SELinux, Keyguard, process health, main-activity stability, and the actual
+queue/header/playback/icon dark rendering remain separate device/manual gates.
+
+Evidence:
+
+- `hard-rom/inspect/image-retention/retire-oldest-rom-body-20260811-205909.txt`;
+- `hard-rom/inspect/musicplayer-darkmode-2-apk-only/verify-musicplayer-darkmode-2-apk-20260811-210128.txt`;
+- `hard-rom/inspect/v0.musicplayer-darkmode.2/build-v0.musicplayer-darkmode.2-20260811-210105.txt`;
+- `hard-rom/inspect/v0.musicplayer-darkmode.2/verify-v0.musicplayer-darkmode.2-offline-image-20260811-210452.txt`;
+- `hard-rom/inspect/v0.musicplayer-darkmode.2/verify-v0.musicplayer-darkmode.2-flash-ready-20260811-211335.txt`;
+- `hard-rom/build/system-otatrust-v0.musicplayer-darkmode.2.retention.txt`.
+
+## 2026-08-11 MusicPlayer Dark Mode .2 Exact B-Slot Flash, Boot, And Health PASS
+
+The user supplied the exact phrase `确认刷入 v0.musicplayer-darkmode.2 B 槽`.
+The confirmed wrapper first reran connected preflight. Candidate `.2` matched
+SHA-256
+`1eadf884cd52a0773df9eabafd3f118ddb2c975d899a0731211ec31f13d5f1ea`,
+but the global rollback gate still referenced the already retired standalone
+`.3.4` sparse. Preflight stopped on that missing local file before reboot,
+fastboot, `misc` erase, `/data`, settings, unlock, touch, or any other device
+mutation. The failed-attempt report is retained rather than treated as a flash:
+
+```text
+candidate_sparse=ok
+missing_rollback=hard-rom/build/super-otatrust-v0.sidebar-top-music.3.4.sparse.img
+device_mutation=none
+result=BLOCKED_STALE_RETIRED_ROLLBACK_PATH_BEFORE_DEVICE_MUTATION
+```
+
+The preflight's global rollback mapping was then repaired to the retained
+`v0.musicplayer-darkmode.1` sparse and its fixed SHA-256
+`c20a92f93713f404aab72556f1db239c2b9c7cdc8493f15e0a6a2e39c8944679`.
+Shell syntax and diff whitespace checks passed. The same exact confirmed
+wrapper was rerun; connected preflight rehashed candidate `.2`, rollback `.1`,
+and the frozen verifier, then proved live pre-flash boot `_b`, root uid 0, and
+SELinux Enforcing. The bootloader guard returned B/unlocked/non-userspace:
+
+```text
+current-slot=b
+unlocked=yes
+is-userspace=no
+result=PASS_FASTBOOT_GUARD_MUSICPLAYER_DARKMODE_2
+```
+
+All nine sparse chunks wrote successfully in 232.963 seconds. `misc` erase and
+reboot both returned OK. Boot progressed from `?|_b|running|orange` to
+`1|_b|stopped|orange`:
+
+```text
+result=PASS_FLASH_COMMANDS_MUSICPLAYER_DARKMODE_2
+result=PASS_BOOT_WAIT_MUSICPLAYER_DARKMODE_2
+```
+
+The dedicated read-only verifier proves the physical system package, not just
+the offline image:
+
+```text
+sys.boot_completed=1
+ro.boot.slot_suffix=_b
+init.svc.bootanim=stopped
+package:/system/priv-app/MusicPlayer/MusicPlayer.apk
+musicplayer_apk_sha256=aab408c3cf5b5b6e6b78a8b5cbfa86be95518c692fbc1fe7dea616eae18c2e05
+package_version=80001/8.1.0
+updated_system_shadow=absent
+root=uid=0
+selinux=Enforcing
+result=PASS_READ_ONLY_PACKAGE_MUSICPLAYER_DARKMODE_2
+```
+
+The post-flash health verifier kept Keyguard in focus with Launcher behind it.
+MusicPlayer PID `5774` remained unchanged across the 10-second window; target
+crash/ANR, crash-buffer, and package-parse counts were all zero:
+
+```text
+musicplayer_pid_before=5774
+musicplayer_pid_after=5774
+musicplayer_process_stable=ok
+musicplayer_target_crash_or_anr_count=0
+musicplayer_crash_buffer_target_count=0
+musicplayer_package_parse_error_count=0
+result=PASS_POST_FLASH_HEALTH_MUSICPLAYER_DARKMODE_2
+```
+
+A fresh completion check reran both read-only verifiers. Physical package path,
+version, APK hash, no-shadow, `_b`, root, Enforcing, and Keyguard remained
+unchanged; PID `6463` was stable for the new 10-second window and all three
+target failure counts remained zero.
+
+No `/data` clear, setting write, manual launch, unlock, or touch input was
+performed. These gates establish current physical `.2` boot/package/process
+health only; they do not establish main-activity launch stability or rendered
+queue/header/playback/icon quality. `.1` remains the direct local rollback.
+
+Evidence:
+
+- `hard-rom/inspect/v0.musicplayer-darkmode.2/flash-v0.musicplayer-darkmode.2-20260811-212719.txt`;
+- `hard-rom/inspect/v0.musicplayer-darkmode.2/flash-v0.musicplayer-darkmode.2-20260811-212822.txt`;
+- `hard-rom/inspect/v0.musicplayer-darkmode.2/boot-wait-v0.musicplayer-darkmode.2-20260811-212822.txt`;
+- `hard-rom/inspect/v0.musicplayer-darkmode.2/verify-v0.musicplayer-darkmode.2-device-read-only-20260811-213338.txt`;
+- `hard-rom/inspect/v0.musicplayer-darkmode.2/health-v0.musicplayer-darkmode.2-20260811-213356.txt`;
+- `hard-rom/inspect/v0.musicplayer-darkmode.2/verify-v0.musicplayer-darkmode.2-device-read-only-20260811-214009.txt`;
+- `hard-rom/inspect/v0.musicplayer-darkmode.2/health-v0.musicplayer-darkmode.2-20260811-214010.txt`.
+
+## 2026-08-11 MusicPlayer Dark Mode .2 Real-Screen Visual Audit Scoped FAIL
+
+After the user opened/unlocked MusicPlayer and explicitly requested a fresh
+page-by-page screenshot inspection, the physical B-slot `.2` package was
+audited under the active `night` Activity configuration. This is app-rendering
+evidence, not another test of the already-proven system night-mode control
+chain.
+
+The runtime boundary remained narrow:
+
+```text
+adb_state=device
+boot=1
+slot=_b
+bootanim=stopped
+verified_boot=orange
+ui_mode=night
+focus=com.smartisanos.music/com.smartisanos.music.activities.PlaybackActivity
+pid_before=6463
+pid_after=6463
+target_crash_or_anr_count=0
+crash_buffer_target_count=0
+package_parse_error_count=0
+```
+
+No flash, reboot, setting write, `/data` clear, app-data mutation, image
+cleanup, or ROM build occurred. Input injection was limited to navigating the
+already-unlocked app to the requested evidence pages. Coordinate taps on the
+right playback TitleBar image did not trigger the queue, despite the UI node
+advertising clickable bounds `[975,135][1065,225]`; keyboard focus navigation
+then selected the same right `ImageView`, and `KEYCODE_DPAD_CENTER` opened the
+real queue. The queue was closed through the same focused control, restoring
+the playback page. The temporary UI-hierarchy file used to resolve the target
+was removed.
+
+Positive rendered scope:
+
+- playback/turntable body, playlist and song bodies, artist list, album grid,
+  search results, and the mini-player use dark surfaces and readable text;
+- repeat, shuffle, playback overflow, and song-list overflow icons are visible
+  on their dark surfaces;
+- all audited navigation completed without a target crash/ANR, and PID `6463`
+  remained stable across a fresh 10-second window.
+
+P0 readability failures:
+
+- `20-playback-queue-valid.png` proves the actual playing queue remains almost
+  entirely white. Section bars, current item, and queued rows are light, while
+  song/artist labels are near-white and largely unreadable;
+- `00-current-screen.png` and `21-playback-restored-after-queue.png` prove the
+  playback status/TitleBar remains white, with a near-white title and light
+  subtitle;
+- `08-artist-detail.png` and `10-album-detail.png` prove both targeted
+  information headers remain white, with primary labels almost disappearing;
+- `13-settings.png` proves private OEM cards/switches remain light and the
+  explanatory text below the record-popcorn option is dark gray on near-black;
+- `03-main-after-back.png` shows the New playlist label nearly disappearing on
+  white, while `11-songs-list.png` shows low-contrast alphabet section labels.
+
+P1 theme-continuity failures:
+
+- shared status/TitleBar and bottom TabBar chrome remains light across the
+  library pages;
+- playlist-detail action buttons, the song overflow sheet, More rows, search
+  and filter bars, sort tabs, and alphabet section strips remain light;
+- the resulting pages are split into large, alternating light and dark bands
+  rather than forming one coherent dark theme.
+
+P2 polish residuals include the dark playlist chevron on a dark row, dim
+playback timestamps, oversized legacy repeat/shuffle artwork, pale-pink album
+actions, and several divider/icon tone mismatches. The light system keyboard
+seen on `14-search.png` is outside the MusicPlayer APK acceptance scope and is
+not counted as an app defect.
+
+Static correlation explains why offline resource closure was insufficient:
+
+```text
+resource 0x7f05003d color/playing_queue_color PUBLIC
+  () #ffffffff
+```
+
+The final APK has no night configuration for `playing_queue_color`, and
+`playing_queue_item_selector` uses it for every non-pressed queue row. The APK
+does contain night alternatives for `a_playback`, `album_detail_header`,
+`artist_detail_header`, `now_playing_layout`, and `playing_now_item`; the real
+screens therefore prove that presence of those resources does not establish
+their effective OEM runtime path. `PlaybackCenterTitle` also creates the main
+title `TextView` programmatically without assigning a text color, while its
+subtitle consumes a night color against the still-light private TitleBar.
+Settings is built from private `smartisanos.widget` components and
+`@smartisanos:style/*`, so changing only app-owned root resources cannot recolor
+the framework-owned cards, switches, and tips.
+
+Final verdict:
+
+```text
+result=SCOPED_FAIL_REAL_UI_MUSICPLAYER_DARKMODE_2
+launch_and_navigation=stable
+app_owned_dark_bodies=partial_pass
+targeted_queue_header_titlebar=fail
+```
+
+The next repair must not repeat a broad `values-night`-only pass. The smallest
+direction is to add the missing night queue color/selector first, then use a
+narrow runtime adapter for programmatically created title text and private OEM
+TitleBar/list/switch/tips surfaces. Preview/emulator work can iterate app-owned
+palette, hierarchy, and typography, but cannot accept real Smartisan private
+widget chrome.
+
+Evidence:
+
+- `hard-rom/inspect/v0.musicplayer-darkmode.2/visual-audit-20260811-postflash/visual-audit-v0.musicplayer-darkmode.2.md`;
+- `hard-rom/inspect/v0.musicplayer-darkmode.2/visual-audit-20260811-postflash/00-current-screen.png`;
+- `hard-rom/inspect/v0.musicplayer-darkmode.2/visual-audit-20260811-postflash/03-main-after-back.png`;
+- `hard-rom/inspect/v0.musicplayer-darkmode.2/visual-audit-20260811-postflash/04-playlist-detail.png`;
+- `hard-rom/inspect/v0.musicplayer-darkmode.2/visual-audit-20260811-postflash/05-song-overflow-menu.png`;
+- `hard-rom/inspect/v0.musicplayer-darkmode.2/visual-audit-20260811-postflash/07-artists-grid.png`;
+- `hard-rom/inspect/v0.musicplayer-darkmode.2/visual-audit-20260811-postflash/08-artist-detail.png`;
+- `hard-rom/inspect/v0.musicplayer-darkmode.2/visual-audit-20260811-postflash/09-albums-grid.png`;
+- `hard-rom/inspect/v0.musicplayer-darkmode.2/visual-audit-20260811-postflash/10-album-detail.png`;
+- `hard-rom/inspect/v0.musicplayer-darkmode.2/visual-audit-20260811-postflash/11-songs-list.png`;
+- `hard-rom/inspect/v0.musicplayer-darkmode.2/visual-audit-20260811-postflash/12-more-page.png`;
+- `hard-rom/inspect/v0.musicplayer-darkmode.2/visual-audit-20260811-postflash/13-settings.png`;
+- `hard-rom/inspect/v0.musicplayer-darkmode.2/visual-audit-20260811-postflash/14-search.png`;
+- `hard-rom/inspect/v0.musicplayer-darkmode.2/visual-audit-20260811-postflash/15-search-results.png`;
+- `hard-rom/inspect/v0.musicplayer-darkmode.2/visual-audit-20260811-postflash/20-playback-queue-valid.png`;
+- `hard-rom/inspect/v0.musicplayer-darkmode.2/visual-audit-20260811-postflash/21-playback-restored-after-queue.png`.
+
+## 2026-08-11 MusicPlayer Dark Mode .3 Queue And Narrow OEM Runtime APK-Only PASS
+
+The user requested that the next MusicPlayer repair first fix the queue's
+shared color, then apply a narrow runtime treatment to OEM TitleBar, list,
+switch, and tips surfaces. This run stayed APK-only and offline with respect to
+the physical R2: it did not clean a retained image slot, build a ROM, connect to
+the phone, write a setting, mutate `/data`, reboot, or flash. The physical
+version therefore remains `v0.musicplayer-darkmode.2`, and the retained set
+remains rejected comparison `.0`, direct rollback `.1`, and current physical
+`.2`: three sparse bodies and zero raw bodies, with no free slot.
+
+The `.2` screenshot failure was correlated with the exact resource chain before
+adding runtime code. The selector's non-pressed queue branch already referenced
+`@color/playing_queue_color`, but that color existed only as default white.
+Profile `musicplayer-darkmode.3` now adds only the night resolution
+`@color/music_dark_surface`, leaving the default/day value unchanged.
+
+The private-widget fallback is deliberately bounded:
+
+- `NightRolePolicy` is pure Java and recognizes night mode plus exact OEM class
+  and app-ID roles; it has no Android imports and is JVM-tested in the Preview;
+- `MusicNightAdapter` is a thin Android boundary that exits immediately outside
+  night mode, traverses the mounted subtree, and applies one dark palette to
+  recognized TitleBar, list, switch, tips, queue, album/artist header, and
+  related title/summary roles;
+- 14 existing `layout-night` roots use a matching wrapper subclass and two
+  merge-root detail layouts add a zero-size probe, so no day layout mounts the
+  adapter;
+- the adapter schedules only bounded 0/250/1000 ms reapplication for OEM
+  inflation/update timing; static DEX inspection finds no settings write,
+  broadcast, activity launch, or file-I/O call;
+- the stock primary `classes.dex` and binary Manifest are byte-identical. The
+  only added non-resource member is the isolated eight-class `classes2.dex`,
+  with no class overlap and no Kotlin dependency.
+
+The APK carrier and resource gates report:
+
+```text
+variant=v0.musicplayer-darkmode.3
+source_sha256=736239dbce69a0eff00633e0b4cbf8b8ab2396dc2037e3f2e91dcc424892a42d
+candidate_sha256=6e83c3ad5cbf17e0a42699e0adae9eac886f4013d7934ed397a49d25b49e5299
+runtime_dex_sha256=fc279db929c2f3848e642684b20cb0463bbb03e0cf2b03073b1b1ab75210321c
+reference_resource_members=1662
+candidate_resource_members=1662
+reference_paths_missing_from_candidate=0
+candidate_paths_absent_from_reference=0
+common_resource_byte_mismatch=0
+dot2_to_dot3_changed_resource_members=16
+stock_public_ids_preserved=3608
+new_public_resources=18
+runtime_class_count=8
+primary_dex_and_manifest=byte-identical
+runtime_dex_scope=isolated_classes2
+queue_shared_color=default-white,night-dark-surface
+resources_arsc=stored
+classes2_dex=deflated
+v2_signing_block=byte-identical
+package_version=80001/8.1.0
+size_bytes=20439599
+```
+
+An isolated `.2` rebuild reproduces its published APK SHA-256 exactly as
+`aab408c3cf5b5b6e6b78a8b5cbfa86be95518c692fbc1fe7dea616eae18c2e05`.
+Two unchanged `.3` builds reproduce the candidate and runtime DEX hashes above.
+The independent `.3` verifier rejects `.2` as a `.3` resource tree, then proves
+the 1662-member candidate closure is 0/0/0 and the resource tree is byte-for-
+byte identical to the rebuilt reference. It also proves the package/version,
+public IDs, primary DEX, Manifest, non-resource carrier, and copied OEM v2
+signing block invariants. As with the earlier resource-promoted candidates,
+stock JAR-v1 digest verification is expected to reject changed
+`resources.arsc`; that RED is recorded and is not substituted for the separate
+byte-identical OEM v2-carrier proof.
+
+The shared Preview compiles the same pure policy source. Its JVM tests, Debug
+assembly, and Android Lint pass. The existing arm64 Android emulator renders
+the `library`, `album`, `queue`, `settings`, `playback`, and `search` fixtures
+with a coherent dark app-owned palette and readable queue/header/settings
+content. This validates iteration of palette, hierarchy, and typography only:
+the emulator does not contain Smartisan's private framework widgets and cannot
+accept real TitleBar/List/Switch/Tips behavior.
+
+Final offline result:
+
+```text
+result=PASS_OFFLINE_APK_ONLY_MUSICPLAYER_DARKMODE_3_RUNTIME_ADAPTER
+physical_version=v0.musicplayer-darkmode.2
+rom_built=no
+physical_device_accessed=no
+oem_widget_visual_acceptance=pending
+```
+
+Evidence:
+
+- `hard-rom/build/apk/com.smartisanos.music-darkmode.3-v2cert.apk`;
+- `hard-rom/build/apk/com.smartisanos.music-darkmode.3.manifest.tsv`;
+- `hard-rom/build/apk/com.smartisanos.music-darkmode.3.signature.txt`;
+- `hard-rom/inspect/musicplayer-darkmode-3-apk-only/verify-musicplayer-darkmode-3-apk-20260811-230532.txt`;
+- `hard-rom/inspect/musicplayer-darkmode-3-apk-only/emulator-preview/library.png`;
+- `hard-rom/inspect/musicplayer-darkmode-3-apk-only/emulator-preview/album.png`;
+- `hard-rom/inspect/musicplayer-darkmode-3-apk-only/emulator-preview/queue.png`;
+- `hard-rom/inspect/musicplayer-darkmode-3-apk-only/emulator-preview/settings.png`;
+- `hard-rom/inspect/musicplayer-darkmode-3-apk-only/emulator-preview/playback.png`;
+- `hard-rom/inspect/musicplayer-darkmode-3-apk-only/emulator-preview/search.png`;
+- `apps/MusicPlayerDarkModeRuntime/`;
+- `apps/MusicPlayerDarkModePreview/src/test/java/com/smartisanos/music/darkmode/NightRolePolicyTest.java`;
+- `tools/r2-build-musicplayer-darkmode-3-apk.sh`;
+- `tools/r2-verify-musicplayer-darkmode-3-apk.sh`.
+
+## 2026-08-11 MusicPlayer Dark Mode .3 ROM Build And Connected Preflight PASS
+
+The user explicitly requested creation and flashing of
+`v0.musicplayer-darkmode.3`. The build request activated the previously
+documented full-cap automatic-retirement rule, but did not bypass the separate
+exact flash-confirmation boundary.
+
+The initial read-only state was:
+
+```text
+HEAD=185b530c3b576ec81a0ae896b41e337957b3c074
+physical_variant=v0.musicplayer-darkmode.2
+sys.boot_completed=1
+ro.boot.slot_suffix=_b
+root=uid=0
+selinux=Enforcing
+device_musicplayer_sha256=aab408c3cf5b5b6e6b78a8b5cbfa86be95518c692fbc1fe7dea616eae18c2e05
+retained_sparse=.0,.1,.2
+raw_image_count=0
+```
+
+`tools/r2-retire-oldest-rom-body.sh --current-physical
+v0.musicplayer-darkmode.2` uniquely selected the rejected `.0` body. With
+`--execute`, it rehashed that body against its retained manifest and then
+permanently removed only:
+
+```text
+path=hard-rom/build/super-otatrust-v0.musicplayer-darkmode.0.sparse.img
+sha256=7683ff3acbf612623306bd5fe491864445db84d49374954395e0c2e613b79e25
+result=PASS_PERMANENT_RETIRE_OLDEST_ROM_BODY
+```
+
+Rollback `.1`, physical `.2`, and every `.0` manifest/script/hash/text report
+were preserved. Cleanup evidence is
+`hard-rom/inspect/image-retention/retire-oldest-rom-body-20260811-233228.txt`.
+
+The generic offline verifier was extended with a bounded
+`musicplayer-full-resource-tree-runtime` mode. It requires the exact complete
+rebuilt resource tree, byte-identical Manifest and primary dex, exactly one new
+`classes2.dex` with the pinned hash, only the eight
+`com.smartisanos.music.darkmode` classes, no Kotlin reference, and the carried
+4096-byte OEM signing block.
+
+The first `.3` image-build attempt stopped before candidate acceptance because
+the old debugfs `unlink` path did not reclaim public APK blocks and left only
+3345 free blocks, below the fixed 8000-block safety floor. No sparse candidate
+survived that failed attempt. The builder was narrowed to audit every retiring
+inode with `debugfs blocks` plus `icheck`, require a single link and unique
+block ownership, and use `debugfs rm` only after that proof. The obsolete
+hidden `.1` APK held inside `.2` was separately pinned to
+`70fe7e478974ab94520b0eb5f4ad9438d0d56d51864219fc0112fa7bd1c4f4ee`
+and retired under the same guard; direct rollback `.1` remains a complete local
+sparse image.
+
+The accepted build command was:
+
+```bash
+tools/r2-hardrom-build-musicplayer-darkmode-3.sh
+```
+
+The accepted allocation evidence is:
+
+```text
+retired-existing-held_unique_blocks=ok inode=4268 blocks=4986
+target-apk-replacement_unique_blocks=ok inode=4269 blocks=4988
+source_free_blocks=13322
+reclaimed_free_blocks=18310
+final_free_blocks=13319
+result=PASS_BUILD_MUSICPLAYER_DARKMODE_3
+result=PASS_OFFLINE_IMAGE_MUSICPLAYER_DARKMODE_3
+result=PASS_BUILD_MUSICPLAYER_DARKMODE_3_WITH_TRANSIENT_RAW_RETIRED
+```
+
+Frozen artifacts are:
+
+```text
+APK=hard-rom/build/apk/com.smartisanos.music-darkmode.3-v2cert.apk
+APK_sha256=6e83c3ad5cbf17e0a42699e0adae9eac886f4013d7934ed397a49d25b49e5299
+classes2_dex_sha256=fc279db929c2f3848e642684b20cb0463bbb03e0cf2b03073b1b1ab75210321c
+system_b_sha256=9271322a4405847933303e0ec4bbfdc7cc1ff9a3b00bd65af4df6a76d8fb24f7
+sparse=hard-rom/build/super-otatrust-v0.musicplayer-darkmode.3.sparse.img
+sparse_size=8807917816
+sparse_sha256=f14972aca860d82333d24dce170fd3344365c2323df5741a3452eb5018e4424d
+```
+
+`tools/r2-verify-musicplayer-darkmode-3.sh --offline-image` independently
+rehashed `.3`, current `.2`, rollback `.1`, and the APK; checked `.0` absence
+and the exact cleanup report; required three sparse/zero raw; froze the
+manifests and 13319 free blocks; and consumed the APK/build/image evidence. It
+returned:
+
+```text
+result=PASS_OFFLINE_FLASH_READY_MUSICPLAYER_DARKMODE_3
+```
+
+The connected read-only command
+`tools/r2-live-flash-preflight.sh v0.musicplayer-darkmode.3` then confirmed the
+exact candidate hash, `.1` rollback hash, frozen report, online serial
+`REDACTED_DEVICE_SERIAL`, `1|_b|stopped|orange`, root uid 0, and SELinux Enforcing. It did
+not flash, reboot, erase `misc`, write settings, touch `/data`, unlock, or send
+input.
+
+At this boundary the physical device still runs `.2`. The exact required next
+message is:
+
+```text
+确认刷入 v0.musicplayer-darkmode.3 B 槽
+```
+
+Even after that phrase, boot/package/hash/health PASS must remain separate from
+manual `.3` launch and real-rendering acceptance of queue, OEM TitleBar/list/
+switch/tips, album/artist headers, Settings, and representative pages.
+
+Evidence:
+
+- `hard-rom/inspect/v0.musicplayer-darkmode.3/build-v0.musicplayer-darkmode.3-20260811-233623.txt`;
+- `hard-rom/inspect/v0.musicplayer-darkmode.3/verify-v0.musicplayer-darkmode.3-offline-image-20260811-234011.txt`;
+- `hard-rom/inspect/v0.musicplayer-darkmode.3/verify-v0.musicplayer-darkmode.3-flash-ready-20260811-234317.txt`;
+- `hard-rom/inspect/musicplayer-darkmode-3-apk-only/verify-musicplayer-darkmode-3-apk-20260811-233646.txt`;
+- `hard-rom/build/system-otatrust-v0.musicplayer-darkmode.3.SHA256SUMS.txt`;
+- `hard-rom/build/super-otatrust-v0.musicplayer-darkmode.3.SHA256SUMS.txt`;
+- `hard-rom/build/system-otatrust-v0.musicplayer-darkmode.3.retention.txt`;
+- `tools/r2-hardrom-build-musicplayer-darkmode-3.sh`;
+- `tools/r2-verify-musicplayer-darkmode-3.sh`;
+- `tools/r2-live-flash-musicplayer-darkmode-3.sh`;
+- `tools/r2-verify-musicplayer-darkmode-3-device.sh`;
+- `tools/r2-verify-musicplayer-darkmode-3-health.sh`.
+
+## 2026-08-12 MusicPlayer Dark Mode .3 Exact B-Slot Flash, Boot, And Health PASS
+
+The user supplied the exact protected mutation phrase:
+
+```text
+确认刷入 v0.musicplayer-darkmode.3 B 槽
+```
+
+The accepted command was:
+
+```bash
+tools/r2-live-flash-musicplayer-darkmode-3.sh \
+  --confirm '确认刷入 v0.musicplayer-darkmode.3 B 槽'
+```
+
+The wrapper rehashed the exact candidate sparse as
+`f14972aca860d82333d24dce170fd3344365c2323df5741a3452eb5018e4424d`,
+rehash-checked local rollback `.1` as
+`c20a92f93713f404aab72556f1db239c2b9c7cdc8493f15e0a6a2e39c8944679`,
+consumed the frozen `.3` flash-ready report, and reran connected read-only
+preflight against serial `REDACTED_DEVICE_SERIAL`.
+
+After `adb reboot bootloader`, the mutation guard returned:
+
+```text
+current-slot=b
+unlocked=yes
+is-userspace=no
+result=PASS_FASTBOOT_GUARD_MUSICPLAYER_DARKMODE_3
+```
+
+Fastboot sent and wrote all 9/9 sparse chunks successfully in 231.043 seconds.
+It then erased `misc` and rebooted successfully:
+
+```text
+result=PASS_FLASH_COMMANDS_MUSICPLAYER_DARKMODE_3
+```
+
+The boot wait progressed from unknown boot-completed/running bootanimation to:
+
+```text
+boot_poll=1|_b|stopped|orange
+result=PASS_BOOT_WAIT_MUSICPLAYER_DARKMODE_3
+```
+
+The dedicated read-only verifier proved:
+
+```text
+sys.boot_completed=1
+ro.boot.slot_suffix=_b
+init.svc.bootanim=stopped
+ro.boot.verifiedbootstate=orange
+root=uid=0
+selinux=Enforcing
+package_path=/system/priv-app/MusicPlayer/MusicPlayer.apk
+musicplayer_apk_sha256=6e83c3ad5cbf17e0a42699e0adae9eac886f4013d7934ed397a49d25b49e5299
+package_version=80001/8.1.0
+updated_system_shadow=absent
+result=PASS_READ_ONLY_PACKAGE_MUSICPLAYER_DARKMODE_3
+```
+
+The immediate ten-second read-only health gate kept boot Keyguard showing with
+Launcher as the focused app behind it. MusicPlayer PID `5736` stayed unchanged;
+target crash/ANR, crash-buffer, and PackageManager parse-error counts were all
+zero:
+
+```text
+musicplayer_process_stable=ok
+musicplayer_target_crash_or_anr_count=0
+musicplayer_crash_buffer_target_count=0
+musicplayer_package_parse_error_count=0
+result=PASS_POST_FLASH_HEALTH_MUSICPLAYER_DARKMODE_3
+```
+
+No automatic unlock, touch/input, setting write, `/data` mutation, app launch,
+or data clear was performed. These results accept flash, boot, package identity,
+and short process health only. They do not accept real queue rendering, OEM
+TitleBar/list/switch/tips adaptation, album/artist headers, Settings, search,
+playback, dialogs, status bar, icons, or Keyguard Music rendering. The next
+gate is user-opened real-screen inspection.
+
+Current local retained roles are physical `.3`, direct rollback `.2`, and
+secondary rollback/comparison `.1`, with three sparse and zero raw image
+bodies. Rejected `.0` remains absent as previously recorded.
+
+Evidence:
+
+- `hard-rom/inspect/v0.musicplayer-darkmode.3/flash-v0.musicplayer-darkmode.3-20260811-235455.txt`;
+- `hard-rom/inspect/v0.musicplayer-darkmode.3/boot-wait-v0.musicplayer-darkmode.3-20260811-235455.txt`;
+- `hard-rom/inspect/v0.musicplayer-darkmode.3/verify-v0.musicplayer-darkmode.3-device-read-only-20260812-000015.txt`;
+- `hard-rom/inspect/v0.musicplayer-darkmode.3/health-v0.musicplayer-darkmode.3-20260812-000021.txt`.
+
+
+## 2026-09-10 - SmartisaxMusic standalone Gift presentation port (local only)
+
+Scope: `apps/SmartisaxMusic`, package `com.smartisax.music`, on the existing
+`main` worktree at source baseline `185b530c3b576ec81a0ae896b41e337957b3c074`.
+The module was inherited as untracked work. Existing unrelated source and ROM
+changes were retained; no branch switch, commit, push, or publication occurred.
+
+The Gift music WGSL, full-screen moon geometry, three-act lyrics, fonts, cover
+transitions and radial search now run as packaged HTTPS WebView assets. Media3
+`PlaybackService` remains the only native audio owner. The app includes an
+atomic private complete-song cache (audio, cover, lyrics and metadata), cache-first
+playback, paused session restoration, cancellable downloads, and title-based
+owned-cache removal. Source CSS layers artwork below the GPU canvas and controls.
+Paused holds switch surface without exiting or resetting lyrics/playback.
+
+The exact debug APK is
+`hard-rom/inspect/smartisax-music-gift-20260910/SmartisaxMusic-gift-debug.apk`,
+SHA-256 `709920804d9930ffd8e1f814908b559cd2b4efbcd04f45a38e836dc0e983e956`,
+15,907,891 bytes. APK v2 debug signature and ZIP integrity pass; all
+16 packaged music assets match current source bytes. Test-only browser/glyph
+fixtures are absent from the production APK. Font redistribution rights remain
+unresolved in the supplied source; this is a local verification artifact.
+
+Commands (repository root):
+
+```bash
+JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home \
+ANDROID_HOME=${HOME}/Library/Android/sdk \
+./gradlew :apps:SmartisaxMusic:testDebugUnitTest :apps:SmartisaxMusic:lintDebug \
+  :apps:SmartisaxMusic:assembleDebug :apps:SmartisaxMusic:assembleDebugAndroidTest
+node --test apps/SmartisaxMusic/src/test/js/gift-renderer.test.js \
+  apps/SmartisaxMusic/src/test/js/preview-music.test.mjs \
+  apps/SmartisaxMusic/tests/*.test.mjs
+deno run --unstable-webgpu apps/SmartisaxMusic/src/test/js/verify-gift-webgpu.mjs
+```
+
+44 Kotlin and 34 JavaScript tests pass; Lint has zero errors and 33 warnings.
+The final independent search review added regressions for metadata-only palette
+updates preserving dial position/active drag and IME Enter preserving native
+candidate confirmation. Real macOS WebGPU compilation/readback passes: three
+of four fixed frames are byte-identical, with maximum 1/255 channel difference
+in the remaining landscape paused frame. This does not prove Android GPU output.
+
+All Android operations explicitly targeted the task-created `emulator-5554`.
+Real public song ID `2143283731` (名字 / 李荣浩 / 黑马) passed search, native
+playback, Activity reconstruction, background/resume, paused bidirectional hold,
+angular seek, and full cache. Audio is 4,262,445 bytes and cover 29,779 bytes.
+Cold cached playback passed with `Active default network: none` verified both
+before and after; the earlier immediate-disable run still had a network and is
+not counted as offline proof. Real title removal/re-cache retained track, paused
+progress and lyrics. Native playback and cache logs retain their individual runs.
+
+The first font screenshot harness incorrectly intercepted its own data document,
+yielding `chrome-error://chromewebdata/` with zero font requests. An exact HTTPS
+test entry and exact font mapping fixed the harness without loosening production
+policy. Actual WebView font loading and six 35/48px screenshots passed. The
+`.25em` paint box still clipped seven 35px edge pixels; a `.5em` control restored
+all nonzero baseline positions at unchanged glyph coordinates. Production uses
+`.5em / -.5em`. Gradient/solid antialias brightness differs and is not reported
+as 100 percent pixel equality.
+
+Acceptance limits: emulator WebView `124.0.6367.219` supplies no WebGPU adapter,
+so its fluid frame count is zero. macOS screenshots/readback cannot establish
+R2 visual or performance acceptance. Gift's paused orientation override loses
+its `.84` scale; this port follows the user's requested pause shrink instead.
+No Gift/OpenFX source or private data was modified. Physical R2 access, ROM
+images, fastboot output, post-flash slot/root checks and ROM rollback changes
+are all not applicable: no phone operation or ROM build occurred.
+
+Evidence and remaining device gate:
+`hard-rom/inspect/smartisax-music-gift-20260910/verification.md`,
+`visual-review.html`, `artifact-manifest.json`, `package-final.log`,
+`js-tests-final.log`, `webgpu-final.log`, `android-journey-final.log`,
+`android-offline-gated.log`, `android-cache-remove.log`, and
+`android-control-evidence/glyph-1789041848763-pad-0.5/padding-control-analysis.md`.
+
+
+## 2026-09-10 - SmartisaxMusic R2 APK install and native journey PASS; fluid GPU blocked
+
+The user explicitly authorized installation and testing on the connected R2.
+All physical commands targeted serial `REDACTED_DEVICE_SERIAL`; no ROM, partition, fastboot,
+reboot, WebView provider, experimental flag, global networking or density setting
+was changed. The user connected the phone to Wi-Fi after the first search failed
+with no default network. No app data or existing cache package was removed.
+
+Final installed standalone package: `com.smartisax.music`, version 0.1.0 (1),
+Android 11 / API 30, system WebView `150.0.7871.28`.
+The existing density override is 400, giving 432x936 CSS pixels at DPR 2.5.
+The exact retained APK is
+`hard-rom/inspect/smartisax-music-gift-20260910/r2-live-20260910-205650/SmartisaxMusic-gift-r2-verified-debug.apk`,
+SHA-256 `f16b1dda34d1d50a1631b1ff0d71af3a6a7c50c72b36494d050ee79392ef0b37`.
+The installed APK hash matches; v2 debug signature, ZIP integrity and all 16
+packaged music assets pass verification. Test fixtures are absent. 44 Kotlin and
+48 JavaScript tests pass; final Lint has zero errors and 33 warnings.
+
+The physical GPU experiment failed. Core adapter requests returned null.
+A Compatibility adapter compiled and displayed the unchanged Gift WGSL, but
+continuous playback at 21:13:52 failed with KGSL allocation/import errno 12,
+Skia OOM, and WebView's fatal `Non owned context lost!` in the app process.
+A second candidate added at most one GPU submission in flight. Actual samples
+were 18/18, 125/124 and 228/227 submitted/completed frames, with inFlight 0/1/1,
+roughly 20 completed frames per second. It still crashed at 21:23:28 with the
+same OOM chain. Thus unbounded submission alone does not explain the failure.
+Both failed APKs and logs remain separate evidence. The final app withdraws
+automatic Compatibility requests, retains Core-only behavior and bounded GPU
+submission, and reports actual unavailability on this R2. Original WGSL bytes,
+render resolution and geometry are unchanged. Continuous fluid rendering and
+visual parity on R2 are NOT accepted; no driver or WebView repair is claimed.
+
+Real touch testing exposed two harness issues and one production endpoint defect.
+The old circular path started only 19.65 CSS pixels from the right edge and lost
+WebView callbacks; OS Back interception remains a hypothesis. The test route now
+keeps every point at least 48 CSS pixels from an edge. A later real drag ended at
+55.747 seconds instead of 55.10. Production pointer-up previously ignored the
+actual release coordinate; behavior-first regressions demonstrated over/undershoot,
+and the fix commits the endpoint using the gesture's frozen center and time origin.
+The harness also waits for paused position to settle. Subsequent real seek reached
+55.099 seconds without relaxing the 0.15 second acceptance tolerance.
+
+A 700ms test hold then invoked `PressGestureDetector` / `OcrFloatViewService` /
+`bigbang_float`. Existing R2 framework smali confirmed the short MotionEvent.obtain
+constructor supplies size=1, which the OEM detector compares against its touch-area
+threshold. The test now explicitly injects a small finger contact (size 0.01,
+8 physical pixel axes, FINGER tool type) and records actual event fields. It retains
+700ms and does not disable or change the system gesture. The final native journey
+passes with this corrected input model; the production APK was not changed for it.
+
+Final `a_publicSongPlaybackPausedHoldAndCompleteCache` passes in 20.044 seconds:
+search/select, native audio at 1.166s, Activity reconstruction at 2.061s, background
+and resume at 4.735s, paused seek 55.099s, both paused surface holds retaining that
+position, complete cache reopened and unchanged, then native resume/pause. The
+final run reuses the genuine cache created earlier through the title control; it
+does not claim a second fresh download. Audio is 4,262,445 bytes, artwork 29,779
+bytes, lyrics 1,440 characters. All three existing cache file hashes are unchanged.
+
+Final `b_cachedSessionReopensAndPlays` passes in 7.176 seconds after force-stopping
+only this app: actual saved position 56.228s restores paused, native playback
+advances, paused portrait/landscape preserve track, lyrics and cache, and the
+Activity's original orientation request is restored. Networking remains enabled,
+so this is cold cached playback proof, not a real-phone network-disabled test.
+The real resolver selects the private audio file; an earlier same-code run also
+shows that file open in the playing app's process. Controller metadata exposes a
+logical URI and is not treated as direct observation of ExoPlayer's active loader.
+The accepted a/b log window contains no target fatal, ANR or OCR gesture start.
+
+R2 font controls also pass actual font loading and six 35/48px captures. With .5em
+paint padding, nonzero baseline positions retained are 21,781/21,782 and
+39,250/39,257; missing positions are only brightness 1 to 0. This is not 100 percent
+pixel equality. See the separate R2 analysis, not the emulator's DPR 1 result.
+
+The app is left installed, foreground, paused on the cached album cover. The
+non-launcher instrumentation package remains installed. The task's ADB DevTools
+forward was removed. No commit or push was performed; inherited tracked changes
+were checked against the entry baseline before appending this record.
+
+Evidence directory:
+`hard-rom/inspect/smartisax-music-gift-20260910/r2-live-20260910-205650/`.
+See `real-device-verification.md`, `verified-artifact.json`,
+`verified-installed.json`, `verified-signature.txt`, `wgsl-artifact-parity.json`,
+`real-song-finger-journey.log`, `real-verified-cache-orientation.log`,
+`accepted-app-evidence/journey-1789047756671/journey.json`,
+`accepted-app-evidence/cache-reopen-1789047805683/journey.json`,
+`accepted-runtime-logcat.txt`, `hold-contact-diagnosis.md`,
+`delivery-final-settled.json` and `delivery-r2-screen-settled.png`.

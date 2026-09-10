@@ -5,15 +5,9 @@
 Smartisax customizes Smartisan R2 Smartisan OS 8.5.3 through verified hard-ROM
 image builds, fastboot flashing, and live-device validation.
 
-## First Reads
+## Task Entry
 
-1. Read `README.md` for project status and layout.
-2. Load `.agents/skills/smartisan-r2-hardrom/SKILL.md` before ROM, root,
-   fastboot, system-app, overlay, or framework work.
-3. Use `docs/README.md` as the documentation index.
-4. Use `docs/index/` for split topic indexes and long-document navigation.
-5. Use `docs/hard-rom-ota-trust.md` as the chronological evidence log.
-6. Use `docs/v0.5-debloat-candidates.md` when choosing the next debloat set.
+Read `README.md` for the project overview. Load `.agents/skills/smartisan-r2-hardrom/SKILL.md` for ROM, root, fastboot, system-app, overlay, or framework work, then only its matching reference. Use `docs/README.md` and `docs/index/` to locate evidence; consult the chronological log or debloat list only when the task needs them.
 
 ## Operating Rules
 
@@ -29,44 +23,26 @@ image builds, fastboot flashing, and live-device validation.
   rollback, and at most one pending/comparison body. Raw partition images may
   exist transiently during an active build and independent verification, but
   must be retired after the sparse candidate is accepted because they can be
-  re-extracted. Before producing another body, count both forms; if the cap is
-  occupied, stop and ask the user which exact superseded body to archive or
-  delete. Never silently overwrite or remove a retained image; preserve its
-  scripts, manifests, hashes, and text evidence. Source OTA ZIPs outside
-  `hard-rom/build/` are archives, not retained build-image slots.
+  re-extracted. Before producing another body, count both forms. For an
+  explicitly requested new ROM build, a full cap authorizes the bounded
+  `tools/r2-retire-oldest-rom-body.sh --current-physical <variant> --execute`
+  cleanup: permanently delete only the unique oldest local sparse that is not
+  the current physical image, and only after its hash matches the retained
+  manifest. Preserve scripts, manifests, hashes, and text evidence. Refuse and
+  ask the user if raw images exist, the oldest target is ambiguous, its hash
+  does not match, or no non-current sparse is eligible. Never auto-delete the
+  current physical image, cold archives, or source OTA ZIPs outside
+  `hard-rom/build/`; those ZIPs are not retained build-image slots.
 - After every flash, verify slot, `sys.boot_completed`, root, keyguard/launcher
   state, and package results before proceeding.
 - Record successful and failed experiments in `docs/hard-rom-ota-trust.md`.
 - Keep project docs and project skills updated when the workflow changes.
 
-## Safety Model
+## Verification And Device Access
 
-This project treats "can flash" and "can boot" as different things. The safe
-loop is:
+Follow the skill's build/preflight/flash/post-boot loop. Offline image verification, successful boot, and feature acceptance are separate gates; report the evidence actually obtained.
 
-1. Inspect static ROM evidence and current live/device state when needed.
-2. Build the smallest candidate from the latest suitable live-proven baseline.
-3. Verify image hashes, partition extents, fsck, dumped APK hashes, ZIP
-   integrity, and FEC/AVB metadata offline.
-4. Run `tools/r2-live-flash-preflight.sh` for the exact candidate.
-5. Flash only after explicit confirmation.
-6. Erase `misc` after flashing.
-7. Boot and verify slot, root, keyguard/launcher, package state, and feature
-   behavior.
-8. Record evidence before the next experiment.
-
-Local rollback command when the device is already in bootloader fastboot:
-
-```bash
-fastboot -s REDACTED_DEVICE_SERIAL flash super hard-rom/build/super-otatrust-v0.4-debloat-exact-current.sparse.img
-fastboot -s REDACTED_DEVICE_SERIAL erase misc
-fastboot -s REDACTED_DEVICE_SERIAL reboot
-```
-
-Anything that touches the physical phone over USB/ADB/fastboot must use
-non-sandboxed execution. Do not flash, reboot, erase, uninstall, clear `/data`,
-or run cleanup scripts with side effects without explicit confirmation for that
-exact step.
+Physical-phone USB/ADB/fastboot access uses the configured non-sandboxed execution path. Obtain authorization for the specific device operation; never flash, reboot, erase, uninstall, clear `/data`, or run mutating cleanup without its explicit confirmation. Reuse a confirmation already given for that exact operation, and do not contact the device for an offline-only task.
 
 ## Technical Boundaries
 
@@ -80,14 +56,3 @@ exact step.
 - Avoid touching framework, services, SystemUI, Launcher, Keyguard, Settings,
   telephony, package installer, permission controller, and providers unless the
   user explicitly selects that higher-risk tier.
-
-## Useful Commands
-
-```bash
-tools/r2-root.sh status
-tools/r2-root.sh cmd 'id; getenforce; getprop ro.boot.slot_suffix'
-
-fastboot -s REDACTED_DEVICE_SERIAL getvar current-slot
-fastboot -s REDACTED_DEVICE_SERIAL getvar unlocked
-fastboot -s REDACTED_DEVICE_SERIAL getvar is-userspace
-```

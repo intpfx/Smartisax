@@ -1,0 +1,27 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SmartisaxMusic · 浏览器视觉 QA</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#171a22;color:#eee;font:13px/1.55 system-ui,sans-serif}header{padding:16px 22px;border-bottom:1px solid #343a48}h1{font-size:17px;margin:0 0 6px}p{margin:4px 0;color:#c2c7d2}main{display:flex;align-items:flex-start;gap:24px;padding:20px;overflow:auto}iframe{display:block;width:390px;height:844px;flex:none;border:0;background:#020308;box-shadow:0 0 0 1px #444}nav{width:265px;flex:none}button,input,select{font:inherit;background:#282e3a;color:#eee;border:1px solid #505c70;border-radius:5px;padding:7px;margin:4px 4px 4px 0}button{cursor:pointer}label{display:block;margin-top:14px}input{width:100px}output{display:block;white-space:pre-wrap;overflow-wrap:anywhere;color:#b7cbd6;padding-top:14px}a{color:#b9c7ff}
+</style></head><body>
+<header><h1>SmartisaxMusic 浏览器视觉 QA · 不进入 APK</h1>
+<p>实际打包资源 + 公开 GD/网易封面与歌词。初始为《名字》李荣浩 · 黑马，54.93 秒暂停视觉夹具。原参考实测时长 266.342729 秒。</p>
+<p>点击月面或“真实浏览器播放”才请求 HTMLAudioElement 音频；这不验证 Android Media3、后台服务或原生缓存。缓存菜单仅模拟外观并明确标注。</p></header>
+<main><iframe id="player" title="真实打包的 SmartisaxMusic 界面" src="/music/index.html?time=54.93&surface=fluid" allow="autoplay"></iframe>
+<nav><button id="portrait">390 × 844 竖屏</button><button id="landscape">844 × 390 横屏</button>
+<label>固定暂停时间 <input id="time" type="number" value="54.93" min="0" step="0.01"><button id="seek">应用</button></label>
+<button id="fluid">流体月面</button><button id="artwork">专辑封面</button>
+<label>音频验证</label><button id="play">真实浏览器播放</button><button id="pause">暂停浏览器音频</button>
+<label>仅模拟缓存外观 <select id="cache"><option value="available">未缓存</option><option value="saving">注墨中 55%</option><option value="saved">缓存成功</option><option value="removing">删除退墨</option></select></label>
+<p>搜索、点按、长按、拖转在左侧原始 UI 操作。空白处不会关闭搜索；灵动点或 Escape 可关闭。</p>
+<p><a href="/music/index.html?time=54.93&surface=fluid" target="_blank">全视口直接打开夹具</a></p><output id="status">等待真实资源加载…</output>
+</nav></main>
+<script>
+const frame=document.getElementById('player'), send=(action,value)=>frame.contentWindow.postMessage({type:'smartisax-preview-command',action,value},location.origin);
+document.getElementById('portrait').onclick=()=>{frame.style.width='390px';frame.style.height='844px'};
+document.getElementById('landscape').onclick=()=>{frame.style.width='844px';frame.style.height='390px'};
+document.getElementById('seek').onclick=()=>send('time',Number(document.getElementById('time').value));
+for(const id of ['fluid','artwork'])document.getElementById(id).onclick=()=>send('surface',id);
+document.getElementById('play').onclick=()=>send('play');document.getElementById('pause').onclick=()=>send('pause');
+document.getElementById('cache').onchange=event=>send('cache',event.target.value);
+window.addEventListener('message',event=>{if(event.origin!==location.origin||event.source!==frame.contentWindow||event.data?.type!=='smartisax-preview-state')return;const {state,mode,audio,cacheFixture}=event.data;document.getElementById('status').textContent=JSON.stringify({mode,track:state.title,time:state.currentTime,duration:state.duration,playing:state.playing,surface:state.surface,audio,cacheFixture},null,2)});
+</script></body></html>

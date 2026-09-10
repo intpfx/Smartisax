@@ -161,7 +161,7 @@ class MusicPoliciesTest {
         assertTrue(layout.punchFadeRadius > layout.punchCoreRadius)
         assertEquals(437, layout.progressTrack.bottom)
         assertEquals(437, layout.progressTouchBounds.bottom)
-        assertEquals(10, layout.progressTrack.height)
+        assertEquals(20, layout.progressTrack.height)
         assertEquals(120, layout.progressTouchBounds.height)
         assertTrue(layout.previousControl.bottom <= 437)
         assertTrue(layout.playPauseControl.bottom <= 437)

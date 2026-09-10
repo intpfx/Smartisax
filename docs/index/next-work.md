@@ -2,6 +2,17 @@
 
 This file was split out of the root `README.md` so active task notes can grow without bloating the project entrypoint. Verify against current device/image state before acting.
 
+## Standalone SmartisaxMusic
+
+The native playback/cache/touch/lifecycle R2 journey is verified. Continuous
+Gift WGSL rendering remains blocked on the installed Android 11 / M150 WebView:
+Core has no adapter and both Compatibility experiments ended in GPU OOM.
+Keep the explicit unavailable state and usable album-cover mode. Do not
+re-enable Compatibility based only on first-frame success or repeat the failed
+path without new evidence. System WebView/ROM changes need their own selected
+scope and device authorization. Font redistribution rights remain unresolved
+in the supplied source; retain the module NOTICE and license boundary.
+
 ## Normal Lock Screen
 
 The boot-time lock-screen restoration is complete without a ROM build. Current
@@ -241,16 +252,120 @@ The retained `v0.sidebar-oem-restore` reconstructive baseline is the narrow
 pre-Kotlin comparison that restores only Sidebar.apk to the direct kg2 OEM
 payload; its sparse body has been permanently deleted under exact user
 confirmation, while its system image, scripts, manifests, and evidence remain.
-The
-current physical image is `v0.sidebar-top-music.3.2`; verified `.2` has now
-been permanently retired under exact user authorization. No `/data` clear was performed. The enum-free
+The current physical image is `v0.musicplayer-darkmode.2`, which retains the
+`.3.4` Sidebar payload; MusicPlayer `.1` is the direct local rollback and the
+standalone `.3.4` sparse has been permanently retired. `.3.3` and verified `.2`
+have been permanently retired under exact user
+authorization. No `/data` clear was performed. The enum-free
 `.3.1` sparse is built, independently verified, exact-confirmed, flashed,
-boot-verified, and delayed-health PASS, and is now the direct local rollback.
-The local set is v0.4, direct `.3.1`, and current physical `.3.2`, with zero
-raw images. `.3.2` has also passed exact-confirmed B-slot flash, boot/artifact/
-framework checks, and approximately five-minute delayed health. The next step
-is user-performed lyric/seek interaction acceptance; no additional ROM or
-framework change is justified before that evidence.
+boot-verified, and delayed-health PASS, but its sparse body was later
+permanently deleted after the user's exact `删除.3.1` selection. Reconstructive
+evidence remains, but `.3.1` is no longer a direct local rollback. `.3.2` also
+passed exact-confirmed B-slot flash, boot/artifact/
+framework checks, and approximately five-minute delayed health. Real lyrics
+scroll, but the user rejected the 500 ms stepwise motion. The 520 ms
+per-frame smoothstep repair is now physical as
+`v0.sidebar-top-music.3.3`: Sidebar 31/31, Preview 8/8, release/Lint, carrier
+ABI, AVB/FEC/ext4, all nine sparse extents, raw retirement, and offline
+flash-ready verification pass. Exact-confirmed connected preflight,
+`b/yes/no`, 9/9 writes, boot/artifact/framework checks, and immediate plus
+approximately five-minute delayed health pass. The user has now accepted the
+lyric-motion/frame-timing result. The `.3.4` follow-up removes the
+visible progress thumb, doubles the visual track to 8dp, adds a backdrop-safe
+layered rail/fill treatment, and retains the 48dp seek target and Binder seek
+mapping. Sidebar 33/33, Preview 8/8, release/Lint, classes2-only scope, Kotlin
+ABI, APK verification, and emulator drag Preview pass. The user then gave the
+exact `删除 .3.2` authorization; that sparse body was permanently deleted while
+its reconstructive artifacts were retained. The requested offline `.3.4` ROM
+build from current physical `.3.3` now passes build, independent image,
+raw-retirement, and frozen flash-ready gates. APK/system_b/sparse SHA-256 values
+are `54c27d35de7624f6ef8ff202658b4039e2770f99fcb31c8f40b0da904d47fa0b`,
+`79a4c2ed60596bd89d6fee1b0e59222aa30c27d0e691d81ae431eca720e4ce87`,
+and `8ebde0783efe531a859fca8c7a5c12ae7aa720fb2492b1b7f66e7869e3cfde15`.
+The exact-confirmed `.3.4` connected preflight, B/unlocked/non-userspace guard,
+9/9 writes in 228.741 seconds, `misc` erase, reboot, boot-Keyguard, exact live
+APK/services hashes, UID 1000, system_server binding, four windows, and
+immediate plus approximately five-minute delayed health gates now pass. PID
+3210 remained stable with zero target crash/ANR, fatal, or ABI markers. The
+local set is now direct rollback `v0.musicplayer-darkmode.1`, current physical
+`.2`, and pending `.3`, with three sparse, zero raw, and no free image-body
+slot; rejected comparison `.0` is reconstructive evidence only. The next Sidebar
+gate is user-performed thumb-free progress visual and dragging, transport/control,
+and three-tool interaction acceptance; do not inject unlock or physical-device
+input automatically.
+
+## MusicPlayer Dark Mode Gate
+
+`v0.musicplayer-darkmode.0` was built from live-proven `.3.4` and is now the
+retained rejected comparison ROM. APK-only, held-stock, AVB/FEC/ext4, nine logical
+extents, independent image, transient-raw retirement, frozen flash-ready, and
+connected preflight gates are complete. Candidate sparse SHA-256 is
+`7683ff3acbf612623306bd5fe491864445db84d49374954395e0c2e613b79e25`;
+its then-direct rollback was `.3.4` SHA-256
+`8ebde0783efe531a859fca8c7a5c12ae7aa720fb2492b1b7f66e7869e3cfde15`;
+that standalone sparse has since been retired.
+After the user's exact confirmation, the `b/yes/no` guard passed, 9/9 chunks
+wrote in 230.194 seconds, `misc` erased, reboot completed, and boot reached
+`1|_b|stopped|orange`. The package/boot verifier proves the exact system path,
+version `80001/8.1.0`, no `/data/app` shadow, and exact APK hash. Root,
+Enforcing, Keyguard/Launcher, immediate health, and approximately five-minute
+delayed health pass; delayed PID `6610` remained stable and target crash/ANR,
+crash-buffer, and package-parse counts are zero. The next gate is manual night-
+mode inspection of local library, playback, queue, search, settings, dialogs,
+status bar, old raster icons, and the Keyguard music widget. Code-hardcoded
+colors in RadioFragment/search suggestions/PlaybackSeekBar are known residuals
+and must not be represented as already fixed. Do not write night-mode settings,
+unlock, touch, or launch the app without a separate matching authorization.
+
+That next gate failed when the user launched the app: `.0` throws repeated
+`Resources$NotFoundException` because rebuilt resource-table paths such as
+`res/drawable-xxhdpi/tabbar_style_white.png` are absent from the hybrid APK.
+The `.0` health PASS is therefore invalidated. The repair
+`v0.musicplayer-darkmode.1` is now flashed on B from live-proven `.3.4`; it
+promotes the full 1645-member rebuilt resource tree and passes a known-bad
+regression that rejects `.0` at 931 missing paths, 931 stale paths, and 410
+common-path byte mismatches. `.1` APK/system_b/sparse hashes are
+`70fe7e478974ab94520b0eb5f4ad9438d0d56d51864219fc0112fa7bd1c4f4ee`,
+`3c4d07f4e6161c0425306c61b9080ed5c9cdb99ebf3b0816a03dbea316a440ca`,
+and `c20a92f93713f404aab72556f1db239c2b9c7cdc8493f15e0a6a2e39c8944679`.
+Its connected preflight, `b/yes/no` guard, 9/9 writes, `misc` erase, reboot,
+`1|_b|stopped|orange`, PackageManager path/version/hash, no-shadow, root,
+Enforcing, Keyguard, and short process-health gates pass. The later user-opened
+screenshot audit confirms real night rendering but rejects the remaining queue,
+album/artist header, playback TitleBar/text, and dark-icon contrast surfaces.
+The narrow response is now current physical `v0.musicplayer-darkmode.2`, APK SHA-256
+`aab408c3cf5b5b6e6b78a8b5cbfa86be95518c692fbc1fe7dea616eae18c2e05`.
+It passes an exact 1656-member rebuilt resource-tree closure, preserves
+Manifest/all dex/non-resource carrier members/stock IDs/package version/OEM v2
+block, and keeps the `.1` baseline profile reproducible at its original hash.
+The unique oldest non-current `.3.4` sparse was manifest-hash verified and
+permanently retired under the newly documented bounded cleanup policy. `.2`
+was then built from then-current physical `.1`; system_b/sparse SHA-256 values are
+`95278d2a128b1bb8fe7db4a2058666ac84875e47b31ab608a7e6c5757ec6168d`
+and `1eadf884cd52a0773df9eabafd3f118ddb2c975d899a0731211ec31f13d5f1ea`.
+AVB/FEC/ext4, nine extents, independent image verification, transient-raw
+retirement, and frozen flash-ready gates pass. The first connected preflight
+stopped before device mutation because its global rollback still referenced
+deleted `.3.4`; the mapping was repaired to `.1`. The exact-confirmed rerun,
+`b/yes/no` guard, 9/9 writes in 232.963 seconds, `misc` erase, reboot,
+`1|_b|stopped|orange`, PackageManager path/version/hash, no-shadow, root,
+Enforcing, Keyguard, and 10-second process-health gates pass. The subsequent
+user-authorized real-screen audit closes launch/navigation as stable but marks
+the visual gate scoped FAIL: the queue, album/artist headers, playback TitleBar,
+Settings tips, and shared OEM chrome remain incorrect, while dark bodies and
+repeat/shuffle/overflow icon contrast work. The APK-only
+`v0.musicplayer-darkmode.3` candidate now adds the queue's actual shared night
+color and mounts a class/ID-scoped runtime adapter only from night layouts for
+programmatic title text and private Smartisan TitleBar/list/switch/tips
+widgets. Its resource closure, carrier invariants, pure-policy JVM tests,
+Debug build, Lint, and six-screen emulator Preview pass. The guarded automatic
+oldest-body cleanup retired only rejected `.0`, then the `.3` ROM build,
+independent image gate, transient-raw retirement, frozen flash-ready check,
+exact-confirmed B-slot flash, boot/package/hash, and short health gates passed.
+The next gate is user-opened real R2 acceptance covering
+the queue, playback and list TitleBars, album/artist headers, Settings tips and
+switches, and representative lists. Do not unlock, inject input, write
+night-mode settings, or clear `/data` without matching authorization.
 
 `v0.sidebar-kotlin-rewrite.2` was the previous physical B-slot image. It keeps
 the `.1` observer-driven accessibility repair and adds pure app-strip reorder,
@@ -1577,8 +1692,8 @@ behavior, and v0.11.1 now fixes the Darwin/R2 Settings row reachability issue
 on the live device.
 
 ```text
-1. Keep v0.4 rollback, v0.11 live functional evidence, and the v0.11.1 live
-   verifier/UI-visibility evidence intact.
+1. Keep the retired v0.4 fixed hash/history, v0.11 live functional evidence,
+   and the v0.11.1 live verifier/UI-visibility evidence intact.
 2. With explicit `/data` write approval, tap the v0.11.1 Settings row and
    verify UiMode yes/no restoration from the UI path.
 3. Build a small native-label polish if the row should display Chinese text

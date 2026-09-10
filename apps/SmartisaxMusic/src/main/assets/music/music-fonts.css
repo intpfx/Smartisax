@@ -1,0 +1,14 @@
+@font-face {
+  font-family: "Momo Album Handwriting";
+  src: url("./fonts/momo-album-handwriting.woff2") format("woff2");
+  font-display: swap;
+  font-style: normal;
+  font-weight: 400;
+}
+@font-face {
+  font-family: "Xiaodou Utopia Handwriting";
+  src: url("./fonts/xiaodou-utopia-handwriting.woff2") format("woff2");
+  font-display: swap;
+  font-style: normal;
+  font-weight: 400;
+}
