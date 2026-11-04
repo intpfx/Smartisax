@@ -17,7 +17,8 @@ internal class DictionaryCredentials private constructor(val appKey: String, val
         fun load(file: File): DictionaryCredentials? = runCatching {
             // Android may alias an ancestor (for example /data/user/0); reject only
             // a redirected final file, not a legitimate canonical app directory.
-            val expected = File(file.absoluteFile.parentFile.canonicalFile, file.name)
+            val parent = file.absoluteFile.parentFile ?: return null
+            val expected = File(parent.canonicalFile, file.name)
             if (!file.isFile || file.canonicalFile != expected || file.length() > 4096) {
                 return null
             }

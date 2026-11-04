@@ -8,6 +8,7 @@ import android.graphics.Rect
 import android.graphics.Typeface
 import android.os.Handler
 import android.os.Looper
+import android.os.UserManager
 import android.util.Log
 import android.view.FooDisplayResultInfo
 import android.view.Gravity
@@ -28,9 +29,15 @@ internal class DictionaryResultWindow(context: Context) {
     private val windowManager = appContext.getSystemService(WindowManager::class.java)
     private val mainHandler = Handler(Looper.getMainLooper())
     private val client = LegacyDictionaryClient {
-        // Credential-encrypted, backup-excluded storage; unavailable before unlock.
-        val storage = appContext.createCredentialProtectedStorageContext()
-        DictionaryCredentials.load(File(storage.noBackupFilesDir, DictionaryCredentials.FILE_NAME))
+        // The normal application context uses credential-encrypted storage.
+        // Refuse a device-protected context or locked user instead of falling back.
+        if (appContext.isDeviceProtectedStorage ||
+            appContext.getSystemService(UserManager::class.java)?.isUserUnlocked != true
+        ) {
+            null
+        } else {
+            DictionaryCredentials.load(File(appContext.noBackupFilesDir, DictionaryCredentials.FILE_NAME))
+        }
     }
     private var attachedView: View? = null
     private var generation = 0

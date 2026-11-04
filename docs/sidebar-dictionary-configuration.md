@@ -1,7 +1,8 @@
 # Sidebar dictionary runtime configuration
 
-This candidate removes compiled-in Youdao credentials. It is an offline source
-change, not a built APK, deployed service, device acceptance result or rotated key.
+This candidate removes compiled-in Youdao credentials. Its debug APK and JVM
+tests have been built locally; it is not a deployed service, device acceptance
+result or rotated key.
 It does not modify the dictionary popup, stale-result generation guard, language
 auto-detection, v3 signing input, or basic.explains / translation result preference.
 
@@ -22,6 +23,11 @@ normally /data/user/0/com.smartisanos.sidebar/no_backup/, but the actual app Con
 is authoritative, especially for secondary users. It is not an asset, resource,
 BuildConfig field, Gradle property, system property or environment variable.
 No build-time injection is supported or needed.
+
+The loader uses the normal application Context and refuses device-protected
+storage. It also requires UserManager.isUserUnlocked to be true before reading
+the file; a missing user service fails closed. This uses public Android APIs
+available at the app's minimum SDK 24, without hidden storage-context APIs.
 
 The file must be a regular non-symlink file, at most 4096 bytes, containing exactly
 these two Java-properties keys, with the operator's newly issued ASCII
@@ -113,10 +119,11 @@ No test contacts Youdao or any device. Existing DictionaryResultPolicyTest cover
 popup selection. Python checks are structural regression guards, not Kotlin
 execution or Android acceptance.
 
-In the isolated audit environment, Python structural tests passed. JVM tests and
-APK build remain **unverified**: there is no Kotlin compiler, Android SDK or cached
-Gradle distribution, and the initial offline Gradle attempt failed creating its
-default user-home wrapper lock directory. Do not treat test source as a test pass.
-Provision the standard build toolchain separately, run the commands above, review
-the generated APK for embedded credentials, and obtain independent authorization
-before installation, ROM integration or end-to-end provider/device tests.
+In the isolated macOS validation environment, the four Python structural checks,
+the JVM unit tests (including all six DictionaryTransportTest mock tests), and
+the SidebarRewrite debug APK build passed using the installed Android SDK 35,
+JDK 21 and Gradle 8.13. Production Kotlin compilation retains warnings-as-errors.
+Mock transport tests do not contact Youdao or a device. The storage-context guards
+have structural coverage; actual Android locked-user/storage behavior has not
+been tested on a device. Obtain separate authorization before installation, ROM
+integration or end-to-end provider/device tests.

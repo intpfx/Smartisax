@@ -14,8 +14,11 @@ class DictionaryConfigurationStructureTest(unittest.TestCase):
     def test_runtime_storage_and_transport_fail_closed(self):
         window = (SOURCE / "DictionaryResultWindow.kt").read_text()
         transport = (SOURCE / "DictionaryTransport.kt").read_text()
-        self.assertIn("createCredentialProtectedStorageContext()", window)
-        self.assertIn("storage.noBackupFilesDir", window)
+        self.assertNotIn("createCredentialProtectedStorageContext", window)
+        self.assertIn("appContext.isDeviceProtectedStorage", window)
+        self.assertIn("getSystemService(UserManager::class.java)?.isUserUnlocked != true", window)
+        self.assertIn("appContext.noBackupFilesDir", window)
+        self.assertLess(window.index("appContext.isDeviceProtectedStorage"), window.index("DictionaryCredentials.load"))
         self.assertLess(transport.index("credentials()"), transport.index("val connection = open("))
         self.assertIn('getOrNull() ?: return null', transport)
         self.assertIn("connection.instanceFollowRedirects = false", transport)
