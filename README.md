@@ -53,6 +53,9 @@ HandShaker 替代状态: v0.mirror0 证明当前 ADB 传输上的 USB 和无线 
 
 ## 从这里开始
 
+首次从源码恢复工作区，请先读 [复现前置清单](docs/reproduction-checklist.md)：
+设备参数、ROM/OTA、回滚镜像和工具链不随公开仓库提供，不能仅凭源码直接刷机。
+
 - `AGENTS.md` - 面向 agent 的短操作规则和安全门禁。
 - `.agents/skills/smartisan-r2-hardrom/SKILL.md` - 项目技能入口和任务路由。
 - `.agents/skills/smartisan-r2-hardrom/references/` - 按主题拆分的长参考材料。

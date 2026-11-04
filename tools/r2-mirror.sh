@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-SERIAL="${SERIAL:-REDACTED_DEVICE_SERIAL}"
-DEFAULT_WIRELESS_SERIAL="${WIRELESS_SERIAL:-device.invalid:42701}"
+SERIAL="${SERIAL:-}"
+DEFAULT_WIRELESS_SERIAL="${WIRELESS_SERIAL:-}"
 PORTAL_PORT="${PORTAL_PORT:-37601}"
 
 usage() {
@@ -15,15 +15,19 @@ Usage:
   tools/r2-mirror.sh devices
 
 Environment:
-  SERIAL           USB adb serial, default REDACTED_DEVICE_SERIAL
-  WIRELESS_SERIAL  Preferred wireless adb serial, default device.invalid:42701
+  SERIAL           Explicit USB adb serial; no default
+  WIRELESS_SERIAL  Explicit wireless adb host:port; no default
   PORTAL_PORT      Smartisax portal port, default 37601
 
 Examples:
-  tools/r2-mirror.sh
-  tools/r2-mirror.sh wireless --max-size=1600
-  tools/r2-mirror.sh portal-url
-  tools/r2-mirror.sh record hard-rom/inspect/v0.mirror0-scrcpy-live-proof/check.mp4 8 usb
+  SERIAL="$R2_USB_SERIAL" tools/r2-mirror.sh usb
+  WIRELESS_SERIAL="$R2_WIRELESS_TARGET" tools/r2-mirror.sh wireless --max-size=1600
+  SERIAL="$R2_USB_SERIAL" tools/r2-mirror.sh portal-url usb
+  SERIAL="$R2_USB_SERIAL" tools/r2-mirror.sh record hard-rom/inspect/v0.mirror0-scrcpy-live-proof/check.mp4 8 usb
+
+Set these variables to verified device values, not the example variable names.
+No mode selects an arbitrary device. auto uses explicit SERIAL, or explicit
+WIRELESS_SERIAL only when SERIAL is unset; an offline target is an error.
 EOF
 }
 
@@ -56,19 +60,29 @@ is_online() {
   [ "$(adb_state "$serial" 2>/dev/null || true)" = "device" ]
 }
 
-first_wireless_online() {
-  if is_online "$DEFAULT_WIRELESS_SERIAL"; then
-    printf '%s\n' "$DEFAULT_WIRELESS_SERIAL"
-    return 0
+validate_target() {
+  local target="$1"
+  case "$target" in
+    ""|REDACTED*|*device.invalid*|*'<'*|*'>'*|*[[:space:]]*|-*)
+      echo "Set an explicit, verified device target; placeholders are not allowed." >&2
+      return 1
+      ;;
+  esac
+}
+
+require_online_target() {
+  local target="$1"
+  validate_target "$target" || return 1
+  if ! is_online "$target"; then
+    echo "Explicit adb target is not online: $target" >&2
+    return 1
   fi
-  adb devices | awk 'NR > 1 && $1 ~ /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+:[0-9]+$/ && $2 == "device" { print $1; exit }'
+  printf '%s\n' "$target"
 }
 
 try_connect_wireless() {
   local serial="${1:-$DEFAULT_WIRELESS_SERIAL}"
-  if [ -z "$serial" ]; then
-    return 1
-  fi
+  validate_target "$serial" || return 1
   if is_online "$serial"; then
     printf '%s\n' "$serial"
     return 0
@@ -96,19 +110,17 @@ select_target() {
   local mode="${1:-auto}"
   case "$mode" in
     auto)
-      if is_online "$SERIAL"; then
-        printf '%s\n' "$SERIAL"
-        return 0
+      if [ -n "$SERIAL" ]; then
+        require_online_target "$SERIAL"
+      else
+        require_online_target "$DEFAULT_WIRELESS_SERIAL"
       fi
-      first_wireless_online || try_connect_wireless "$DEFAULT_WIRELESS_SERIAL"
       ;;
     usb)
-      if is_online "$SERIAL"; then
-        printf '%s\n' "$SERIAL"
-      fi
+      require_online_target "$SERIAL"
       ;;
     wireless)
-      first_wireless_online || try_connect_wireless "$DEFAULT_WIRELESS_SERIAL"
+      require_online_target "$DEFAULT_WIRELESS_SERIAL"
       ;;
     *)
       echo "Unknown mirror mode: $mode" >&2

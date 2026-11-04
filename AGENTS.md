@@ -7,6 +7,10 @@ image builds, fastboot flashing, and live-device validation.
 
 ## Task Entry
 
+Before reproducing operations from a clean clone, read
+`docs/reproduction-checklist.md`. Real device targets and omitted ROM/tool inputs
+must be supplied explicitly; recorded history is not a ready-to-flash backup.
+
 Read `README.md` for the project overview. Load `.agents/skills/smartisan-r2-hardrom/SKILL.md` for ROM, root, fastboot, system-app, overlay, or framework work, then only its matching reference. Use `docs/README.md` and `docs/index/` to locate evidence; consult the chronological log or debloat list only when the task needs them.
 
 ## Operating Rules
