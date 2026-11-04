@@ -80,3 +80,6 @@ reverse/smartisan-8.5.3-rom-static/manifest/*.json
 .gradle/
 .kotlin/
 local.properties
+
+# Runtime-only dictionary credentials; never package or commit them.
+dictionary-youdao.properties

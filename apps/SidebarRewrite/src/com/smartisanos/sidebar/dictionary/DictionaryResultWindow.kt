@@ -20,18 +20,18 @@ import android.widget.LinearLayout
 import android.widget.RelativeLayout
 import android.widget.TextView
 import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
-import java.net.URLEncoder
-import java.nio.charset.StandardCharsets
-import java.security.MessageDigest
+import java.io.File
 
 /** Thin WindowManager shell for framework dictionary results. */
 internal class DictionaryResultWindow(context: Context) {
     private val appContext = context.applicationContext
     private val windowManager = appContext.getSystemService(WindowManager::class.java)
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val client = LegacyDictionaryClient()
+    private val client = LegacyDictionaryClient {
+        // Credential-encrypted, backup-excluded storage; unavailable before unlock.
+        val storage = appContext.createCredentialProtectedStorageContext()
+        DictionaryCredentials.load(File(storage.noBackupFilesDir, DictionaryCredentials.FILE_NAME))
+    }
     private var attachedView: View? = null
     private var generation = 0
 
@@ -194,51 +194,16 @@ internal class DictionaryResultWindow(context: Context) {
 }
 
 /** Small compatibility client for the same retained Youdao v3 endpoint. */
-private class LegacyDictionaryClient {
+private class LegacyDictionaryClient(credentials: () -> DictionaryCredentials?) {
+    private val transport = DictionaryTransport(credentials)
+
     fun translate(text: String, callback: (String?) -> Unit) {
         Thread(
             {
-                callback(runCatching { request(text) }.getOrNull())
+                callback(runCatching { transport.request(text)?.let(::parse) }.getOrNull())
             },
             "SidebarDictionaryLookup",
         ).start()
-    }
-
-    private fun request(text: String): String? {
-        val salt = System.currentTimeMillis().toString()
-        val currentTime = (System.currentTimeMillis() / 1000L).toString()
-        val signature = sha256(APP_KEY + truncate(text) + salt + currentTime + APP_SECRET)
-        val form = linkedMapOf(
-            "from" to "auto",
-            "to" to "auto",
-            "signType" to "v3",
-            "curtime" to currentTime,
-            "appKey" to APP_KEY,
-            "q" to text,
-            "salt" to salt,
-            "sign" to signature,
-        ).entries.joinToString("&") { (key, value) ->
-            "${encode(key)}=${encode(value)}"
-        }
-        val connection = URL(ENDPOINT).openConnection() as HttpURLConnection
-        return try {
-            connection.requestMethod = "POST"
-            connection.connectTimeout = TIMEOUT_MILLIS
-            connection.readTimeout = TIMEOUT_MILLIS
-            connection.doOutput = true
-            connection.setRequestProperty(
-                "Content-Type",
-                "application/x-www-form-urlencoded; charset=UTF-8",
-            )
-            connection.outputStream.use { output ->
-                output.write(form.toByteArray(StandardCharsets.UTF_8))
-            }
-            if (connection.responseCode !in 200..299) return null
-            val body = connection.inputStream.bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
-            parse(body)
-        } finally {
-            connection.disconnect()
-        }
     }
 
     private fun parse(body: String): String? {
@@ -261,22 +226,4 @@ private class LegacyDictionaryClient {
         }.joinToString("\n").ifBlank { null }
     }
 
-    private fun sha256(value: String): String = MessageDigest.getInstance("SHA-256")
-        .digest(value.toByteArray(StandardCharsets.UTF_8))
-        .joinToString("") { byte -> "%02X".format(byte) }
-
-    private fun truncate(value: String): String = if (value.length <= 20) {
-        value
-    } else {
-        value.take(10) + value.length + value.takeLast(10)
-    }
-
-    private fun encode(value: String): String = URLEncoder.encode(value, "UTF-8")
-
-    private companion object {
-        const val ENDPOINT = "https://openapi.youdao.com/api"
-        const val APP_KEY = "REDACTED_VENDOR_CREDENTIAL"
-        const val APP_SECRET = "REDACTED_VENDOR_CREDENTIAL"
-        const val TIMEOUT_MILLIS = 6_000
-    }
 }

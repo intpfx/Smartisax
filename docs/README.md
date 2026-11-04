@@ -39,3 +39,5 @@ This directory is split by evidence, topic indexes, research notes, legacy exper
 - `../hard-rom/inspect/` - offline and live evidence outputs.
 
 When a new experiment changes the project state, update the evidence log and whichever topic index points future work to the right source of truth.
+
+- [Sidebar dictionary runtime configuration](sidebar-dictionary-configuration.md): private runtime provisioning, credential incident response, offline test and release gates.
