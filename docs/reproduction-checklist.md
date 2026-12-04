@@ -5,6 +5,31 @@ It is not a self-contained ROM backup. Historical PASS records do not prove the
 present device state or that referenced local files still exist. Never flash or
 recover a device until the inputs below are available and independently checked.
 
+## Stock 8.5.3 and WebView M150 first install
+
+**A direct first install from stock Smartisan OS 8.5.3 is not validated.**
+Having an unlocked bootloader and a bootable stock B slot does not establish
+compatibility. There is no recommended first-install image or download for
+this starting point. The project has not established whether that route
+requires a data wipe or how to fully restore stock 8.5.3 after a failed flash.
+Do not use the historical upgrade steps as first-install instructions.
+
+[The B-slot test record](hard-rom-ota-trust.md#L21086) confirms that v0.35.2
+loaded system WebView 150.0.7871.28 and passed BrowserChrome and HtmlViewer
+checks on the project device. That test upgraded from v0.35.1. The earlier
+v0.35 integration already started from the modified v0.34 baseline.
+The [archive log](rom-archive.md#L395-L418) records removal of the local
+v0.35.2 sparse image; its recorded SHA-256 is historical evidence, not a
+download.
+
+**A clean clone and official OTA do not directly reproduce v0.35.2.**
+The [build record](hard-rom-ota-trust.md#L20919) identifies the v0.35.1
+baseline image and partition inputs. Going back to v0.35 also requires the
+separately built Chromium M150 system WebView artifact. These inputs do not
+ship with the repository. Starting again from the official OTA would require a new build baseline,
+a separately supplied or rebuilt WebView artifact, and independent validation
+of both first install and full stock recovery.
+
 ## Required inputs
 
 - A verified Smartisan R2 with the matching Smartisan OS 8.5.3 / Android 11 baseline.

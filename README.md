@@ -4,6 +4,8 @@ Smartisax 是一个面向 Smartisan R2 的实机改造工作区。目标设备�
 Smartisan OS 8.5.3 / Android 11。当前主路线是 hard-ROM 修改：编辑分区镜像、
 重建 `super`、刷入当前使用的 B 槽、开机验证，并始终保留一份可回滚的已验证镜像。
 
+> **原厂 8.5.3 首刷须知：** 项目未验证从原厂 8.5.3 直接刷入带 WebView M150 的 Smartisax，也没有可推荐用于这条路径的安装包。已记录的 B 槽成功案例是从已有改造版升级；Bootloader 已解锁、原厂 B 槽能启动，不代表可以直接刷入。公开仓库加官方 OTA 也不能直接复现该历史镜像。详见[首刷与复现说明](docs/reproduction-checklist.md#stock-853-and-webview-m150-first-install)。
+
 ## 独立音乐播放器
 
 [SmartisaxMusic](apps/SmartisaxMusic/README.md) 是自行开发的独立播放器，
